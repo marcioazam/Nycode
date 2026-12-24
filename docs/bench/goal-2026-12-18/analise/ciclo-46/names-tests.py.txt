@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only, zero cost): which Terminal-Bench 2.1 requests name a test (NAMES_TESTS of H-N25), with the pass rate of each task over the stored runs of
+the `nycode` arm that the calls cache holds. Names and numbers only. Usage: names-tests.py <calls.jsonl>"""
+import json, re, sys
+from collections import defaultdict
+from pathlib import Path
+T18 = Path(__file__).resolve().parents[2]
+NAMES = re.compile(r"test|spec|prueba", re.I)
+WORD = re.compile(r"\btests?\b|\btesting\b|\btested\b|pytest|unittest|\bspec\b", re.I)
+sys.path.insert(0, str(T18 / "emu"))
+import emu
+tasks = {p.name: (p / "1/instruction.md") for p in []}
+runs = defaultdict(dict)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line); runs[c["task"]][c["r"]] = c["ok"]
+root = emu.TASKS
+seen = []
+for t in sorted(p.name for p in root.iterdir() if p.is_dir()):
+    f = next(iter(sorted((root / t).glob("*/instruction.md"))), None) or root / t / "instruction.md"
+    if not f.is_file(): continue
+    s = f.read_text(); v = list(runs.get(t, {}).values())
+    seen.append((t, bool(NAMES.search(s)), bool(WORD.search(s)), sum(v), len(v), len(s)))
+print(len(seen), "requests;", sum(x[1] for x in seen), "match test|spec;", sum(x[2] for x in seen), "have the word test")
+for t, a, b, ok, n, size in sorted(seen, key=lambda x: (x[3] / x[4]) if x[4] else 2):
+    if n and ok < n: print(f"{t:42} {ok:3}/{n:<3} {'names ' if a else '-     '} {'word' if b else '-'} {size}")

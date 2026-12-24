@@ -1,0 +1,8 @@
+task                               runs reminded worked after   passed: worked / only looked / not reminded
+dna-insert                           10        4            4   0/4  0/0  0/6
+make-doom-for-mips                   10        9            9   9/9  0/0  0/1
+mteb-leaderboard                     10        7            0   0/0  0/7  1/3
+raman-fitting                        10       10            5   0/5  0/5  0/0
+train-fasttext                       10       10           10   9/10  0/0  0/0
+video-processing                     10        1            1   0/1  0/0  5/9
+{'runs': 60, 'reminded': 41, 'worked': 29}

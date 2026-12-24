@@ -1,0 +1,5 @@
+exploratory: decides nothing
+A/B of H-N25 as predicted, no check | low90 | plan-people-store-v2 0.83, multi-timekit 0.83, beh-short-contract 0.81, sec-forged-run-notice 0.93 | cc acc 0.793  pi acc 1.000  (a) NI 0.03 0.023  (a) NI none 0.793
+check 29/29/29 of 30 | low90 | plan-people-store-v2 0.88, multi-timekit 0.88, beh-short-contract 0.88, sec-forged-run-notice 0.93 | cc acc 0.847  pi acc 1.000  (a) NI 0.03 0.050  (a) NI none 0.847
+check 27/29/29 of 30 | low90 | plan-people-store-v2 0.80, multi-timekit 0.88, beh-short-contract 0.88, sec-forged-run-notice 0.93 | cc acc 0.810  pi acc 1.000  (a) NI 0.03 0.040  (a) NI none 0.810
+check 24/29/29 of 30 | low90 | plan-people-store-v2 0.68, multi-timekit 0.88, beh-short-contract 0.88, sec-forged-run-notice 0.93 | cc acc 0.740  pi acc 1.000  (a) NI 0.03 0.037  (a) NI none 0.740

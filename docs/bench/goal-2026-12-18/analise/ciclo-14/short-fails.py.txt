@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Cycle 14 (read-only, exploratory): round (i) TB tasks where Nycode failed at least once and the H-N1' gate (T model
+steps) fires in less than half of its runs. Per task: Nycode passes, CC and Pi passes, Nycode steps per run with the
+outcome (P/F), and the error field of failed runs.
+Usage: short-fails.py <round (i) TB dir> [T]"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T = int(sys.argv[2]) if len(sys.argv) > 2 else 6
+root = Path(sys.argv[1])
+passes: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+runs: dict[str, list] = defaultdict(list)
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    f = root / "arms" / arm / "runs.jsonl"
+    if not f.exists():
+        print(f"missing {f}", file=sys.stderr)
+        continue
+    for line in f.open():
+        r = json.loads(line)
+        t = str(r["task_id"]).split("/")[-1]
+        passes[t][arm] += bool(r.get("passed"))
+        if arm != "nycode":
+            continue
+        try:
+            st = json.loads((Path(r["trial_dir"]) / "agent" / "trajectory.json").read_text())["steps"]
+            n = sum(1 for s in st if s.get("source") == "agent")
+        except (OSError, ValueError, KeyError):
+            n = -1
+        runs[t].append((n, bool(r.get("passed")), str(r.get("error") or "")[:40]))
+print(f"{'task':34} ny cc pi  steps (P/F)")
+tot = 0
+for t in sorted(runs):
+    v = runs[t]
+    p = sum(x[1] for x in v)
+    fire = sum(x[0] >= T for x in v) / len(v)
+    if p < len(v) and fire < 0.5:
+        tot += len(v) - p
+        desc = " ".join(f"{x[0]}{'P' if x[1] else 'F'}" for x in sorted(v))
+        errs = sorted({x[2] for x in v if not x[1] and x[2]})
+        print(f"{t:34} {passes[t]['nycode']:2} {passes[t]['cc-vanilla']:2} {passes[t]['pi-vanilla']:2}  {desc}"
+              f"{'  err: ' + '; '.join(errs) if errs else ''}")  # fmt: skip
+print(f"T {T}: Nycode failures in tasks where the gate fires in < half the runs: {tot}")

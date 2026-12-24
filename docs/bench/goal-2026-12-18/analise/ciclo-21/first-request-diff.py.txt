@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Cycle 21 (read-only): exact first-request token difference between two arms that ran the same tasks.
+
+Reads `first_request_tokens` from each runs.jsonl (set in internal-suite rounds; Harbor rounds leave it empty) and
+prints, per task, the median of each arm and the difference (treatment - control), then the distinct differences.
+Usage: first-request-diff.py <treatment runs.jsonl> <control runs.jsonl>
+"""
+
+import json
+import statistics
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+
+def medians(path: Path) -> dict[str, float]:
+    by: dict[str, list[int]] = defaultdict(list)
+    for line in path.read_text().splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        v = r.get("first_request_tokens")
+        if isinstance(v, int) and v > 0:
+            by[str(r["task_id"]).split("/")[-1]].append(v)
+    return {t: statistics.median(v) for t, v in by.items()}
+
+
+def main() -> int:
+    treat, ctrl = medians(Path(sys.argv[1])), medians(Path(sys.argv[2]))
+    common = sorted(set(treat) & set(ctrl))
+    diffs = {t: treat[t] - ctrl[t] for t in common}
+    for t in common:
+        print(f"{t}: treatment {treat[t]:.0f} control {ctrl[t]:.0f} diff {diffs[t]:+.0f}")
+    print(f"tasks {len(common)}; distinct diffs {Counter(diffs.values()).most_common(5)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

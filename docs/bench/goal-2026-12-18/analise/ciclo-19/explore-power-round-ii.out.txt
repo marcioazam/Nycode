@@ -1,0 +1,13 @@
+exploratory: decides nothing
+TB tasks 81; internal groups ['s8', 's9', 's11', 's1-sec', 's4', 's5']
+  nycode: TB mean 0.861, mean cost/run 0.0864; s8 1.000, s9 0.833, s11 0.667, s1-sec 1.000, s4 0.917, s5 0.933
+    internal EB: alpha 0.2590 beta 0.0168; per-run failure of a 3/3 task 0.0051
+  cc-vanilla: TB mean 0.855, mean cost/run 0.1361; s8 1.000, s9 0.833, s11 1.000, s1-sec 0.875, s4 0.972, s5 1.000
+    internal EB: alpha 0.1776 beta 0.0091; per-run failure of a 3/3 task 0.0029
+  pi-vanilla: TB mean 0.793, mean cost/run 0.0824; s8 1.000, s9 0.833, s11 0.667, s1-sec 0.875, s4 0.944, s5 0.933
+    internal EB: alpha 0.3105 beta 0.0248; per-run failure of a 3/3 task 0.0074
+internal k3 cost x1.00: cc-vanilla acc 0.01  cc-vanilla cps 1.00  cc-vanilla groups NI 0.00  pi-vanilla acc 0.28  pi-vanilla cps 0.99  pi-vanilla groups NI 0.09  internal (a) 0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=4: cc-vanilla both 0.21  pi-vanilla both 0.19  TB (a) 0.06  -> (a) ~0.00
+TB nycode 0.861 (+0.00) cost x1.00 k=8: cc-vanilla both 0.17  pi-vanilla both 0.18  TB (a) 0.04  -> (a) ~0.00
+TB nycode 0.891 (+0.03) cost x1.00 k=4: cc-vanilla both 0.73  pi-vanilla both 0.36  TB (a) 0.30  -> (a) ~0.00
+TB nycode 0.891 (+0.03) cost x1.00 k=8: cc-vanilla both 0.89  pi-vanilla both 0.38  TB (a) 0.34  -> (a) ~0.00

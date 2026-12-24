@@ -1,0 +1,8 @@
+configure-git-webserver acct #1: reward=1.0 turns=6 cost=0.0308 wall=154.9 stop=end_turn err=None
+configure-git-webserver acct #0: reward=1.0 turns=5 cost=0.0266 wall=155.3 stop=end_turn err=None
+configure-git-webserver h8 #1: reward=1.0 turns=7 cost=0.0369 wall=180.5 stop=end_turn err=None
+configure-git-webserver h8 #0: reward=1.0 turns=8 cost=0.0432 wall=188.2 stop=end_turn err=None
+configure-git-webserver h8 #2: reward=1.0 turns=6 cost=0.034 wall=150.8 stop=end_turn err=None
+configure-git-webserver h8 #3: reward=1.0 turns=5 cost=0.0251 wall=149.4 stop=end_turn err=None
+configure-git-webserver acct #3: reward=0.0 turns=6 cost=0.0327 wall=157.9 stop=end_turn err=None
+configure-git-webserver acct #2: reward=1.0 turns=6 cost=0.0329 wall=183.8 stop=end_turn err=None

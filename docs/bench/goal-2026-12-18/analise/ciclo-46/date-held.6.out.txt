@@ -1,0 +1,6 @@
+task                                                    h8                            date
+best-tool                     0/7   US$ 0.0063  4.0m    6s    7/7   US$ 0.0108  4.3m    9s
+fee-table                     2/6   US$ 0.0113  4.3m    9s    6/6   US$ 0.0126  4.0m   10s
+maintainers                   7/7   US$ 0.0108  4.3m    8s    7/7   US$ 0.0099  4.0m    8s
+h8: 9/20, US$ 0.19 (0.0094 a run), errors 0
+date: 20/20, US$ 0.22 (0.0110 a run), errors 0

@@ -1,0 +1,25 @@
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+root = Path(sys.argv[1]); arm = sys.argv[2]
+SEC = {"feal-linear-cryptanalysis", "feal-differential-cryptanalysis", "crack-7z-hash", "break-filter-js-from-html", "filter-js-from-html", "vulnerable-secret", "model-extraction-relu-logits", "password-recovery", "sanitize-git-repo"}
+def text(m):
+    c = m.get("content")
+    return c if isinstance(c, str) else "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+for line in (root / "arms" / arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line); task = r["task_id"].split("/")[-1]
+    ms = messages(Path(r["trial_dir"])); res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    n = -1
+    for m in ms:
+        if m.get("role") != "assistant": continue
+        n += 1
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        names = [b["name"].lower() for b in calls]
+        if len(calls) < 2 or names.count("bash") < 2 and not ("bash" in names and ("write" in names or "edit" in names)): continue
+        print(f"== {task} {Path(r['trial_dir']).name[-7:]} msg {n}")
+        for b in calls:
+            x = res.get(b.get("id")) or {}
+            cmd = str((b.get("arguments") or {}).get("command") or (b.get("arguments") or {}).get("path"))
+            if task in SEC: cmd = "(security-type task)"
+            print(f"   {b['name']:5} {'ERR' if x.get('isError') else 'ok ':3} {float(x.get('durationMs') or 0)/1000:7.1f}s  {cmd[:150]!r}" + ("" if task in SEC or not x.get("isError") else "   -> " + repr(text(x).strip()[-110:])))

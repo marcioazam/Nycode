@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Goal 2026-12-17/18 cycle 42, H-N22 A/B manipulation check (hn22-ab-prereg.md, "Desenho"): zero tokens, local stub only.
+# Runs the measurement bundle four times against the fake Anthropic server of probe/run-probe2.sh (no tool steps: one
+# request, then the stub's text reply ends the run): labels hn22-manip-treat (the arm env of `nycode`: none) and
+# hn22-manip-ctrl (NYCODE_AB_OLD_VERIFY=1) in a project without tests, and hn22-manip-treat-t and hn22-manip-ctrl-t in one with
+# a test file (hn22-with-tests.mjs adds it to the work dir and starts the CLI). hn22-manip-diff.py then requires each first
+# request to carry the `<headless>` block once, with the sentence of the PR for that project in the treatment and the one of
+# H-N8 in the control, and the rest to be equal.
+# The bundle layout (bench/harbor/bundle.sh) puts the CLI at .local/lib/nycode/dist/bundle/cli.js.
+# Prints `MANIP OK` (exit 0) or `MANIP FAIL: <reason>` (exit 1); exit 2 on bad arguments. Temp dirs are removed.
+# Usage: hn22-manip-check.sh <bundle.tgz> <stage dir>
+set -euo pipefail
+[ $# -eq 2 ] || {
+  echo "usage: hn22-manip-check.sh <bundle.tgz> <stage dir>" >&2
+  exit 2
+}
+bundle=$(readlink -f "$1")
+stage=$(readlink -f "$2")
+[ -f "$bundle" ] || {
+  echo "missing bundle $bundle" >&2
+  exit 2
+}
+[ -f "$stage/.nycode/agent/settings.json" ] || {
+  echo "stage $stage has no .nycode/agent/settings.json" >&2
+  exit 2
+}
+HERE=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d /tmp/hn22-manip.XXXXXX)
+trap 'rm -r "$work"' EXIT
+# the trials run Node 22 (their containers install it; this host runs Node 24) and the check must run the code path they run:
+# $HERE/node22 holds only that `node`
+[ -x "$HERE/node22/node" ] && [ "$("$HERE/node22/node" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" = 22 ] || {
+  echo "MANIP FAIL: $HERE/node22/node is missing, not executable or not Node 22"
+  exit 1
+}
+export PATH="$HERE/node22:$PATH"
+# the CLI reads package.json, resources/ and node_modules/ next to its dist/: extract the whole runtime tree
+tar -xzf "$bundle" -C "$work" .local/lib/nycode
+cli=$work/.local/lib/nycode/dist/bundle/cli.js
+[ -f "$cli" ] || {
+  echo "MANIP FAIL: no cli.js in the bundle"
+  exit 1
+}
+echo '[]' >"$work/script.json"
+export NY_CLI=$cli STAGE=$stage SCRIPT=$work/script.json
+# run-probe2.sh prints `<label>: N requests` (and `nycode exit N`) on stdout: that goes to a log, so stdout carries only
+# the verdict line (ab-hn22-run.sh and hn22-ab-analyze.py require manip-check.txt to be exactly `MANIP OK`)
+probe() {
+  local label=$1
+  shift
+  bash "$HERE/probe/run-probe2.sh" nycode "$label" "$@" >"$work/$label.log" 2>&1 || {
+    cat "$work/$label.log" >&2
+    return 1
+  }
+}
+probe hn22-manip-treat || {
+  echo "MANIP FAIL: the treatment probe run failed"
+  exit 1
+}
+probe hn22-manip-ctrl NYCODE_AB_OLD_VERIFY=1 || {
+  echo "MANIP FAIL: the control probe run failed"
+  exit 1
+}
+export NY_CLI=$HERE/hn22-with-tests.mjs
+probe hn22-manip-treat-t HN22_CLI="$cli" || {
+  echo "MANIP FAIL: the treatment probe run in the project with tests failed"
+  exit 1
+}
+probe hn22-manip-ctrl-t HN22_CLI="$cli" NYCODE_AB_OLD_VERIFY=1 || {
+  echo "MANIP FAIL: the control probe run in the project with tests failed"
+  exit 1
+}
+out=$HERE/probe/out
+for l in hn22-manip-treat hn22-manip-ctrl hn22-manip-treat-t hn22-manip-ctrl-t; do
+  [ -f "$out/$l/req-0.json" ] || {
+    echo "MANIP FAIL: $l recorded no request (see $out/$l/run.err)"
+    exit 1
+  }
+done
+python3 "$HERE/hn22-manip-diff.py" "$out/hn22-manip-treat/req-0.json" "$out/hn22-manip-ctrl/req-0.json" \
+  "$out/hn22-manip-treat-t/req-0.json" "$out/hn22-manip-ctrl-t/req-0.json"

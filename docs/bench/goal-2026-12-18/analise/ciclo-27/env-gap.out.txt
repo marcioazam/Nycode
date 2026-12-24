@@ -1,0 +1,37 @@
+tasks with an image here 79
+image lacks python3                 25 tasks | round (i) acc ny 0.900 cc 0.860 pi 0.830 | all stored ny 0.837 cc 0.873 pi 0.820 | US$/run ny 0.0886 cc 0.1151 pi 0.0781 | wall geo ny/cc 1.300 ny/pi 0.952
+image has python3                   54 tasks | round (i) acc ny 0.866 cc 0.880 pi 0.819 | all stored ny 0.833 cc 0.867 pi 0.846 | US$/run ny 0.0868 cc 0.1484 pi 0.0862 | wall geo ny/cc 0.963 ny/pi 1.065
+image lacks gcc                     57 tasks | round (i) acc ny 0.868 cc 0.860 pi 0.842 | all stored ny 0.828 cc 0.857 pi 0.848 | US$/run ny 0.0848 cc 0.1277 pi 0.0746 | wall geo ny/cc 1.144 ny/pi 1.049
+image has gcc                       22 tasks | round (i) acc ny 0.898 cc 0.909 pi 0.773 | all stored ny 0.852 cc 0.902 pi 0.811 | US$/run ny 0.0942 cc 0.1642 pi 0.1069 | wall geo ny/cc 0.851 ny/pi 0.972
+image lacks git                     65 tasks | round (i) acc ny 0.873 cc 0.858 pi 0.823 | all stored ny 0.828 cc 0.864 pi 0.836 | US$/run ny 0.0838 cc 0.1347 pi 0.0819 | wall geo ny/cc 1.032 ny/pi 0.971
+image has git                       14 tasks | round (i) acc ny 0.893 cc 0.946 pi 0.821 | all stored ny 0.863 cc 0.893 pi 0.845 | US$/run ny 0.1041 cc 0.1526 pi 0.0917 | wall geo ny/cc 1.195 ny/pi 1.360
+image lacks ps                      39 tasks | round (i) acc ny 0.897 cc 0.904 pi 0.859 | all stored ny 0.873 cc 0.893 pi 0.880 | US$/run ny 0.0792 cc 0.1246 pi 0.0804 | wall geo ny/cc 1.040 ny/pi 1.088
+image has ps                        40 tasks | round (i) acc ny 0.856 cc 0.844 pi 0.787 | all stored ny 0.797 cc 0.846 pi 0.796 | US$/run ny 0.0954 cc 0.1507 pi 0.0867 | wall geo ny/cc 1.078 ny/pi 0.972
+image lacks make                    67 tasks | round (i) acc ny 0.896 cc 0.873 pi 0.847 | all stored ny 0.857 cc 0.883 pi 0.856 | US$/run ny 0.0755 cc 0.1233 pi 0.0696 | wall geo ny/cc 1.059 ny/pi 0.982
+image has make                      12 tasks | round (i) acc ny 0.771 cc 0.875 pi 0.688 | all stored ny 0.710 cc 0.792 pi 0.736 | US$/run ny 0.1540 cc 0.2193 pi 0.1619 | wall geo ny/cc 1.053 ny/pi 1.350
+lacks python3                        ny(i) cc(i) pi(i) | ny all  cc all pi all
+adaptive-rejection-sampler           4/4   4/4   4/4  |  40/42    6/6    6/6
+build-pov-ray                        4/4   4/4   4/4  |  39/42    5/6    6/6
+compile-compcert                     4/4   4/4   4/4  |  27/42    6/6    5/6
+configure-git-webserver              4/4   0/4   3/4  |  35/46    2/6    4/6
+crack-7z-hash                        4/4   4/4   0/4  |  69/70    6/6    0/6
+dna-assembly                         2/4   3/4   3/4  |  28/42    5/6    4/6
+dna-insert                           1/4   0/4   1/4  |   2/46    0/6    2/6
+extract-moves-from-video             1/4   1/4   0/4  |   8/42    2/6    0/6
+financial-document-processor         4/4   4/4   4/4  |  42/42    6/6    6/6
+fix-ocaml-gc                         4/4   4/4   4/4  |  42/42    6/6    6/6
+git-leak-recovery                    4/4   4/4   4/4  |  42/42    6/6    6/6
+gpt2-codegolf                        4/4   4/4   4/4  |  37/42    6/6    6/6
+merge-diff-arc-agi-task              4/4   4/4   4/4  |  41/42    6/6    6/6
+overfull-hbox                        4/4   3/4   3/4  |  40/46    4/6    5/6
+password-recovery                    4/4   4/4   3/4  |  41/42    6/6    5/6
+path-tracing-reverse                 4/4   4/4   4/4  |  42/42    6/6    6/6
+polyglot-c-py                        4/4   4/4   3/4  |  35/46    6/6    5/6
+polyglot-rust-c                      4/4   4/4   4/4  |  42/42    6/6    6/6
+query-optimize                       4/4   3/4   4/4  |  30/46    5/6    5/6
+regex-log                            4/4   4/4   4/4  |  42/42    6/6    6/6
+sparql-university                    4/4   4/4   3/4  |  40/42    6/6    5/6
+sqlite-with-gcov                     4/4   4/4   4/4  |  41/42    6/6    6/6
+torch-pipeline-parallelism           2/4   4/4   4/4  |  31/42    6/6    6/6
+torch-tensor-parallelism             4/4   4/4   4/4  |  41/42    6/6    5/6
+write-compressor                     4/4   4/4   4/4  |  42/42    6/6    6/6

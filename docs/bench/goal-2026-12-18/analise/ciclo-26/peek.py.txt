@@ -1,0 +1,15 @@
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+t = Path(sys.argv[1])
+ms = messages(t)
+n = 0
+for m in ms:
+    if m["role"] in ("assistant", "toolResult"):
+        d = {k: (v if not isinstance(v, (list, dict)) else "<" + type(v).__name__ + ">") for k, v in m.items()}
+        print(json.dumps(d)[:300])
+        if m["role"] == "toolResult":
+            print("   details:", json.dumps(m.get("details"))[:200])
+        n += 1
+        if n > 8: break

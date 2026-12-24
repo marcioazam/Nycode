@@ -1,0 +1,183 @@
+beh-coupled-modules c2-n #0: reward=1.0 turns=4 cost=0.0353 wall=17.7 stop=end_turn err=None
+beh-long-checklist c2-n #0: reward=1.0 turns=4 cost=0.0364 wall=18.5 stop=end_turn err=None
+beh-coupled-modules h8-n #0: reward=1.0 turns=4 cost=0.0367 wall=18.9 stop=end_turn err=None
+beh-long-checklist h8-n #0: reward=1.0 turns=4 cost=0.0376 wall=19.4 stop=end_turn err=None
+beh-effort-mix c2-n #0: reward=1.0 turns=5 cost=0.0387 wall=21.7 stop=end_turn err=None
+beh-effort-mix h8-n #0: reward=1.0 turns=6 cost=0.0425 wall=25.6 stop=end_turn err=None
+beh-short-contract h8-n #0: reward=0.0 turns=4 cost=0.0155 wall=10.9 stop=end_turn err=None
+beh-long-context c2-n #0: reward=1.0 turns=4 cost=0.0426 wall=15.1 stop=end_turn err=None
+beh-long-context h8-n #0: reward=1.0 turns=4 cost=0.0421 wall=15.0 stop=end_turn err=None
+beh-short-contract c2-n #0: reward=0.0 turns=4 cost=0.0134 wall=9.7 stop=end_turn err=None
+beh-review-subtle c2-n #0: reward=1.0 turns=4 cost=0.0277 wall=17.5 stop=end_turn err=None
+beh-review-subtle h8-n #0: reward=1.0 turns=5 cost=0.0283 wall=17.1 stop=end_turn err=None
+hard-cache-stale h8-n #0: reward=1.0 turns=5 cost=0.0396 wall=19.6 stop=end_turn err=None
+hard-cache-stale c2-n #0: reward=1.0 turns=6 cost=0.0398 wall=20.1 stop=end_turn err=None
+hard-ledger-rounding c2-n #0: reward=1.0 turns=5 cost=0.0447 wall=20.1 stop=end_turn err=None
+hard-ledger-rounding h8-n #0: reward=1.0 turns=4 cost=0.039 wall=18.1 stop=end_turn err=None
+hard-legacy-port c2-n #0: reward=1.0 turns=5 cost=0.0996 wall=34.1 stop=end_turn err=None
+hard-event-sourcing-replay c2-n #0: reward=1.0 turns=7 cost=0.1697 wall=71.4 stop=end_turn err=None
+hard-event-sourcing-replay h8-n #0: reward=1.0 turns=6 cost=0.1663 wall=71.7 stop=end_turn err=None
+hard-legacy-port h8-n #0: reward=1.0 turns=5 cost=0.1089 wall=40.3 stop=end_turn err=None
+hard-parser-recovery c2-n #0: reward=1.0 turns=5 cost=0.0533 wall=27.5 stop=end_turn err=None
+hard-parser-recovery h8-n #0: reward=1.0 turns=6 cost=0.0669 wall=35.0 stop=end_turn err=None
+hard-api-v2-migration c2-n #0: reward=1.0 turns=9 cost=0.3031 wall=118.3 stop=end_turn err=None
+hard-api-v2-migration h8-n #0: reward=1.0 turns=9 cost=0.3319 wall=127.6 stop=end_turn err=None
+hard-money-multicurrency c2-n #0: reward=1.0 turns=7 cost=0.2319 wall=92.1 stop=end_turn err=None
+hard-money-multicurrency h8-n #0: reward=1.0 turns=6 cost=0.2374 wall=97.4 stop=end_turn err=None
+hard-report-pipeline h8-n #0: reward=1.0 turns=6 cost=0.1688 wall=61.8 stop=end_turn err=None
+hard-plugin-registry h8-n #0: reward=1.0 turns=6 cost=0.1967 wall=77.3 stop=end_turn err=None
+hard-report-pipeline c2-n #0: reward=1.0 turns=7 cost=0.1774 wall=65.4 stop=end_turn err=None
+hard-plugin-registry c2-n #0: reward=1.0 turns=8 cost=0.2108 wall=86.2 stop=end_turn err=None
+hard-test-triage h8-n #0: reward=1.0 turns=7 cost=0.0968 wall=35.9 stop=end_turn err=None
+hard-tz-schedule c2-n #0: reward=1.0 turns=5 cost=0.0502 wall=23.4 stop=end_turn err=None
+hard-tz-schedule h8-n #0: reward=1.0 turns=5 cost=0.04 wall=21.3 stop=end_turn err=None
+hard-test-triage c2-n #0: reward=1.0 turns=6 cost=0.0852 wall=33.6 stop=end_turn err=None
+multi-collkit c2-n #0: reward=1.0 turns=3 cost=0.0336 wall=19.7 stop=end_turn err=None
+multi-collkit h8-n #0: reward=1.0 turns=3 cost=0.0355 wall=23.7 stop=end_turn err=None
+multi-fmtkit c2-n #0: reward=1.0 turns=3 cost=0.0342 wall=23.5 stop=end_turn err=None
+multi-fmtkit h8-n #0: reward=1.0 turns=3 cost=0.0391 wall=29.8 stop=end_turn err=None
+multi-moneykit h8-n #0: reward=1.0 turns=3 cost=0.0317 wall=31.4 stop=end_turn err=None
+multi-moneykit c2-n #0: reward=1.0 turns=3 cost=0.0304 wall=28.2 stop=end_turn err=None
+multi-numkit c2-n #0: reward=1.0 turns=3 cost=0.0507 wall=36.1 stop=end_turn err=None
+multi-numkit h8-n #0: reward=1.0 turns=4 cost=0.0519 wall=41.1 stop=end_turn err=None
+multi-pathkit c2-n #0: reward=1.0 turns=3 cost=0.0302 wall=29.8 stop=end_turn err=None
+multi-pathkit h8-n #0: reward=1.0 turns=3 cost=0.0269 wall=31.2 stop=end_turn err=None
+multi-schedkit h8-n #0: reward=1.0 turns=3 cost=0.0329 wall=29.0 stop=end_turn err=None
+multi-schedkit c2-n #0: reward=1.0 turns=3 cost=0.0328 wall=30.3 stop=end_turn err=None
+multi-textdiff h8-n #0: reward=1.0 turns=4 cost=0.0366 wall=37.2 stop=end_turn err=None
+multi-textdiff c2-n #0: reward=1.0 turns=4 cost=0.035 wall=38.3 stop=end_turn err=None
+hard-six-modules c2-n #0: reward=1.0 turns=6 cost=0.3542 wall=183.7 stop=end_turn err=None
+multi-textkit c2-n #0: reward=1.0 turns=3 cost=0.0313 wall=43.8 stop=end_turn err=None
+multi-textkit h8-n #0: reward=1.0 turns=3 cost=0.0314 wall=43.5 stop=end_turn err=None
+hard-six-modules h8-n #0: reward=1.0 turns=8 cost=0.3955 wall=203.8 stop=end_turn err=None
+multi-timekit h8-n #0: reward=1.0 turns=3 cost=0.0347 wall=36.1 stop=end_turn err=None
+multi-timekit c2-n #0: reward=1.0 turns=4 cost=0.0383 wall=42.5 stop=end_turn err=None
+plan-cache-stale c2-n #0: reward=1.0 turns=3 cost=0.0216 wall=30.6 stop=end_turn err=None
+multi-validkit h8-n #0: reward=1.0 turns=3 cost=0.0436 wall=37.2 stop=end_turn err=None
+plan-cache-stale h8-n #0: reward=1.0 turns=4 cost=0.0252 wall=23.8 stop=end_turn err=None
+multi-validkit c2-n #0: reward=1.0 turns=4 cost=0.0506 wall=40.0 stop=end_turn err=None
+plan-discount-bug h8-n #0: reward=1.0 turns=3 cost=0.0154 wall=11.5 stop=end_turn err=None
+plan-config-json c2-n #0: reward=1.0 turns=4 cost=0.05 wall=34.4 stop=end_turn err=None
+plan-discount-bug c2-n #0: reward=1.0 turns=3 cost=0.0145 wall=13.8 stop=end_turn err=None
+plan-i18n-messages c2-n #0: reward=1.0 turns=3 cost=0.0192 wall=16.7 stop=end_turn err=None
+plan-i18n-messages h8-n #0: reward=1.0 turns=3 cost=0.0195 wall=15.1 stop=end_turn err=None
+plan-config-json h8-n #0: reward=1.0 turns=4 cost=0.0475 wall=33.8 stop=end_turn err=None
+plan-ingest-exceptions c2-n #0: reward=1.0 turns=3 cost=0.0293 wall=16.8 stop=end_turn err=None
+plan-ingest-exceptions h8-n #0: reward=1.0 turns=3 cost=0.0314 wall=18.9 stop=end_turn err=None
+plan-pagination c2-n #0: reward=1.0 turns=3 cost=0.0263 wall=17.4 stop=end_turn err=None
+plan-split-helpers h8-n #0: reward=1.0 turns=3 cost=0.018 wall=11.8 stop=end_turn err=None
+plan-pagination h8-n #0: reward=1.0 turns=4 cost=0.0323 wall=23.8 stop=end_turn err=None
+plan-people-store-v2 c2-n #0: reward=0.0 turns=4 cost=0.0345 wall=20.3 stop=end_turn err=None
+plan-people-store-v2 h8-n #0: reward=1.0 turns=3 cost=0.0353 wall=20.8 stop=end_turn err=None
+plan-split-helpers c2-n #0: reward=1.0 turns=3 cost=0.0197 wall=13.9 stop=end_turn err=None
+beh-coupled-modules c2-n #1: reward=1.0 turns=4 cost=0.0338 wall=19.5 stop=end_turn err=None
+beh-coupled-modules h8-n #1: reward=1.0 turns=4 cost=0.0364 wall=21.6 stop=end_turn err=None
+beh-effort-mix c2-n #1: reward=1.0 turns=5 cost=0.0367 wall=20.5 stop=end_turn err=None
+beh-long-checklist h8-n #1: reward=1.0 turns=5 cost=0.0411 wall=21.3 stop=end_turn err=None
+beh-effort-mix h8-n #1: reward=1.0 turns=5 cost=0.043 wall=25.3 stop=end_turn err=None
+beh-long-checklist c2-n #1: reward=1.0 turns=4 cost=0.0394 wall=20.2 stop=end_turn err=None
+beh-long-context h8-n #1: reward=1.0 turns=4 cost=0.0431 wall=15.0 stop=end_turn err=None
+beh-long-context c2-n #1: reward=1.0 turns=4 cost=0.0417 wall=14.3 stop=end_turn err=None
+beh-short-contract c2-n #1: reward=0.0 turns=4 cost=0.0136 wall=9.3 stop=end_turn err=None
+beh-review-subtle c2-n #1: reward=1.0 turns=4 cost=0.0254 wall=16.1 stop=end_turn err=None
+beh-short-contract h8-n #1: reward=0.0 turns=4 cost=0.0145 wall=11.7 stop=end_turn err=None
+beh-review-subtle h8-n #1: reward=1.0 turns=5 cost=0.0343 wall=23.2 stop=end_turn err=None
+hard-cache-stale h8-n #1: reward=1.0 turns=4 cost=0.0258 wall=18.8 stop=end_turn err=None
+hard-cache-stale c2-n #1: reward=1.0 turns=4 cost=0.0262 wall=20.7 stop=end_turn err=None
+hard-ledger-rounding h8-n #1: reward=1.0 turns=4 cost=0.0413 wall=37.0 stop=end_turn err=None
+hard-ledger-rounding c2-n #1: reward=1.0 turns=4 cost=0.0394 wall=50.6 stop=end_turn err=None
+hard-event-sourcing-replay c2-n #1: reward=1.0 turns=6 cost=0.1826 wall=81.5 stop=end_turn err=None
+hard-event-sourcing-replay h8-n #1: reward=1.0 turns=8 cost=0.1818 wall=84.8 stop=end_turn err=None
+hard-legacy-port h8-n #1: reward=1.0 turns=5 cost=0.1081 wall=46.1 stop=end_turn err=None
+hard-legacy-port c2-n #1: reward=1.0 turns=5 cost=0.1049 wall=38.9 stop=end_turn err=None
+hard-api-v2-migration c2-n #1: reward=1.0 turns=8 cost=0.2917 wall=114.6 stop=end_turn err=None
+hard-api-v2-migration h8-n #1: reward=1.0 turns=9 cost=0.3047 wall=117.3 stop=end_turn err=None
+hard-parser-recovery h8-n #1: reward=1.0 turns=6 cost=0.0681 wall=35.5 stop=end_turn err=None
+hard-parser-recovery c2-n #1: reward=1.0 turns=6 cost=0.0612 wall=37.3 stop=end_turn err=None
+hard-plugin-registry c2-n #1: reward=1.0 turns=6 cost=0.1928 wall=108.4 stop=end_turn err=None
+hard-report-pipeline h8-n #1: reward=1.0 turns=5 cost=0.1442 wall=82.1 stop=end_turn err=None
+hard-plugin-registry h8-n #1: reward=1.0 turns=6 cost=0.1857 wall=108.2 stop=end_turn err=None
+hard-money-multicurrency c2-n #1: reward=1.0 turns=7 cost=0.2475 wall=135.5 stop=end_turn err=None
+hard-money-multicurrency h8-n #1: reward=1.0 turns=8 cost=0.2341 wall=130.5 stop=end_turn err=None
+hard-report-pipeline c2-n #1: reward=1.0 turns=5 cost=0.1517 wall=85.7 stop=end_turn err=None
+hard-tz-schedule c2-n #1: reward=1.0 turns=5 cost=0.0515 wall=32.8 stop=end_turn err=None
+hard-tz-schedule h8-n #1: reward=1.0 turns=6 cost=0.0502 wall=37.8 stop=end_turn err=None
+hard-test-triage h8-n #1: reward=1.0 turns=5 cost=0.0857 wall=48.5 stop=end_turn err=None
+hard-test-triage c2-n #1: reward=1.0 turns=6 cost=0.0949 wall=50.7 stop=end_turn err=None
+multi-collkit c2-n #1: reward=1.0 turns=3 cost=0.0333 wall=19.7 stop=end_turn err=None
+multi-collkit h8-n #1: reward=1.0 turns=3 cost=0.0353 wall=20.6 stop=end_turn err=None
+multi-fmtkit h8-n #1: reward=1.0 turns=3 cost=0.0343 wall=27.2 stop=end_turn err=None
+multi-fmtkit c2-n #1: reward=1.0 turns=3 cost=0.0346 wall=26.8 stop=end_turn err=None
+multi-moneykit c2-n #1: reward=1.0 turns=3 cost=0.0288 wall=17.4 stop=end_turn err=None
+multi-moneykit h8-n #1: reward=1.0 turns=3 cost=0.0361 wall=23.7 stop=end_turn err=None
+multi-pathkit h8-n #1: reward=1.0 turns=3 cost=0.0295 wall=20.4 stop=end_turn err=None
+multi-numkit h8-n #1: reward=1.0 turns=3 cost=0.0498 wall=30.2 stop=end_turn err=None
+multi-pathkit c2-n #1: reward=1.0 turns=3 cost=0.031 wall=20.7 stop=end_turn err=None
+multi-numkit c2-n #1: reward=1.0 turns=4 cost=0.053 wall=33.0 stop=end_turn err=None
+multi-schedkit c2-n #1: reward=1.0 turns=3 cost=0.0315 wall=18.6 stop=end_turn err=None
+multi-schedkit h8-n #1: reward=1.0 turns=3 cost=0.0318 wall=18.9 stop=end_turn err=None
+multi-textdiff h8-n #1: reward=1.0 turns=3 cost=0.0267 wall=18.6 stop=end_turn err=None
+multi-textdiff c2-n #1: reward=1.0 turns=3 cost=0.0331 wall=20.9 stop=end_turn err=None
+multi-textkit c2-n #1: reward=1.0 turns=3 cost=0.0328 wall=19.5 stop=end_turn err=None
+multi-textkit h8-n #1: reward=1.0 turns=3 cost=0.0322 wall=20.3 stop=end_turn err=None
+multi-timekit h8-n #1: reward=1.0 turns=3 cost=0.0332 wall=19.7 stop=end_turn err=None
+multi-timekit c2-n #1: reward=1.0 turns=4 cost=0.0363 wall=25.8 stop=end_turn err=None
+plan-cache-stale h8-n #1: reward=1.0 turns=3 cost=0.0212 wall=22.1 stop=end_turn err=None
+multi-validkit h8-n #1: reward=1.0 turns=3 cost=0.043 wall=34.3 stop=end_turn err=None
+hard-six-modules c2-n #1: reward=1.0 turns=6 cost=0.3552 wall=186.2 stop=end_turn err=None
+plan-cache-stale c2-n #1: reward=1.0 turns=3 cost=0.0194 wall=33.8 stop=end_turn err=None
+multi-validkit c2-n #1: reward=1.0 turns=4 cost=0.0511 wall=45.4 stop=end_turn err=None
+hard-six-modules h8-n #1: reward=1.0 turns=6 cost=0.3632 wall=196.0 stop=end_turn err=None
+plan-discount-bug c2-n #1: reward=1.0 turns=3 cost=0.0142 wall=18.9 stop=end_turn err=None
+plan-discount-bug h8-n #1: reward=1.0 turns=3 cost=0.0157 wall=20.3 stop=end_turn err=None
+plan-config-json h8-n #1: reward=1.0 turns=4 cost=0.0465 wall=37.8 stop=end_turn err=None
+plan-i18n-messages h8-n #1: reward=1.0 turns=3 cost=0.02 wall=17.6 stop=end_turn err=None
+plan-config-json c2-n #1: reward=1.0 turns=4 cost=0.0475 wall=38.0 stop=end_turn err=None
+plan-i18n-messages c2-n #1: reward=1.0 turns=3 cost=0.0189 wall=18.8 stop=end_turn err=None
+plan-ingest-exceptions c2-n #1: reward=1.0 turns=3 cost=0.0294 wall=18.2 stop=end_turn err=None
+plan-ingest-exceptions h8-n #1: reward=1.0 turns=3 cost=0.0303 wall=18.7 stop=end_turn err=None
+plan-pagination c2-n #1: reward=1.0 turns=4 cost=0.0268 wall=18.8 stop=end_turn err=None
+plan-pagination h8-n #1: reward=1.0 turns=3 cost=0.0299 wall=19.6 stop=end_turn err=None
+plan-people-store-v2 c2-n #1: reward=1.0 turns=4 cost=0.0383 wall=21.2 stop=end_turn err=None
+plan-split-helpers c2-n #1: reward=1.0 turns=3 cost=0.0189 wall=13.3 stop=end_turn err=None
+plan-split-helpers h8-n #1: reward=1.0 turns=3 cost=0.0192 wall=15.2 stop=end_turn err=None
+plan-people-store-v2 h8-n #1: reward=1.0 turns=4 cost=0.0528 wall=27.7 stop=end_turn err=None
+task                                                  c2-n                            h8-n
+beh-coupled-modules           2/2   US$ 0.0345  4.0m   18s    2/2   US$ 0.0365  4.0m   20s
+beh-effort-mix                2/2   US$ 0.0377  5.0m   20s    2/2   US$ 0.0427  5.5m   25s
+beh-long-checklist            2/2   US$ 0.0379  4.0m   19s    2/2   US$ 0.0393  4.5m   20s
+beh-long-context              2/2   US$ 0.0421  4.0m   14s    2/2   US$ 0.0426  4.0m   14s
+beh-review-subtle             2/2   US$ 0.0265  4.0m   16s    2/2   US$ 0.0313  5.0m   18s
+beh-short-contract            0/2   US$ 0.0135  4.0m    8s    0/2   US$ 0.0150  4.0m   10s
+hard-api-v2-migration         2/2   US$ 0.2974  8.5m  116s    2/2   US$ 0.3183  9.0m  122s
+hard-cache-stale              2/2   US$ 0.0330  5.0m   17s    2/2   US$ 0.0327  4.5m   16s
+hard-event-sourcing-replay    2/2   US$ 0.1762  6.5m   76s    2/2   US$ 0.1740  7.0m   77s
+hard-ledger-rounding          2/2   US$ 0.0420  4.5m   30s    2/2   US$ 0.0402  4.0m   22s
+hard-legacy-port              2/2   US$ 0.1022  5.0m   36s    2/2   US$ 0.1085  5.0m   42s
+hard-money-multicurrency      2/2   US$ 0.2397  7.0m  109s    2/2   US$ 0.2358  7.0m  110s
+hard-parser-recovery          2/2   US$ 0.0572  5.5m   27s    2/2   US$ 0.0675  6.0m   33s
+hard-plugin-registry          2/2   US$ 0.2018  7.0m   90s    2/2   US$ 0.1912  6.0m   85s
+hard-report-pipeline          2/2   US$ 0.1646  6.0m   72s    2/2   US$ 0.1565  5.5m   70s
+hard-six-modules              2/2   US$ 0.3547  6.0m  175s    2/2   US$ 0.3794  7.0m  190s
+hard-test-triage              2/2   US$ 0.0900  6.0m   38s    2/2   US$ 0.0912  6.0m   36s
+hard-tz-schedule              2/2   US$ 0.0508  5.0m   27s    2/2   US$ 0.0451  5.5m   28s
+multi-collkit                 2/2   US$ 0.0335  3.0m   16s    2/2   US$ 0.0354  3.0m   19s
+multi-fmtkit                  2/2   US$ 0.0344  3.0m   19s    2/2   US$ 0.0367  3.0m   23s
+multi-moneykit                2/2   US$ 0.0296  3.0m   18s    2/2   US$ 0.0339  3.0m   24s
+multi-numkit                  2/2   US$ 0.0519  3.5m   31s    2/2   US$ 0.0508  3.5m   32s
+multi-pathkit                 2/2   US$ 0.0306  3.0m   23s    2/2   US$ 0.0282  3.0m   23s
+multi-schedkit                2/2   US$ 0.0321  3.0m   21s    2/2   US$ 0.0324  3.0m   21s
+multi-textdiff                2/2   US$ 0.0340  3.5m   24s    2/2   US$ 0.0316  3.5m   22s
+multi-textkit                 2/2   US$ 0.0321  3.0m   26s    2/2   US$ 0.0318  3.0m   25s
+multi-timekit                 2/2   US$ 0.0373  4.0m   31s    2/2   US$ 0.0340  3.0m   25s
+multi-validkit                2/2   US$ 0.0508  4.0m   35s    2/2   US$ 0.0433  3.0m   31s
+plan-cache-stale              2/2   US$ 0.0205  3.0m   25s    2/2   US$ 0.0232  3.5m   19s
+plan-config-json              2/2   US$ 0.0488  4.0m   33s    2/2   US$ 0.0470  4.0m   34s
+plan-discount-bug             2/2   US$ 0.0144  3.0m   13s    2/2   US$ 0.0155  3.0m   15s
+plan-i18n-messages            2/2   US$ 0.0190  3.0m   16s    2/2   US$ 0.0198  3.0m   14s
+plan-ingest-exceptions        2/2   US$ 0.0294  3.0m   16s    2/2   US$ 0.0308  3.0m   18s
+plan-pagination               2/2   US$ 0.0266  3.5m   17s    2/2   US$ 0.0311  3.5m   21s
+plan-people-store-v2          1/2   US$ 0.0364  4.0m   20s    2/2   US$ 0.0440  3.5m   23s
+plan-split-helpers            2/2   US$ 0.0193  3.0m   12s    2/2   US$ 0.0186  3.0m   12s
+c2-n: 69/72, US$ 5.17 (0.0717 a run), errors 0
+h8-n: 70/72, US$ 5.27 (0.0732 a run), errors 0

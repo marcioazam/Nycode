@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Cycle 28 (read-only, exploratory): the wall cost of the verification reminder when the model may answer OK, on top of cycle 15
+(reminder-wall.py and wall-power-cf.py, imported unchanged). D2 runs where the H-N1' trigger holds (>= 6 calls): the last message after
+the reminder lasts from its request to its entry in the session file; with OK it would last OK_S seconds. `share` = part of the runs
+that answer OK (the others write the whole answer again). Then the chance that the wall part of (b) passes against BOTH references
+(readings B1 and B3b of owner-asks: no refused task, no compiler-install time), k 12, by factor f of the Nycode wall and by margin.
+Usage: wall-ok.py <D2 dir> <round (i) TB dir> [sims]"""
+
+import importlib.util
+import json
+import math
+import statistics as st
+import sys
+from pathlib import Path
+
+import numpy as np
+
+C15 = Path(__file__).resolve().parents[1] / "cycle15"
+OK_S = 2.5
+D2, TB, SIMS = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 300
+
+
+def load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, C15 / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    saved, sys.argv = sys.argv, [file]
+    spec.loader.exec_module(mod)
+    sys.argv = saved
+    return mod
+
+
+rw = load("rw", "reminder-wall.py")
+rows = []
+for line in (D2 / "arms" / "nycode-verify-reminder" / "runs.jsonl").open():
+    r = json.loads(line)
+    times, t_rem, calls = rw.session(Path(r["trial_dir"]))
+    if t_rem is None or calls < 6 or any(b - a > 1200 for a, b in zip(times, times[1:])):
+        continue
+    last = None
+    for f in sorted((Path(r["trial_dir"]) / "agent" / "pi" / "sessions").glob("*.jsonl")):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            e = json.loads(x) if x.strip() else {}
+            m = e.get("message") or {}
+            if m.get("role") == "assistant" and isinstance(m.get("timestamp"), (int, float)):
+                last = rw.ts(e["timestamp"]) - m["timestamp"] / 1000
+    post, wall = times[-1] - t_rem, float(r["wall_s"])
+    rows.append((post / (wall - post), (post - max(0.0, last - OK_S)) / (wall - post), last, post))
+print(f"D2 runs with the trigger: {len(rows)}; after the reminder {st.median(r[3] for r in rows):.0f} s at the median, of them the last message "
+      f"{st.median(r[2] for r in rows):.1f} s")  # fmt: skip
+fs = {}
+for label, pick in (("full answer", lambda r: r[0]), ("OK in every run", lambda r: r[1]), ("OK in 70%", lambda r: 0.3 * r[0] + 0.7 * r[1])):
+    xs = [pick(r) for r in rows]
+    med, mean = (rw.project(TB, a)[0] for a in (st.median(xs), st.mean(xs)))
+    fs[label] = med, mean
+    print(f"  {label:16} a median {st.median(xs):.3f} mean {st.mean(xs):.3f}: TB-wide wall factor {med:.3f} (median) {mean:.3f} (mean); "
+          f"with H-N11 at 0.965: {med * 0.965:.3f} to {mean * 0.965:.3f}")  # fmt: skip
+
+wp = load("wp", "wall-power-cf.py")
+data = wp.load(TB)
+ny = data["nycode"]
+refs = [(data["cc-vanilla"], sorted(t for t in ny if t in data["cc-vanilla"] and t not in wp.REFUSAL)),
+        (data["pi-vanilla"], sorted(t for t in ny if t in data["pi-vanilla"] and t not in wp.REFUSAL))]  # fmt: skip
+print(f"\nP(the wall passes against CC and Pi in the same round), k 12, {SIMS} rounds; rows: margin, columns: f")
+grid = (0.95, 0.98, 1.00, 1.03, 1.05, 1.08, 1.12)
+print("margin " + "".join(f"{f:8.2f}" for f in grid))
+for margin in (1.10, 1.15, 1.20):
+    wp.MARGIN = math.log(margin)
+    cells = []
+    for f in grid:
+        rng = np.random.default_rng(20261222)
+        hits = 0
+        for _ in range(SIMS):
+            mine = {t: rng.choice(ny[t], size=12).mean() * f for t in ny}
+            hits += all(wp.p_rule(np.log(np.array([mine[t] for t in ts]) / np.array([rng.choice(rd[t], size=12).mean() for t in ts])), rng) >= 0.80
+                        for rd, ts in refs)  # fmt: skip
+        cells.append(hits / SIMS)
+    print(f"  {margin:.2f} " + "".join(f"{c:8.2f}" for c in cells))

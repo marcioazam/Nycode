@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Cycle 17 (2026-12-21, read-only simulation, US$ 0): k of Part B (TB) of the H-N3r A/B. Under no accuracy effect and
+a treatment cost factor f, how often does Part B fail the adoption rule on its own (TB veto: treatment passes <=
+control passes - ceil(0.09 * 17 * k); point per-run cost ratio > 1.25; point US$/solved ratio > 1.25)? Pass rates per
+task: round (i) pooled over the three arms (12 runs, Jeffreys-shrunk); costs: the round (i) nycode runs of the task,
+resampled. Also prints the expected Part B cost and agent wall per k.
+Usage: hn3r-tbk-power.py <round (i) TB dir> [sims]"""
+
+import json
+import math
+import random
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+TASKS = [
+    f"terminal-bench/{t}"
+    for t in (
+        "chess-best-move", "configure-git-webserver", "custom-memory-heap-crash", "dna-insert",
+        "large-scale-text-editing", "largest-eigenval", "overfull-hbox", "polyglot-c-py", "query-optimize",
+        "raman-fitting", "video-processing", "db-wal-recovery", "fix-code-vulnerability", "fix-ocaml-gc",
+        "llm-inference-batching-scheduler", "modernize-scientific-stack", "prove-plus-comm",
+    )
+]  # fmt: skip
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+LIMIT = 1.25
+
+
+def load(tb: Path) -> tuple[dict[str, float], dict[str, list[float]], dict[str, list[float]]]:
+    passes: dict[str, list[bool]] = defaultdict(list)
+    costs: dict[str, list[float]] = defaultdict(list)
+    walls: dict[str, list[float]] = defaultdict(list)
+    for arm in ARMS:
+        for line in open(tb / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            t = r["task_id"]
+            if t not in TASKS:
+                continue
+            passes[t].append(bool(r.get("passed")))
+            if arm == "nycode":
+                costs[t].append(float(r.get("cost_usd") or 0.0))
+                walls[t].append(float(r.get("wall_s") or 0.0))
+    missing = [t for t in TASKS if not costs[t]]
+    if missing:
+        raise SystemExit(f"no round (i) nycode rows for {missing}")
+    rate = {t: (sum(passes[t]) + 0.5) / (len(passes[t]) + 1) for t in TASKS}
+    return rate, costs, walls
+
+
+def sim(rate, costs, k: int, f: float, sims: int, rng: random.Random) -> dict[str, float]:
+    veto_at = math.ceil(0.09 * len(TASKS) * k)
+    fails = {"veto": 0, "cost": 0, "usd_solved": 0, "any": 0}
+    for _ in range(sims):
+        pt = pc = 0
+        ct = cc = 0.0
+        for t in TASKS:
+            for _ in range(k):
+                pt += rng.random() < rate[t]
+                pc += rng.random() < rate[t]
+                ct += f * rng.choice(costs[t])
+                cc += rng.choice(costs[t])
+        v = pt <= pc - veto_at
+        c = ct / cc > LIMIT
+        u = pt == 0 or (pc > 0 and (ct / pt) / (cc / pc) > LIMIT)
+        fails["veto"] += v
+        fails["cost"] += c
+        fails["usd_solved"] += u
+        fails["any"] += v or c or u
+    return {key: n / sims for key, n in fails.items()} | {"veto_at": veto_at}
+
+
+def main() -> None:
+    tb = Path(sys.argv[1])
+    sims = int(sys.argv[2]) if len(sys.argv) > 2 else 4000
+    rate, costs, walls = load(tb)
+    rng = random.Random(20261224)
+    print("task                                   rate   mean_cost  median_wall_s")
+    for t in TASKS:
+        print(f"{t[15:]:38} {rate[t]:.3f}  {statistics.mean(costs[t]):.4f}    {statistics.median(walls[t]):7.0f}")
+    run_cost = sum(statistics.mean(costs[t]) for t in TASKS)
+    run_wall = sum(statistics.median(walls[t]) for t in TASKS)
+    print(f"per (k=1, one arm): cost US$ {run_cost:.2f}, agent wall {run_wall / 3600:.2f} h (serial)")
+    print("k  f     veto_at  P(veto)  P(cost>1.25)  P(usd/solved>1.25)  P(any)  partB_US$  partB_wall_h@jobs4")
+    for k in range(4, 9):
+        for f in (1.0, 1.1, 1.2):
+            s = sim(rate, costs, k, f, sims, rng)
+            usd = run_cost * k * (1 + f)
+            wall = run_wall * k * 2 / 4 / 3600
+            print(
+                f"{k}  {f:.1f}   {s['veto_at']:5d}   {s['veto']:.3f}    {s['cost']:.3f}         "
+                f"{s['usd_solved']:.3f}              {s['any']:.3f}   {usd:7.2f}   {wall:5.2f}"
+            )
+
+
+if __name__ == "__main__":
+    main()

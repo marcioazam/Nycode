@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Cycle 15 (read-only, exploratory): power of the criterion (b) wall measure in round (ii), from round (i) TB runs.
+Plug-in simulation: the round (i) runs of each arm and task are the population; a simulated round draws k runs per
+arm and task with replacement, takes the per-task mean wall, the log ratio nycode/ref per task, and the P of the
+registered rule (bench.dimensions.rule: per-task log ratios shifted by log 1.10, P that the task-bootstrap mean is
+below 0; here a numpy bootstrap of 2000 instead of stats.prob_superior). Pass = P >= 0.80. Runs with a session gap
+> 1200 s (host suspension in round (i)) are dropped: round (ii) runs with the sleep inhibitor. A factor f multiplies
+every Nycode wall (a harness change that slows each run by f). Limits: the observed task means stand in for the true
+ones (run noise baked in), so heterogeneity is a bit inflated; 4 runs per task are a thin population.
+Usage: wall-power.py <round (i) TB dir> [sims]"""
+
+import json
+import math
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+REFUSAL = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+MARGIN = math.log(1.10)
+SIMS = int(sys.argv[2]) if len(sys.argv) > 2 else 400
+
+
+def ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def suspended(trial_dir: Path, cc: bool) -> bool:
+    sub = "agent/sessions/projects" if cc else "agent/pi/sessions"
+    times = []
+    for f in sorted((trial_dir / sub).glob("*/*.jsonl" if cc else "*.jsonl")):
+        for line in open(f, errors="replace"):
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(d, dict) and isinstance(d.get("timestamp"), str):
+                times.append(ts(d["timestamp"]))
+    times.sort()
+    return any(b - a > 1200 for a, b in zip(times, times[1:]))
+
+
+def load(tb: Path) -> dict[str, dict[str, list[float]]]:
+    out: dict[str, dict[str, list[float]]] = {}
+    for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+        per: dict[str, list[float]] = defaultdict(list)
+        dropped = 0
+        for line in open(tb / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            if r.get("wall_s") is None or not r.get("trial_dir"):
+                continue
+            if suspended(Path(r["trial_dir"]), arm == "cc-vanilla"):
+                dropped += 1
+                continue
+            per[str(r["task_id"]).split("/")[-1]].append(float(r["wall_s"]))
+        out[arm] = dict(per)
+        print(f"{arm}: {sum(map(len, per.values()))} runs, {len(per)} tasks, {dropped} suspended dropped")
+    return out
+
+
+def p_rule(logr: np.ndarray, rng: np.random.Generator, n_boot: int = 2000) -> float:
+    shifted = logr - MARGIN
+    idx = rng.integers(0, len(shifted), size=(n_boot, len(shifted)))
+    return float((shifted[idx].mean(axis=1) < -1e-12).mean())
+
+
+def main() -> None:
+    data = load(Path(sys.argv[1]))
+    ny = data["nycode"]
+    for ref in ("cc-vanilla", "pi-vanilla"):
+        rd = data[ref]
+        for scope in ("all", "no refusal"):
+            tasks = sorted(t for t in ny if t in rd and (scope == "all" or t not in REFUSAL))
+            obs = np.array([math.log(np.mean(ny[t]) / np.mean(rd[t])) for t in tasks])
+            p_obs = p_rule(obs, np.random.default_rng(1))
+            print(f"\nnycode/{ref} {scope}: {len(tasks)} tasks, observed geo ratio {math.exp(obs.mean()):.3f}, "
+                  f"P {p_obs:.3f}")  # fmt: skip
+            for k in (4, 8):
+                for f in (1.00, 1.03, 1.06):
+                    rng = np.random.default_rng(20261221)
+                    ps = []
+                    for _ in range(SIMS):
+                        a = np.array([rng.choice(ny[t], size=k).mean() * f for t in tasks])
+                        b = np.array([rng.choice(rd[t], size=k).mean() for t in tasks])
+                        ps.append(p_rule(np.log(a / b), rng))
+                    arr = np.array(ps)
+                    print(f"  k{k} f {f:.2f}: P(pass) {np.mean(arr >= 0.80):.3f}  median P {np.median(arr):.3f}")
+
+
+if __name__ == "__main__":
+    main()

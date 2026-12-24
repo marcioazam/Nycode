@@ -1,0 +1,35 @@
+task                                   rate   mean_cost  median_wall_s
+chess-best-move                        0.269  0.0293         17
+configure-git-webserver                0.577  0.0326        131
+custom-memory-heap-crash               0.654  0.0416         36
+dna-insert                             0.192  0.1282         65
+large-scale-text-editing               0.808  0.0172         31
+largest-eigenval                       0.962  0.0952         72
+overfull-hbox                          0.808  0.0659         51
+polyglot-c-py                          0.885  0.0175         14
+query-optimize                         0.885  0.0244        149
+raman-fitting                          0.423  0.0602         52
+video-processing                       0.423  0.0564         29
+db-wal-recovery                        0.885  0.0137         12
+fix-code-vulnerability                 0.962  0.0274         17
+fix-ocaml-gc                           0.962  0.0762        294
+llm-inference-batching-scheduler       0.962  0.0797         79
+modernize-scientific-stack             0.962  0.0180         10
+prove-plus-comm                        0.962  0.0076          8
+per (k=1, one arm): cost US$ 0.79, agent wall 0.30 h (serial)
+k  f     veto_at  P(veto)  P(cost>1.25)  P(usd/solved>1.25)  P(any)  partB_US$  partB_wall_h@jobs4
+4  1.0       7   0.057    0.000         0.011              0.058      6.33    0.59
+4  1.1       7   0.057    0.007         0.100              0.116      6.64    0.59
+4  1.2       7   0.054    0.205         0.315              0.399      6.96    0.59
+5  1.0       8   0.058    0.000         0.007              0.058      7.91    0.74
+5  1.1       8   0.053    0.002         0.071              0.088      8.30    0.74
+5  1.2       8   0.048    0.194         0.324              0.391      8.70    0.74
+6  1.0      10   0.034    0.000         0.003              0.034      9.49    0.89
+6  1.1      10   0.029    0.002         0.056              0.064      9.96    0.89
+6  1.2      10   0.031    0.158         0.300              0.357     10.44    0.89
+7  1.0      11   0.024    0.000         0.002              0.024     11.07    1.04
+7  1.1      11   0.028    0.001         0.040              0.051     11.63    1.04
+7  1.2      11   0.028    0.147         0.286              0.342     12.18    1.04
+8  1.0      13   0.013    0.000         0.000              0.013     12.65    1.19
+8  1.1      13   0.015    0.001         0.034              0.038     13.29    1.19
+8  1.2      13   0.018    0.132         0.258              0.315     13.92    1.19

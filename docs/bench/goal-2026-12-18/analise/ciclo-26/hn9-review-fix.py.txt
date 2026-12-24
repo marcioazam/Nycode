@@ -1,0 +1,78 @@
+"""Applies the H-N9 review fixes (M1 wording, M2 skip probe, N3/N4 wording) with exact counted replacements."""
+from pathlib import Path
+
+WT = Path.home() / "source/nycode-h-n9"
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+
+
+def sub(path: Path, pairs: list[tuple[str, str]]) -> None:
+    text = path.read_text()
+    for old, new in pairs:
+        assert text.count(old) == 1, (path.name, text.count(old), old[:70])
+        text = text.replace(old, new)
+    path.write_text(text)
+
+
+sub(WT / "packages/coding-agent/docs/environment-variables.md", [
+    (
+        "The pair is added only when you set neither variable (an empty string counts as set), because a limit next to"
+        " your own `OMP_NUM_THREADS=4` would undo that choice; nothing is added when the two counts are equal.",
+        "The pair is added only when neither variable is set in Nycode's own environment (an empty string counts as"
+        " set), because a limit next to your own `OMP_NUM_THREADS=4` would undo that choice; a count set later (in the"
+        " command, in `shellCommandPrefix` or in a hook's env file) is still capped, so set `OMP_THREAD_LIMIT` there"
+        " too. Nothing is added when the two counts are equal. The count is read once, at the first command; a"
+        " fractional quota is rounded down, and one below 1 CPU may not be seen.",
+    ),
+])
+
+ADR = [
+    (
+        "  variáveis entram no ambiente de todo comando do shell, as duas ou nenhuma: se a pessoa definiu uma, nada entra, porque\n"
+        "  um limite ao lado do `OMP_NUM_THREADS=4` dela desfaria a escolha. O `nproc` do coreutils imprime `OMP_NUM_THREADS`,\n"
+        "  então o modelo passa a ler a cota.",
+        "  variáveis entram no ambiente de todo comando do shell, as duas ou nenhuma: se o ambiente do Nycode já tem uma, nada\n"
+        "  entra, porque um limite ao lado do `OMP_NUM_THREADS=4` da pessoa desfaria a escolha. O `nproc` do coreutils imprime\n"
+        "  `OMP_NUM_THREADS`, então o modelo passa a ler a cota.",
+    ),
+    (
+        "o corte já deu resultado errado (TensorFlow, #61328) e travamento (kraken2, #1059). Quem precisar de mais define uma\n"
+        "  das duas variáveis ou desliga.",
+        "o corte já deu resultado errado (TensorFlow, #61328) e travamento (kraken2, #1059). Quem precisar de mais define uma\n"
+        "  das duas variáveis no ambiente do Nycode ou desliga; um número definido depois (no comando, no `shellCommandPrefix`\n"
+        "  ou no arquivo de ambiente de um hook) continua limitado, a não ser que `OMP_THREAD_LIMIT` venha junto. A contagem é\n"
+        "  lida uma vez, no primeiro comando: uma cota mudada depois não é seguida.",
+    ),
+]
+sub(WT / "docs/ADR.md", ADR)
+sub(T18 / "research/cycle24/adr-0063.draft.md", ADR)
+
+sub(WT / "packages/coding-agent/test/e2e/tools/shell.e2e.test.ts", [
+    (
+        'import { readFileSync } from "node:fs";\n',
+        'import { spawnSync } from "node:child_process";\nimport { readFileSync } from "node:fs";\n',
+    ),
+    (
+        "// A CPU affinity of one CPU lowers availableParallelism() to 1 the way a container quota does.\n"
+        'describe.skipIf(process.platform !== "linux" || cpus().length < 2)("bash CPU limit", () => {\n',
+        "// A CPU affinity of one CPU lowers availableParallelism() to 1 the way a container quota does. Skipped without\n"
+        "// `taskset` or when a cpuset leaves CPU 0 out.\n"
+        'const canPin = cpus().length > 1 && spawnSync("taskset", ["-c", "0", "true"]).status === 0;\n'
+        'describe.skipIf(!canPin)("bash CPU limit", () => {\n',
+    ),
+])
+
+sub(T18 / "pr-hn9-body.md", [
+    (
+        "- Both or none: if the user set either variable, nothing is added, because a limit next to the user's own\n"
+        "  `OMP_NUM_THREADS=4` would undo that choice.\n",
+        "- Both or none: if Nycode's own environment has either variable, nothing is added, because a limit next to the\n"
+        "  user's own `OMP_NUM_THREADS=4` would undo that choice. A count set later (in the command, in\n"
+        "  `shellCommandPrefix` or in a hook's env file) is still capped unless `OMP_THREAD_LIMIT` comes with it.\n",
+    ),
+    (
+        "- Code review (code-reviewer): [REVIEW].\n",
+        "- Code review (code-reviewer): no blocker or major finding. Two minor ones, both fixed: the docs and the ADR now say\n"
+        "  that a count set later is still capped, and T75 probes `taskset` instead of assuming that CPU 0 is allowed.\n",
+    ),
+])
+print("ok")

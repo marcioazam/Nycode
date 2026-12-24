@@ -1,0 +1,15 @@
+== 2026-12-22T00:23:49-03:00 load 5.55 7.36 8.48
+cpu.max 200000 100000; os.cpus 24; os.availableParallelism 2 
+default: fine team 2, 2000 regions, 0.03 s, 0.015 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.29 s, 290.746 ms each (sum 7924892805886414163)|
+passive: fine team 2, 2000 regions, 0.03 s, 0.017 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.26 s, 264.518 ms each (sum 7924892805886414163)|
+passive: fine team 2, 2000 regions, 0.03 s, 0.017 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.30 s, 302.531 ms each (sum 7924892805886414163)|
+default: fine team 2, 2000 regions, 0.04 s, 0.021 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.28 s, 277.316 ms each (sum 7924892805886414163)|
+default: fine team 2, 2000 regions, 0.03 s, 0.015 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.29 s, 285.657 ms each (sum 7924892805886414163)|
+passive: fine team 2, 2000 regions, 0.04 s, 0.018 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.27 s, 273.485 ms each (sum 7924892805886414163)|
+passive: fine team 2, 2000 regions, 0.06 s, 0.030 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.29 s, 287.724 ms each (sum 7924892805886414163)|
+default: fine team 2, 2000 regions, 0.03 s, 0.015 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.28 s, 282.982 ms each (sum 7924892805886414163)|
+default: fine team 2, 2000 regions, 0.03 s, 0.015 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.31 s, 312.550 ms each (sum 7924892805886414163)|
+passive: fine team 2, 2000 regions, 0.03 s, 0.016 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.30 s, 299.783 ms each (sum 7924892805886414163)|
+passive: fine team 2, 2000 regions, 0.04 s, 0.021 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.30 s, 299.355 ms each (sum 7924892805886414163)|
+default: fine team 2, 2000 regions, 0.03 s, 0.015 ms each (sum 5402236346645335499)|wide team 2, 1 regions, 0.27 s, 266.482 ms each (sum 7924892805886414163)|
+== 2026-12-22T00:23:53-03:00 load 5.58 7.34 8.47

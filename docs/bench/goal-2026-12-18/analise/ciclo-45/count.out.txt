@@ -1,0 +1,4 @@
+h8    2279 tokens, +0 against h8; 222 characters
+ft2   2302 tokens, +23 against h8; 291 characters
+ft4   2313 tokens, +34 against h8; 327 characters
+none  2212 tokens, -67 against h8; 0 characters

@@ -1,0 +1,2 @@
+echo from source $LINENO
+return 6

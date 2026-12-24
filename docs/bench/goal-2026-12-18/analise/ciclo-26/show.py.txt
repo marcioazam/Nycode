@@ -1,0 +1,15 @@
+"""print a trial's session compactly: show.py <trial dir> [maxchars per item]"""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+t = Path(sys.argv[1]); mx = int(sys.argv[2]) if len(sys.argv) > 2 else 700
+for m in messages(t):
+    role = m.get("role"); c = m.get("content")
+    if isinstance(c, str): print(f"[{role}] {c[:mx]}"); continue
+    for b in c or []:
+        k = b.get("type")
+        if k == "text": print(f"[{role} text] {b['text'][:mx]}")
+        elif k == "thinking": print(f"[{role} thinking] {b.get('thinking','')[:mx]}")
+        elif k == "toolCall": print(f"[{role} CALL {b.get('name')}] {json.dumps(b.get('arguments'), ensure_ascii=False)[:mx]}")
+        else: print(f"[{role} {k}]")

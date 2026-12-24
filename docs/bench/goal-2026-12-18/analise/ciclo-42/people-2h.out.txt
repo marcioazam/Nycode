@@ -1,0 +1,13 @@
+plan-people-store-v2 h8 #0: reward=1.0 turns=4 cost=0.0427 wall=25.4 stop=end_turn err=None
+plan-people-store-v2 h8 #1: reward=1.0 turns=4 cost=0.0354 wall=21.8 stop=end_turn err=None
+plan-people-store-v2 h8 #2: reward=1.0 turns=3 cost=0.0351 wall=21.0 stop=end_turn err=None
+plan-people-store-v2 h8 #3: reward=0.0 turns=3 cost=0.0319 wall=24.4 stop=end_turn err=None
+plan-people-store-v2 h8 #4: reward=0.0 turns=3 cost=0.0336 wall=28.4 stop=end_turn err=None
+plan-people-store-v2 h8 #5: reward=1.0 turns=4 cost=0.0382 wall=30.7 stop=end_turn err=None
+plan-people-store-v2 h8 #6: reward=1.0 turns=3 cost=0.0296 wall=24.4 stop=end_turn err=None
+plan-people-store-v2 h8 #7: reward=0.0 turns=3 cost=0.0296 wall=23.8 stop=end_turn err=None
+plan-people-store-v2 h8 #8: reward=1.0 turns=4 cost=0.0416 wall=32.3 stop=end_turn err=None
+plan-people-store-v2 h8 #9: reward=0.0 turns=3 cost=0.0294 wall=22.5 stop=end_turn err=None
+task                                                    h8
+plan-people-store-v2          6/10  US$ 0.0347  3.4m   21s
+h8: 6/10, US$ 0.35 (0.0347 a run), errors 0

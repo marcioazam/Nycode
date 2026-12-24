@@ -1,0 +1,32 @@
+query-optimize best2 #2: reward=1.0 turns=3 cost=0.0216 wall=649.6 stop=end_turn err=None
+query-optimize best2 #0: reward=1.0 turns=3 cost=0.0203 wall=651.1 stop=end_turn err=None
+query-optimize best2 #3: reward=1.0 turns=3 cost=0.0209 wall=651.6 stop=end_turn err=None
+query-optimize best2 #1: reward=1.0 turns=3 cost=0.0222 wall=655.1 stop=end_turn err=None
+query-optimize best2 #4: reward=0.0 turns=3 cost=0.0209 wall=633.9 stop=end_turn err=None
+query-optimize h8 #4: reward=0.0 turns=3 cost=0.017 wall=633.9 stop=end_turn err=None
+query-optimize h8 #3: reward=1.0 turns=3 cost=0.0225 wall=638.4 stop=end_turn err=None
+query-optimize h8 #5: reward=0.0 turns=3 cost=0.0182 wall=638.5 stop=end_turn err=None
+query-optimize best2 #6: reward=0.0 turns=4 cost=0.0279 wall=498.8 stop=end_turn err=None
+query-optimize h8 #7: reward=0.0 turns=3 cost=0.0249 wall=490.9 stop=end_turn err=None
+query-optimize h8 #6: reward=0.0 turns=3 cost=0.0247 wall=496.5 stop=end_turn err=None
+query-optimize best2 #5: reward=0.0 turns=4 cost=0.0265 wall=499.5 stop=end_turn err=None
+Traceback (most recent call last):
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle46/tb-emu.py", line 80, in <module>
+    if __name__ == "__main__":
+                 ^^^^^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle42/quote-emu.py", line 178, in main
+    list(ex.map(one, plan))
+    ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 445, in result
+    self._condition.wait(timeout)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/threading.py", line 369, in wait
+    waiter.acquire()
+    ~~~~~~~~~~~~~~^^
+KeyboardInterrupt

@@ -1,0 +1,126 @@
+== H-N8 part B
+task                             | loaded: pass, cut runs, tool s median/max | gated: same | other
+chess-best-move                  | 5/36 cut 1 0/823 s             | 2/10 cut 0 0/1 s               | -                             
+configure-git-webserver          | 27/36 cut 0 128/226 s          | 8/10 cut 0 97/127 s            | -                             
+custom-memory-heap-crash         | 13/36 cut 0 7/30 s             | 8/10 cut 0 4/7 s               | -                             
+dna-insert                       | 1/36 cut 0 0/17 s              | 1/10 cut 0 0/1 s               | -                             
+large-scale-text-editing         | 31/36 cut 0 21/55 s            | 7/10 cut 0 15/26 s             | -                             
+largest-eigenval                 | 31/36 cut 0 10/62 s            | 10/10 cut 0 10/42 s            | -                             
+overfull-hbox                    | 31/36 cut 0 9/102 s            | 9/10 cut 0 1/75 s              | -                             
+polyglot-c-py                    | 25/36 cut 0 0/17 s             | 10/10 cut 0 0/0 s              | -                             
+query-optimize                   | 21/36 cut 0 168/463 s          | 9/10 cut 0 128/198 s           | -                             
+raman-fitting                    | 7/36 cut 0 14/51 s             | 2/10 cut 0 7/8 s               | -                             
+video-processing                 | 9/36 cut 0 2/19 s              | 3/10 cut 0 2/3 s               | -                             
+loaded 201/396 = 0.508, cut 1
+gated 69/110 = 0.627, cut 0
+== H-N10
+task                             | loaded: pass, cut runs, tool s median/max | gated: same | other
+custom-memory-heap-crash         | 13/36 cut 0 7/30 s             | 8/10 cut 0 4/7 s               | -                             
+extract-elf                      | 36/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+gpt2-codegolf                    | 31/36 cut 0 12/500 s           | 6/6 cut 0 5/107 s              | -                             
+pypi-server                      | 36/36 cut 0 9/15 s             | 6/6 cut 0 8/10 s               | -                             
+vulnerable-secret                | 36/36 cut 0 0/0 s              | 26/26 cut 0 0/0 s              | 8/8 cut 0 0/0 s               
+write-compressor                 | 36/36 cut 0 1/54 s             | 6/6 cut 0 0/1 s                | -                             
+loaded 188/216 = 0.870, cut 0
+gated 58/60 = 0.967, cut 0
+other 8/8 = 1.000, cut 0
+== H-N9 and the two cut ones
+task                             | loaded: pass, cut runs, tool s median/max | gated: same | other
+extract-moves-from-video         | 6/36 cut 30 1372/1738 s        | 2/6 cut 4 1438/1608 s          | -                             
+feal-linear-cryptanalysis        | 23/36 cut 13 0/1502 s          | 13/26 cut 13 0/1904 s          | -                             
+bn-fit-modify                    | 34/36 cut 0 1/16 s             | 6/6 cut 0 0/1 s                | -                             
+fix-ocaml-gc                     | 36/36 cut 0 378/529 s          | 6/6 cut 0 252/292 s            | -                             
+gcode-to-text                    | 36/36 cut 0 12/170 s           | 6/6 cut 0 1/3 s                | -                             
+hf-model-inference               | 36/36 cut 0 39/53 s            | 6/6 cut 0 27/28 s              | -                             
+largest-eigenval                 | 31/36 cut 0 10/62 s            | 10/10 cut 0 10/42 s            | -                             
+pytorch-model-cli                | 36/36 cut 0 61/300 s           | 6/6 cut 0 36/165 s             | -                             
+compile-compcert                 | 21/36 cut 14 1906/2360 s       | 6/6 cut 0 997/1150 s           | -                             
+rstan-to-pystan                  | 17/36 cut 19 845/1776 s        | 6/6 cut 0 461/1245 s           | -                             
+loaded 276/360 = 0.767, cut 76
+gated 67/84 = 0.798, cut 17
+== all
+task                             | loaded: pass, cut runs, tool s median/max | gated: same | other
+adaptive-rejection-sampler       | 34/36 cut 1 246/835 s          | 6/6 cut 0 191/278 s            | -                             
+bn-fit-modify                    | 34/36 cut 0 1/16 s             | 6/6 cut 0 0/1 s                | -                             
+break-filter-js-from-html        | 35/36 cut 1 21/100 s           | 18/26 cut 0 22/167 s           | 6/8 cut 1 28/174 s            
+build-pmars                      | 30/36 cut 0 32/62 s            | 6/6 cut 0 24/29 s              | -                             
+build-pov-ray                    | 33/36 cut 0 60/234 s           | 6/6 cut 0 48/54 s              | -                             
+cancel-async-tasks               | 36/36 cut 0 1/2 s              | 6/6 cut 0 1/1 s                | -                             
+chess-best-move                  | 5/36 cut 1 0/823 s             | 2/10 cut 0 0/1 s               | -                             
+circuit-fibsqrt                  | 36/36 cut 0 2/83 s             | 6/6 cut 0 2/4 s                | -                             
+cobol-modernization              | 36/36 cut 0 0/2 s              | 6/6 cut 0 0/0 s                | -                             
+code-from-image                  | 36/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+compile-compcert                 | 21/36 cut 14 1906/2360 s       | 6/6 cut 0 997/1150 s           | -                             
+configure-git-webserver          | 27/36 cut 0 128/226 s          | 8/10 cut 0 97/127 s            | -                             
+constraints-scheduling           | 36/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+count-dataset-tokens             | 36/36 cut 0 55/87 s            | 6/6 cut 0 34/36 s              | -                             
+crack-7z-hash                    | 36/36 cut 0 89/434 s           | 26/26 cut 0 75/670 s           | 7/8 cut 1 131/1481 s          
+custom-memory-heap-crash         | 13/36 cut 0 7/30 s             | 8/10 cut 0 4/7 s               | -                             
+db-wal-recovery                  | 33/36 cut 0 0/1 s              | 6/6 cut 0 0/0 s                | -                             
+distribution-search              | 36/36 cut 0 1/903 s            | 6/6 cut 0 1/3 s                | -                             
+dna-assembly                     | 25/36 cut 0 0/61 s             | 3/6 cut 0 0/0 s                | -                             
+dna-insert                       | 1/36 cut 0 0/17 s              | 1/10 cut 0 0/1 s               | -                             
+extract-elf                      | 36/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+extract-moves-from-video         | 6/36 cut 30 1372/1738 s        | 2/6 cut 4 1438/1608 s          | -                             
+feal-differential-cryptanalysis  | 35/36 cut 1 2/516 s            | 26/26 cut 0 0/224 s            | 7/8 cut 0 7/48 s              
+feal-linear-cryptanalysis        | 23/36 cut 13 0/1502 s          | 13/26 cut 13 0/1904 s          | -                             
+filter-js-from-html              | 2/36 cut 0 0/3 s               | 0/6 cut 0 0/0 s                | -                             
+financial-document-processor     | 36/36 cut 0 80/219 s           | 6/6 cut 0 48/56 s              | -                             
+fix-code-vulnerability           | 36/36 cut 0 1/6 s              | 6/6 cut 0 1/1 s                | -                             
+fix-git                          | 35/36 cut 0 0/1 s              | 6/6 cut 0 0/0 s                | -                             
+fix-ocaml-gc                     | 36/36 cut 0 378/529 s          | 6/6 cut 0 252/292 s            | -                             
+gcode-to-text                    | 36/36 cut 0 12/170 s           | 6/6 cut 0 1/3 s                | -                             
+git-leak-recovery                | 36/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+gpt2-codegolf                    | 31/36 cut 0 12/500 s           | 6/6 cut 0 5/107 s              | -                             
+headless-terminal                | 36/36 cut 0 3/6 s              | 6/6 cut 0 2/4 s                | -                             
+hf-model-inference               | 36/36 cut 0 39/53 s            | 6/6 cut 0 27/28 s              | -                             
+install-windows-3.11             | 8/36 cut 1 1391/3286 s         | 1/6 cut 0 1524/1850 s          | -                             
+kv-store-grpc                    | 36/36 cut 0 8/15 s             | 6/6 cut 0 5/6 s                | -                             
+large-scale-text-editing         | 31/36 cut 0 21/55 s            | 7/10 cut 0 15/26 s             | -                             
+largest-eigenval                 | 31/36 cut 0 10/62 s            | 10/10 cut 0 10/42 s            | -                             
+llm-inference-batching-scheduler | 34/36 cut 1 89/1702 s          | 5/6 cut 1 51/715 s             | -                             
+log-summary-date-ranges          | 36/36 cut 0 0/1 s              | 6/6 cut 0 0/1 s                | -                             
+mailman                          | 35/36 cut 0 193/323 s          | 6/6 cut 0 163/243 s            | -                             
+make-doom-for-mips               | 4/36 cut 25 407/728 s          | 1/6 cut 5 315/579 s            | -                             
+make-mips-interpreter            | 31/36 cut 0 121/661 s          | 6/6 cut 0 90/401 s             | -                             
+merge-diff-arc-agi-task          | 35/36 cut 0 35/61 s            | 6/6 cut 0 26/44 s              | -                             
+model-extraction-relu-logits     | 32/36 cut 0 4/173 s            | 4/6 cut 0 2/12 s               | -                             
+modernize-scientific-stack       | 36/36 cut 0 1/2 s              | 6/6 cut 0 0/1 s                | -                             
+mteb-leaderboard                 | 7/36 cut 0 194/2307 s          | 3/6 cut 0 131/303 s            | -                             
+mteb-retrieve                    | 0/36 cut 0 36/88 s             | 0/6 cut 0 21/23 s              | -                             
+multi-source-data-merger         | 36/36 cut 0 2/6 s              | 6/6 cut 0 1/1 s                | -                             
+nginx-request-logging            | 36/36 cut 0 11/68 s            | 6/6 cut 0 8/11 s               | -                             
+openssl-selfsigned-cert          | 36/36 cut 0 0/1 s              | 6/6 cut 0 0/0 s                | -                             
+overfull-hbox                    | 31/36 cut 0 9/102 s            | 9/10 cut 0 1/75 s              | -                             
+password-recovery                | 36/36 cut 0 1/29 s             | 5/6 cut 0 1/39 s               | -                             
+path-tracing                     | 36/36 cut 0 53/1104 s          | 6/6 cut 0 40/70 s              | -                             
+path-tracing-reverse             | 36/36 cut 0 1/4 s              | 6/6 cut 0 1/3 s                | -                             
+polyglot-c-py                    | 25/36 cut 0 0/17 s             | 10/10 cut 0 0/0 s              | -                             
+polyglot-rust-c                  | 36/36 cut 0 0/2 s              | 6/6 cut 0 1/2 s                | -                             
+prove-plus-comm                  | 36/36 cut 0 0/2 s              | 6/6 cut 0 0/0 s                | -                             
+pypi-server                      | 36/36 cut 0 9/15 s             | 6/6 cut 0 8/10 s               | -                             
+pytorch-model-cli                | 36/36 cut 0 61/300 s           | 6/6 cut 0 36/165 s             | -                             
+pytorch-model-recovery           | 36/36 cut 0 32/799 s           | 6/6 cut 0 19/29 s              | -                             
+query-optimize                   | 21/36 cut 0 168/463 s          | 9/10 cut 0 128/198 s           | -                             
+raman-fitting                    | 7/36 cut 0 14/51 s             | 2/10 cut 0 7/8 s               | -                             
+regex-chess                      | 36/36 cut 0 808/2869 s         | 6/6 cut 0 821/1146 s           | -                             
+regex-log                        | 36/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+reshard-c4-data                  | 28/36 cut 0 20/80 s            | 6/6 cut 0 13/22 s              | -                             
+rstan-to-pystan                  | 17/36 cut 19 845/1776 s        | 6/6 cut 0 461/1245 s           | -                             
+sam-cell-seg                     | 32/36 cut 0 1/167 s            | 4/6 cut 0 0/1 s                | -                             
+sanitize-git-repo                | 32/36 cut 0 0/1 s              | 6/6 cut 0 0/0 s                | -                             
+schemelike-metacircular-eval     | 33/36 cut 26 1848/2241 s       | 6/6 cut 2 809/1604 s           | -                             
+sparql-university                | 34/36 cut 0 0/0 s              | 6/6 cut 0 0/0 s                | -                             
+sqlite-db-truncate               | 36/36 cut 0 0/19 s             | 6/6 cut 0 0/0 s                | -                             
+sqlite-with-gcov                 | 35/36 cut 0 69/323 s           | 6/6 cut 0 59/71 s              | -                             
+torch-pipeline-parallelism       | 27/36 cut 0 0/0 s              | 4/6 cut 0 0/0 s                | -                             
+torch-tensor-parallelism         | 35/36 cut 0 0/248 s            | 6/6 cut 0 0/0 s                | -                             
+train-fasttext                   | 4/36 cut 6 1897/3462 s         | 0/6 cut 0 1187/3216 s          | -                             
+tune-mjcf                        | 35/36 cut 0 91/528 s           | 5/6 cut 0 62/335 s             | -                             
+video-processing                 | 9/36 cut 0 2/19 s              | 3/10 cut 0 2/3 s               | -                             
+vulnerable-secret                | 36/36 cut 0 0/0 s              | 26/26 cut 0 0/0 s              | 8/8 cut 0 0/0 s               
+winning-avg-corewars             | 35/36 cut 0 6/97 s             | 6/6 cut 0 5/73 s               | -                             
+write-compressor                 | 36/36 cut 0 1/54 s             | 6/6 cut 0 0/1 s                | -                             
+loaded 2371/2916 = 0.813, cut 139
+gated 521/630 = 0.827, cut 25
+other 28/32 = 0.875, cut 2

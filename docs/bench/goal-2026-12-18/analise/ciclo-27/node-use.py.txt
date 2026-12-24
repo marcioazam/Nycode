@@ -1,0 +1,53 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): the Nycode adapter installs Node through nvm, so `node` is on the PATH of the
+agent's shell and not in the image. Runs that call `node` in tasks whose image has none, runs that write a JavaScript file or a
+node shebang there, and the pass difference within the task. Names and counts only.
+Usage: node-use.py <calls.jsonl> <image-programs.jsonl>"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+
+has = {}
+for line in open(sys.argv[2], encoding="utf-8"):
+    r = json.loads(line)
+    if r["rc"] == 0:
+        has[r["task"]] = set(r["has"])
+USE = re.compile(r"(?:^|[;&|\n(]\s*|\b(?:timeout \S+|time|nohup|env)\s+)(?:node|npm|npx)(?=\s)")
+JS = re.compile(r"[\w./-]+\.(?:js|mjs|cjs)\b|#!\s*/usr/bin/env node|#!\S*/node\b")
+runs: dict[int, dict] = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": int(c["ok"]), "node": 0, "js": 0, "last": False})
+    args = c["args"] or {}
+    if c["name"] == "bash":
+        cmd = str(args.get("command") or "")
+        u = bool(USE.search(cmd))
+        r["node"] += u
+        if re.search(r">\s*[\w./-]+\.(?:js|mjs|cjs)\b", cmd):
+            r["js"] += 1
+    elif c["name"] in ("write", "edit") and re.search(r"\.(?:js|mjs|cjs)$", str(args.get("path") or "")):
+        r["js"] += 1
+by = defaultdict(list)
+for r in runs.values():
+    by[r["task"]].append(r)
+num = den = 0.0
+print(f"{'task':36} img node | runs that use node | rest")
+for t in sorted(by):
+    xs = by[t]
+    use = [r for r in xs if r["node"]]
+    rest = [r for r in xs if not r["node"]]
+    if not use:
+        continue
+    lacks = t in has and "node" not in has[t]
+    if lacks and rest:
+        w = len(use) * len(rest) / len(xs)
+        num += w * (sum(r["ok"] for r in use) / len(use) - sum(r["ok"] for r in rest) / len(rest))
+        den += w
+    js = sum(bool(r["js"]) for r in use)
+    print(
+        f"{t:36} {'no ' if lacks else 'yes' if t in has else '?  '}      | {sum(r['ok'] for r in use)}/{len(use)} (js file {js})"
+        f" | {sum(r['ok'] for r in rest)}/{len(rest)}"
+    )
+print("runs", len(runs), "use node", sum(bool(r["node"]) for r in runs.values()))
+print("within-task difference where the image has no node (use minus rest):", round(num / den, 3) if den else None)

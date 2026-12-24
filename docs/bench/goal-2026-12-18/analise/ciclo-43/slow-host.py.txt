@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Cycle 43, zero tokens: what a slower processor would do to the tasks of the A/Bs that wait. For each stored Terminal-Bench 2.1 run of Nycode that passed:
+agent time + (f - 1) x the time of its tool calls (all of it taken as processor time, the worst case) against the deadline of the task.
+f = 2.14 = 4.6 s x 1.10 / 2.36 s: the slowest container that the shared case of wait-bench.sh accepts, against a quiet machine (the probe took 4.54 s at most in
+276 readings next to the owner's sessions, cycle27/cpu-probe.csv). A pass that was cut at its deadline counts as lost: a slower machine does less by then.
+Not modelled: the `timeout` that the model gives to a command, the verifier's own limit, and a change in what the model does.
+Prints, per A/B: passes, passes lost, the worst share of the deadline, and the passes with a call without a duration (counted as 0 s). Names of security tasks
+are not printed. The calls come from /tmp/goal18/c27/calls.jsonl (archive: ~/bench-archive/goal18/calls-20261222.jsonl.zst); its sha256 is printed.
+History: the first version (09:22) used f 1.95 and left out the passes cut at the deadline; the bench review of 09:47 found both. Usage: slow-host.py [f]"""
+
+import collections
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+CALLS = Path("/tmp/goal18/c27/calls.jsonl")
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack")
+F = float(sys.argv[1]) if len(sys.argv) > 1 else 2.14
+
+
+def deadlines() -> dict[str, float]:
+    out: dict[str, float] = {}
+    for f in (Path.home() / ".cache/harbor/tasks").rglob("task.toml"):
+        t = f.read_text(errors="replace")
+        limit, name = re.search(r"\[agent\][^\[]*?timeout_sec\s*=\s*(\S+)", t), re.search(r'^name\s*=\s*"terminal-bench/([^"]+)"', t, re.M)
+        if limit and name:
+            assert out.setdefault(name[1], float(limit[1])) == float(limit[1]), name[1]
+    return out
+
+
+def seconds(trial: str) -> float:
+    a = json.loads((Path(trial) / "result.json").read_text())["agent_execution"]
+    start, end = (datetime.fromisoformat(a[k].replace("Z", "+00:00")) for k in ("started_at", "finished_at"))
+    return (end - start).total_seconds()
+
+
+runs: dict = {}
+for line in CALLS.open():
+    c = json.loads(line)
+    if c["src"].endswith("/nycode"):
+        r = runs.setdefault(c["trial"], {"task": c["task"], "ok": c["ok"], "tool": 0.0, "blind": 0})
+        r["tool"] += (c["ms"] or 0) / 1000
+        r["blind"] += c["ms"] is None
+limit = deadlines()
+cell: dict = collections.defaultdict(list)  # task -> (share of the deadline at f, cut at the deadline, calls without a duration) of each pass
+for trial, r in runs.items():
+    if r["ok"]:
+        s, cap = seconds(trial), limit[r["task"]]
+        cell[r["task"]].append(((s + (F - 1) * r["tool"]) / cap, s >= cap - 1, r["blind"] > 0))
+lost = lambda v: sum(x > 1 or cut for x, cut, _ in v)  # noqa: E731
+print(f"f {F}: {len(runs)} runs, {sum(map(len, cell.values()))} passes, {sum(map(lost, cell.values()))} lost; calls sha256 {hashlib.sha256(CALLS.read_bytes()).hexdigest()[:16]}")
+for name in ("hn19", "hn15", "hn11", "hn24", "hn1b-r", "hn1b-guard", "hn9"):
+    tasks = [t.split("/")[-1] for t in json.loads((T18 / f"ab-{name}-suite.json").read_text())["tasks"]]
+    v = [x for t in tasks for x in cell[t]]
+    heavy = {("(security)" if SEC.search(t) else t): f"{lost(cell[t])} of {len(cell[t])}" for t in tasks if lost(cell[t])}
+    worst = max((x for x, cut, _ in v if not cut), default=0)
+    print(f"{name:11} {len(tasks):2} tasks, {len(v):3} passes, lost {lost(v):2}, worst other {worst:.2f} of its deadline, {sum(b for _, _, b in v)} with a call "
+          f"without a duration  {heavy or ''}")  # fmt: skip

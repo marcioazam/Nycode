@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Cycle 28 probe, step 1 (zero cost, local stub): the request Nycode would send right after the verification reminder, for every
+stored D2 run (both arms) that got to a final answer with 6 or more model messages (the H-N1' trigger). The session is cut at that
+answer (in the reminder arm, before the reminder), opened by the D2 bundle's own CLI against the local fake server
+(probe/run-probe2.sh), and the recorded first request is kept: no tool runs, no real call. The probe's own prompt stays as the last
+user message; step 2 replaces its text. Output: <out>/<arm>-<task>-<rep>.json = {"task", "arm", "rep", "n", "body", "headers"}.
+Usage: ok-probe-req.py <D2 dir> <CLI cli.js> <stage dir> <out dir> [--limit N]"""
+
+import argparse
+import json
+import os
+import subprocess
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+MIN_CALLS = 6
+
+ap = argparse.ArgumentParser()
+for name in ("d2", "cli", "stage", "out"):
+    ap.add_argument(name, type=Path)
+ap.add_argument("--limit", type=int, default=10**9)
+a = ap.parse_args()
+a.out.mkdir(parents=True, exist_ok=True)
+app = a.out / "app"  # stands for the container's /app: the session's cwd must exist here
+app.mkdir(exist_ok=True)
+
+
+def state(entries: list[dict]) -> tuple[list[dict], int] | None:
+    """The entries up to the first final answer of the only turn, and its number of assistant messages."""
+    n = 0
+    for i, e in enumerate(entries):
+        if e.get("type") == "custom" and e.get("customType") == "verify-reminder":
+            return None  # reached only when the message before it was not a final answer
+        m = e.get("message") or {}
+        if e.get("type") != "message" or m.get("role") != "assistant":
+            continue
+        n += 1
+        if m.get("stopReason") == "stop" and not any(b.get("type") == "toolCall" for b in m["content"]):
+            return entries[: i + 1], n
+    return None
+
+
+done = 0
+seen = {"runs": 0, "no answer": 0, "short": 0}
+for arm in ("nycode", "nycode-verify-reminder"):
+    for line in (a.d2 / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        seen["runs"] += 1
+        files = sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl"))
+        entries = [json.loads(x) for f in files for x in f.read_text(encoding="utf-8").split("\n") if x.strip()]
+        s = state(entries)
+        if s is None or s[1] < MIN_CALLS:
+            seen["no answer" if s is None else "short"] += 1
+            continue
+        if done >= a.limit:
+            continue
+        cut, n = s
+        cut[0] = {**cut[0], "cwd": str(app)}
+        key = f"{arm}-{r['task_id'].split('/')[-1]}-{r['rep']}"
+        f = a.out / f"{key}.session.jsonl"
+        f.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in cut), encoding="utf-8")
+        label = f"ok-probe/{key}"
+        script = a.out / "script.json"
+        script.write_text("[]")
+        env = {**os.environ, "NY_CLI": str(a.cli), "STAGE": str(a.stage), "SCRIPT": str(script)}
+        p = subprocess.run(["bash", str(T18 / "probe/run-probe2.sh"), "nycode", label, "--", "--session", str(f)], env=env,
+                           capture_output=True, text=True, timeout=200, check=False)  # fmt: skip
+        got = T18 / "probe" / "out" / label
+        if not (got / "req-0.json").is_file():
+            print("no request:", key, p.stdout.strip()[-200:], (got / "run.err").read_text()[-300:] if (got / "run.err").is_file() else "")
+            continue
+        body = json.loads((got / "req-0.json").read_text().replace(str(app), "/app"))
+        out = {"task": r["task_id"], "arm": arm, "rep": r["rep"], "n": n, "body": body, "headers": json.loads((got / "hdr-0.json").read_text())}
+        (a.out / f"{key}.json").write_text(json.dumps(out))
+        f.unlink()
+        done += 1
+print(seen, "requests written", done)

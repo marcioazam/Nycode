@@ -1,0 +1,64 @@
+"""Cycle 24, exploratory (read-only): per TB task, the CPU quota, how many round (i) Nycode runs read the CPU count, the
+values nproc printed, which kinds of parallel work the runs start (OpenMP or BLAS programs, make -j, pools), and passes.
+A task is touched by the change when the quota is below 24 and one of these appears. Usage: who-asks.py [arm]"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from importlib import util
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+
+
+def load(name: str, file: str):
+    spec = util.spec_from_file_location(name, here / file)
+    assert spec and spec.loader
+    mod = util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+cv, to = load("cv", "cpu-view.py"), load("to", "timeouts.py")
+KINDS = {
+    "nproc": re.compile(r"\bnproc\b"),
+    "pycount": re.compile(r"cpu_count"),
+    "make-j": re.compile(r"-j\s*[\"']?(\d|\$|`)"),
+    "pool": re.compile(r"Pool\(|ProcessPool|multiprocessing|joblib|n_jobs"),
+    "xargs-P": re.compile(r"xargs[^|;\n]*-P"),
+    "openmp": re.compile(r"-fopenmp|omp parallel|tesseract"),
+    "torch": re.compile(r"\btorch\b|transformers|mteb|sentence_transformers|tensorflow|jax"),
+    "blas": re.compile(r"\bnumpy\b|\bscipy\b|sklearn|Rscript|\bcv2\b"),
+    "thread=": re.compile(r"thread\w*\s*=\s*\d+"),
+}
+
+
+def main() -> None:
+    arm = sys.argv[1] if len(sys.argv) > 1 else "nycode"
+    rows = [json.loads(x) for x in (to.TB / "arms" / arm / "runs.jsonl").read_text().splitlines()]
+    tasks = defaultdict(lambda: {"n": 0, "ok": 0, "kinds": Counter(), "values": Counter(), "cpus": "?"})
+    for r in rows:
+        name = r["task_id"].split("/")[-1]
+        trial = Path(str(r["trial_dir"])).expanduser()
+        t = tasks[name]
+        t["n"] += 1
+        t["ok"] += bool(r["passed"])
+        t["cpus"] = to.config(trial, name)[0]
+        cs = cv.commands(trial)
+        for kind, p in KINDS.items():
+            t["kinds"][kind] += any(p.search(c) for c, _ in cs)
+        for c, out in cs:
+            if re.search(r"(^|[;\n&|]\s*)nproc\s*($|[;\n&|])", c):
+                t["values"].update(x for x in out.splitlines()[:60] if re.fullmatch(r"\d{1,3}", x.strip()))
+    print(f"{arm}: task, cpus, passes, runs that use each kind, integers printed by commands with a bare nproc")
+    for name, t in sorted(tasks.items(), key=lambda kv: (-sum(kv[1]["kinds"].values()), kv[0])):
+        kinds = {k: v for k, v in t["kinds"].items() if v}
+        if kinds:
+            print(f"  {name[:36]:36} cpus {t['cpus']:>3} {t['ok']}/{t['n']}  {kinds}  {dict(t['values'].most_common(4))}")
+    by = Counter(t["cpus"] for t in tasks.values())
+    print("tasks by cpus:", dict(by))
+
+
+if __name__ == "__main__":
+    main()

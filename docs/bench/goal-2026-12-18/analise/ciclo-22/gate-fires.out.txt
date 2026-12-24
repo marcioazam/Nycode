@@ -1,0 +1,11 @@
+nycode: runs 324, gate fired 7, then ran a shell command 7, installed 0
+step sources: {'user': 324, 'agent': 2566, 'system': 7}
+pass with fire 7/7; without 273/317
+
+failed runs with a fire (task, rep, agent steps before, after, shell calls after, install, last text):
+
+tasks with any fire (fires/runs, passes with fire):
+  adaptive-rejection-sampler           1/4  pass 1/1
+  cancel-async-tasks                   4/4  pass 4/4
+  polyglot-rust-c                      1/4  pass 1/1
+  torch-tensor-parallelism             1/4  pass 1/1

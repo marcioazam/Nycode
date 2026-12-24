@@ -1,0 +1,13 @@
+multi-timekit c1-n #0: reward=1.0 turns=3 cost=0.0321 wall=18.7 stop=end_turn err=None
+multi-timekit c1-n #4: reward=1.0 turns=3 cost=0.0337 wall=19.0 stop=end_turn err=None
+multi-timekit c1-n #1: reward=1.0 turns=3 cost=0.0319 wall=19.2 stop=end_turn err=None
+multi-timekit c1-n #2: reward=1.0 turns=3 cost=0.0329 wall=19.6 stop=end_turn err=None
+multi-timekit c1-n #5: reward=1.0 turns=3 cost=0.0335 wall=20.6 stop=end_turn err=None
+multi-timekit c1-n #3: reward=1.0 turns=5 cost=0.0386 wall=24.0 stop=end_turn err=None
+multi-timekit c1-n #8: reward=1.0 turns=3 cost=0.0288 wall=17.6 stop=end_turn err=None
+multi-timekit c1-n #9: reward=1.0 turns=3 cost=0.0325 wall=18.8 stop=end_turn err=None
+multi-timekit c1-n #6: reward=1.0 turns=4 cost=0.0346 wall=21.2 stop=end_turn err=None
+multi-timekit c1-n #7: reward=1.0 turns=4 cost=0.0336 wall=22.2 stop=end_turn err=None
+task                                                  c1-n
+multi-timekit                10/10  US$ 0.0332  3.4m   18s
+c1-n: 10/10, US$ 0.33 (0.0332 a run), errors 0

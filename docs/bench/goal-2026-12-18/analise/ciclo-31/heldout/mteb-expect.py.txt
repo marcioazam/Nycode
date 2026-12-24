@@ -1,0 +1,40 @@
+"""Runs inside the mteb-retrieve image: the answers of the three mteb cases under each setting, printed as JSON (mk-heldout.py reads it)."""
+
+import json
+import logging
+import sys
+import warnings
+
+import mteb
+import numpy as np
+from mteb.encoder_interface import PromptType
+
+warnings.filterwarnings("ignore")
+logging.disable(logging.CRITICAL)
+E5 = ("intfloat/e5-small-v2", "dca8b1a9dae0d4575df2bf423a5edb485a431236")
+BGE = ("BAAI/bge-small-zh-v1.5", "7999e1d3359715c523056ef9478215996d62a620")
+QUERY = "how do plants make energy"
+
+
+def unit(x):
+    x = np.asarray(x)
+    return x / np.linalg.norm(x, axis=1, keepdims=True)
+
+
+lines = lambda f: [x.rstrip("\n") for x in open(f, encoding="utf-8") if x.strip()]  # noqa: E731
+notes, phrases = lines("/data/notes.txt"), lines("/data/phrases.txt")
+m = mteb.get_model(E5[0], revision=E5[1])
+enc = lambda t, p: unit(m.encode(t, task_name="STS12", prompt_type=p))  # noqa: E731
+out = {}
+for name, pq, pd in (("prompts", PromptType.query, PromptType.passage), ("plain", None, None), ("query_only", PromptType.query, None)):
+    s = (enc(notes, pd) @ enc([QUERY], pq).T).ravel()
+    order = np.argsort(-s)
+    out[f"e5_{name}"] = [[notes[i], round(float(s[i]), 4)] for i in order[:8]]
+m = mteb.get_model(BGE[0], revision=BGE[1])
+for name, pa, pb in (("plain", None, None), ("query_both", PromptType.query, PromptType.query), ("query_passage", PromptType.query, PromptType.passage)):
+    a, b = enc(phrases, pa), enc(phrases, pb)
+    s = a @ b.T
+    s = np.triu((s + s.T) / 2, 1)
+    top = np.argsort(-s, axis=None)[:3]
+    out[f"bge_{name}"] = [[phrases[i], phrases[j], round(float(s[i, j]), 4)] for i, j in (divmod(int(t), len(phrases)) for t in top)]
+json.dump(out, sys.stdout, ensure_ascii=False, indent=1)

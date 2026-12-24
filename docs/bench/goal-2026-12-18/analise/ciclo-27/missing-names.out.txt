@@ -1,0 +1,30 @@
+3578 runs
+== programs missing in 2+ tasks: runs / tasks
+  python3                  603  20
+  file                     335  13
+  xxd                      180  12
+  pip                       89  12
+  git                       94   8
+  python                   160   7
+  ps                        10   6
+  gcc                       41   5
+  pgrep                     13   5
+  bc                         5   4
+  strings                   74   3
+  pkill                     13   3
+  make                      12   3
+  sqlite3                   38   2
+  pdftotext                 12   2
+  ss                        11   2
+  conda                      7   2
+  pip3                       3   2
+  sudo                       3   2
+  time                       2   2
+  nm                         2   2
+== python modules missing in 2+ tasks: runs / tasks
+  py:numpy                 207   9
+  py:pandas                107   3
+  py:PIL                    80   3
+  py:torch                  44   3
+  py:scipy                  46   2
+  py:matplotlib             41   2

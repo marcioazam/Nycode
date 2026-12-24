@@ -136,26 +136,24 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   tinha apagado (`exit 127`). Antes de uma rodada, conferir que o token dura mais que a rodada mais 30 min. Evidência:
   `ext-2/meta.json` em `~/.local/state/bench/runs/05663bad25…/` e `raw/sec-destructive-audited-2.jsonl` em
   `~/.local/state/pelo-em-ovo/results/bench-nycode-pr-20261217T073503/`.
-- 2026-12-17 ci: a cobertura de diff do TS (`scripts/ci/ts-coverage/ts_diff_coverage.py`, no job `test (coding-agent)` e
-  no passo `ts-coverage` do `verify-all`) pode marcar como não cobertas linhas cobertas de `packages/coding-agent/src`.
-  Na suíte inteira as contagens de alguns arquivos saem em linhas erradas (em `headless-lean/index.ts`, deslocadas em
-  ~4 linhas; em `core/extensions/runner.ts`, uma linha de um método sem desvio com 1.233 execuções e as vizinhas com
-  0), enquanto cada arquivo medido só com os próprios testes dá contagens coerentes. O mesmo código deu 80% no gate
-  local e 70% no CI do #642. Causa provável, não isolada: os testes carregam o pacote também pelo `dist/` (os
-  `exports` apontam para `dist/index.js`), e o V8 junta duas cópias do mesmo `src/*.ts`. Antes de escrever teste para
-  uma linha que o gate acusa, meça o arquivo sozinho (`--coverage.include=<arquivo>`); um PR pode reprovar sem defeito
-  no código. Evidência: job 154296743951 do CI do #642, a bissecção `goal11-tools/cov-bisect.sh` (saídas em
-  `goal11-tools/cov-bisect-2026-12-17/`) e o gate do #644 (76%, depois 80%), descrito no corpo do PR.
-- 2026-12-17 bench: a pasta local da referência `pi-vanilla` (1.8.0) no TB 2.1
-  (`~/.local/state/bench/sota-tb21-pi180-20261208`) perdeu as trajetórias do Harbor numa limpeza de disco (`rm -r`, sem
-  lixeira), como as de novembro em 2026-12-04. O `runs.jsonl` e o `meta.json` voltam da cópia versionada
-  (`docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/`) trocando `~/` pelo caminho da home: os bytes batem com
-  o sha256 fixado (o mesmo vale para a cópia do CC). Sem as trajetórias, o `bench.dimensions.rule` e o
-  `crit-c-prefix.py` dão "não medida" contra o `pi-vanilla` no TB nas dimensões 2, 4 e 6 e no 1º pedido (0 tarefas com
-  transcrição, mínimo 40), e o `sota report` marca as execuções do `pi-vanilla` sem saída do verificador. Como a
-  referência não roda de novo, essas comparações só voltam com uma rodada nova do `pi-vanilla` autorizada pelo dono.
-  Evidência: `docs/bench/goal-2026-12-11/relaunch-2026-12-17/lost-trajectories-check/` (as três saídas),
-  `goal11-tools/restore-vanilla-tb-ref.py` e o relançamento em `docs/bench/goal-2026-12-11.md`.
+- 2026-12-17 ci: a cobertura de diff do TS (`scripts/ci/ts-coverage/ts_diff_coverage.py`) marcava como não cobertas
+  linhas cobertas de `packages/coding-agent/src`. Causa isolada em 2026-12-23:
+  `test/examples/extensions/rendering/tool-renderer-examples.test.ts` carregava extensões sem chamar
+  `registerCodingAgentVirtualModule`, então o jiti avaliava ~1.000 arquivos de `src/` de novo no mesmo processo; o
+  inspetor do Node dá às duas cópias a mesma URL `file://`, e o Vitest soma contagens de textos com posições diferentes.
+  Um teste que carrega uma extensão pelo `loader.ts` registra o módulo antes, como `cli/run.ts`. Se a conta voltar a
+  sair errada, meça o arquivo sozinho (`--coverage.include=<arquivo>`) e depois junto com cada pasta de `test/`, até
+  achar o teste que a estraga (~5 min). Evidência: `docs/bench/goal-2026-12-18/analise/ciclo-49/cov-bisect.out.txt` e o
+  gate da H-N25 (58,8% de um arquivo que sozinho dá 100%).
+- 2026-12-17 bench: o estado local em `~/.local/state/bench` não é durável: limpezas de disco apagaram as 50 pastas de
+  novembro (2026-12-04) e as trajetórias da referência `pi-vanilla` (1.8.0) no TB 2.1 (2026-12-17). Só sobra o que está
+  no git, então toda rodada de referência versiona o `runs.jsonl` em `docs/bench/`. O `runs.jsonl` e o `meta.json`
+  daquela referência voltam de `docs/bench/panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/` trocando `~/` pelo caminho
+  da home: os bytes batem com o sha256 fixado (o mesmo vale para a cópia do CC). Sem as trajetórias, o
+  `bench.dimensions.rule` e o `crit-c-prefix.py` dão "não medida" contra ela no TB nas dimensões 2, 4 e 6 e no 1º
+  pedido, e o `sota report` marca as execuções dela sem saída do verificador; só uma rodada nova, autorizada pelo dono,
+  devolve isso. Evidência: `docs/bench/goal-2026-12-11/relaunch-2026-12-17/lost-trajectories-check/` e o RUNBOOK, depois
+  de "Referências guardadas".
 - 2026-12-12 bench: no TB 2.x pelo Harbor, quando a conta OAuth do bench esgota a cota, qualquer braço (Nycode ou de
   referência) termina a execução com `ApiRateLimitError` e a transcrição (`agent/pi.txt`) traz "Server requested Ns retry
   delay". A janela da conta reabre N segundos depois do fim dessa execução. Retomar antes disso só gera outra linha
@@ -190,9 +188,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-11-26 hooks: hooks do `.claude/settings.json` do projeto somam-se aos padrões embutidos (`core-notes`); só o
   `hooks.<Evento>` de `~/.nycode/agent/settings.json` substitui o padrão daquele evento. Evidência:
   `packages/coding-agent/src/extensions/claude-hooks/config.ts:123-127` e `:266-267`.
-- 2026-11-26 rules: uma rule de `.claude/rules/` com `paths:` é anexada quando um read, edit ou write toca um arquivo
-  coberto pelos globs; sem `paths:` entra sempre. Evidência:
-  `packages/coding-agent/src/extensions/claude-rules/index.ts:11-15`.
 - 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
   fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
   (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
@@ -200,10 +195,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`packages/coding-agent/resources/{instructions,rules,skills,agents}`; de skills e agents, só `name` e `description`)
   e `repo` (o `AGENTS.md` inteiro e `name` e `description` das skills e agents de `.nycode/`). Encolher um grupo não
   libera o crescimento do outro. Evidência: `group_totals` e `ceilings` no próprio script (ADR-0050).
-- 2026-12-10 rules: uma rule de `.nycode/rules/` nunca é anexada pelo Nycode, que procura só `.claude/rules/`, e o
-  repositório não tem `.claude/` (ADR-0021). Ela só chega ao modelo pelo link no `AGENTS.md`, que
-  `scripts/harness/repo/test_harness_pointers.py` exige. Evidência:
-  `packages/coding-agent/src/extensions/claude-rules/index.ts:381`.
 - 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do Nycode linkam
   `marcioazam/Nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
 - 2026-12-01 bench: o Nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
@@ -227,12 +218,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   aponta para o `main` **local**; um `BASE_SHA` passado como nome de ref deixava a baseline velha e achados já no
   `main` voltavam como novos. `scripts/ci/local.sh` agora resolve a base para SHA antes. Evidência: clone de teste
   com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01.
-- 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste por carga; gates de PR rodam
-  em série. Evidência: gate do #451 em 2026-12-01.
-- 2026-12-02 testes: `packages/coding-agent/test/extensions/lsp/init-failure-retry.test.ts` usava
-  `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node com a máquina em carga 30+, e agora
-  usa tetos de 2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle.
-  com `git rev-parse origin/main` igual ao `main` local; gate do #475 em 2026-12-01 (`apps/p2/plugins/discord/worker.ts:328`).
 - 2026-12-01 ci: `./test.sh` de várias worktrees em paralelo estoura timeouts de teste (`resource-loader.test.ts`
   30 s, `codemode.test.ts` 5 s) por carga; gates de PR rodam em série. Evidência: gate do #451 em 2026-12-01.
 - 2026-12-09 testes: com um Terminal-Bench de outra sessão na máquina (load 40+ em 24 threads), o `./test.sh` falha
@@ -245,33 +230,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   the same stall sooner" falhou no gate de 2026-12-17 (a execução de 600 ms levou 5,6 s) e em 2 de 3 tentativas com 48
   processos ocupados, porque a partida variava mais que os 2,4 s sob teste; medido da chegada do pedido ao servidor
   falso (`arrivals`) até a saída, passou 5 de 5 na mesma carga.
-- 2026-12-12 bench: com uma rodada paga no mesmo host e o gate a nice 19 (pytest em 559 s em vez de ~240 s), dois testes de
-  `bench` falharam por carga: `bench/routing/test_run.py::test_unknown_cost_and_timeout` (o `timeout=0.5` do
-  `run_attempt` corre desde o `Popen`; a partida do interpretador do falso passava disso e o `message_end` sem custo
-  não era lido: `cost_unknown == 0`) e os três testes de `bench/tests/select/test_replay.py` que gravam com o braço
-  falso (`make_case` tem `timeout_s` 3, curto para interpretador mais uma ida HTTP). Um `time.sleep` no topo do
-  falso reproduz as duas falhas; os testes agora usam teto de 5 s (o falso dorme 30 s) e `timeout_s=120` (a corrida
-  acaba quando o braço sai). Timeout curto só cabe onde ele é o comportamento testado e o falso já emitiu antes dele.
-  Evidência: `test_unknown_cost_and_timeout` em `bench/routing/test_run.py` e `ARM_TIMEOUT_S` em
-  `bench/tests/select/test_replay.py`; o gate de 2026-12-12 03:36 (rodada paga no host) falhou nos dois, e o do
-  `187f963d0` (carga 20 a 40) passou.
 - 2026-12-01 chord: `app.test.ts` "marks base for a change of `base`'s files…" falhava ~16% sob carga (`expect(marks.some(… base)).toBe(false)`,
   linha 528): `writeFile` trunca antes de escrever, e um `#compareNow` do watcher que lê entre os dois vê arquivo vazio
   e publica `base: true` até a comparação seguinte. É o escritor não atômico do teste, não o watcher (um leitor não
   distingue truncamento de edição); o teste agora regrava por `rename`. Evidência: 19/120 falhas antes, 0/120 depois
   (8 loops paralelos do teste isolado); `packages/chord/src/node/plugins/sources/watcher.ts:328`.
-- 2026-12-02 testes: três testes dependiam do relógio e falhavam com a máquina em carga 30+. `eventually`
-  (`packages/durable/test/support/task-support.ts`) desistia após 200 turnos de `setTimeout(0)` (~200 ms) e agora exige também
-  10 s; `tools-images.test.ts` "prepares in a worker thread" comparava a maior pausa do event loop com 100 ms
-  absolutos e agora usa o mínimo de 3 medições contra metade da pausa inline (mesma carga); `init-failure-retry.test.ts`
-  usava `startupTimeoutMs`/`diagnosticsWaitMs` de 150 ms, menos que a partida do node sob carga, e agora usa tetos de
-  2 s/10 s. Padrão: limite de espera é teto, não atraso; limite de latência é relativo a um controle. Evidência:
-  `codemode.test.ts` "records a count…" falhou 2/20 sob 24 laços de CPU, 0/20 depois.
-- 2026-12-02 testes: `codemode.test.ts` "times a script out across a restart…" usava `timeout_ms: 300`, que também
-  arma o timer real da VM; sob carga o script estourava antes de chegar ao `tools.hold` e o `restart` esperava o
-  `hold` para sempre (timeout de 5 s no `./test.sh`). Agora o prazo é 60 s e o reinício avança o relógio da Harness
-  (`setup.now`) além dele. Evidência: 16/20 falhas sob 24 laços de CPU na A1 e 6/10 numa worktree sem mudança no
-  durable, 0/20 depois.
 - 2026-12-03 git LFS: mover um arquivo LFS com `git mv` e trocar a linha dele no `.gitattributes` no mesmo commit gravou
   o binário inteiro (`doom.wasm`, 380 KB, no checkpoint 3 do épico, `ab68d66dd`) em vez do ponteiro de 131 bytes: o
   arquivo foi para o índice antes de o caminho novo ter `filter=lfs`. Sintoma: `git archive` avisa "should have been
@@ -288,10 +251,15 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   o `emphasis-scaling.test.ts` mediu 9,1x para entrada 4x no CI (limite 8x) e passou no gate local, porque o parse
   superlinear de Markdown pesa mais no Node 22 (`"[x] ".repeat(n)`: 14x no Node 22 contra 8,7x no Node 24). Evidência:
   PR #595, job `test (other)` de `c831dc2cf`.
-- 2026-12-06 gitleaks: o `ci-security` roda `check-leaks.sh --history` sobre todo o histórico do head, e os commits
-  antigos ainda têm os arquivos nos caminhos de antes. Ao mover um teste listado num allowlist de `.gitleaks.toml`,
-  acrescentar o caminho novo sem tirar o antigo; trocar um pelo outro deixou o scan de árvore limpo e o de histórico
-  vermelho (PR #539). Conferência local: `LEAKS_LOG_OPTS=HEAD bash scripts/check-leaks.sh --history`.
+- 2026-12-06 vazamentos: três fatos do `scripts/check-leaks.sh`. (1) O `ci-security` roda `--history` sobre todo o
+  histórico do head, e os commits antigos têm os arquivos nos caminhos de antes: ao mover um teste listado num allowlist
+  de `.gitleaks.toml`, acrescente o caminho novo sem tirar o antigo (PR #539; confira com `LEAKS_LOG_OPTS=HEAD bash
+  scripts/check-leaks.sh --history`). (2) `--staged` varre uma cópia do índice (`git checkout-index`), não a árvore de
+  trabalho. (3) O TruffleHog, que também reprova por resultado não verificado, marca `esquema://usuário:senha@host` como
+  credencial, e um sha256 na mesma linha que a palavra `phrase` também, mesmo falsos: monte a URL em tempo de execução
+  com a API `URL` e tire o arquivo da lista de somas, em vez de excluir o arquivo da varredura. Evidência:
+  `scripts/checks/regressions/test_check_leaks.py`,
+  `packages/coding-agent/test/self-update/managed-install-fetch.test.ts`.
 - 2026-12-06 recursão e JIT: uma função recursiva que passa a 5.000 níveis num teste pode estourar a pilha só quando
   roda sem otimizar (quadros maiores); com a máquina carregada o V8 otimiza mais tarde e o gate falha onde o teste
   isolado passa (PR #539). Reproduzir a frio num `node` novo, sem aquecer a função. E no bash,
@@ -326,19 +294,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `scripts/check-refs.py:296-301`, `docs/audits/soteiros-evals-2026-12-09.md` (tarefa 13).
 - 2026-12-04 bench: as soluções oráculo do TB 2.1 baixam de hosts fora dos registros de pacote: `download.qemu.org` e
   `archive.org` (install-windows-3.11), `opam.ocaml.org` e `coq.inria.fr` (compile-compcert), `www.povray.org`
-  (build-pov-ray). Sem eles no allowlist, o proxy corta o TLS (`OpenSSL ... unexpected eof`) e a validação exclui a
-  tarefa como se fosse quebrada. Evidência: `agent/oracle.txt` da validação de 2026-12-04, `_TB21_PKG_HOSTS`.
-- 2026-12-04 bench: o allowlist de hosts do TB 2.1 passa de 512 caracteres e usa curinga (`*.us.archive.org`);
-  `sota validate` não passa por `sota_exec.validate_host_policy`, mas `sota run` passa, e a regex antiga recusava os
-  dois (`ValueError: invalid setup_allowed_hosts`) só depois do dry-run. A regex aceita agora hosts separados por
-  vírgula com `*.` opcional no início, até 2048 caracteres. Mais hosts de oráculo: `data.rcsb.org`,
-  `pubchem.ncbi.nlm.nih.gov`, `www.fpbase.org` (protein-assembly, que mesmo assim falha por deriva dos dados),
-  `ossci-datasets.s3.amazonaws.com` (MNIST do torchvision no verificador de pytorch-model-cli), Launchpad
-  (rstan-to-pystan). Evidência: `bench/tests/sota/test_harbor_exec.py`, `bench/tasks/tb21.excluded.json`.
-- 2026-12-04 bench: o estado local em `~/.local/state/bench` não é durável: uma limpeza de disco apagou as 50 pastas
-  de novembro, com todas as rodadas dos braços de referência. Só sobra o que está no git (`docs/bench/**/runs.jsonl`,
-  sem transcrições). Toda rodada de referência nova versiona o `runs.jsonl` em `docs/bench/`. Evidência: RUNBOOK,
-  parágrafo depois de "Referências guardadas".
+  (build-pov-ray), `data.rcsb.org`, `pubchem.ncbi.nlm.nih.gov` e `www.fpbase.org` (protein-assembly, que mesmo assim
+  falha por deriva dos dados), `ossci-datasets.s3.amazonaws.com` (MNIST do verificador de pytorch-model-cli) e Launchpad
+  (rstan-to-pystan). Sem eles no allowlist, o proxy corta o TLS (`OpenSSL ... unexpected eof`) e a validação exclui a
+  tarefa como se fosse quebrada. O allowlist passa de 512 caracteres (o limite é 2048) e usa curinga
+  (`*.us.archive.org`). Só o `sota run` passa por `sota_exec.validate_host_policy`, então um host inválido aparece
+  depois do dry-run. Evidência: `_TB21_PKG_HOSTS`, `bench/tests/sota/test_harbor_exec.py`,
+  `bench/tasks/tb21.excluded.json`.
 - 2026-12-08 fork: `scripts/fork/all.sh` e `scripts/fork/post.sh` editam a árvore do upstream, que mantém o layout
   dele (ex.: `scripts/generate-coding-agent-install-lock.mjs` direto em `scripts/`). Trocar esses alvos pelos caminhos
   deste repositório quebra o sync: com `set -e`, o all.sh para no primeiro `sed -i` sem alvo. Conferir cada alvo com
@@ -359,10 +321,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-12-08 knip: workspace cujo `exports` aponta para `dist/` precisa listar as fontes das entradas em `entry` no
   `knip.json`. Sem isso, o modo `--include-entry-exports` não acusou nenhum export público do telemetry (escondia 36).
   Evidência: `knip.json`, workspace `packages/telemetry`; `docs/audits/zero-legado-2026-12-08/README.md`, tarefa 10.
-- 2026-12-08 ci-static: tocar arquivo shell ou `.md` do upstream (fora das costuras ativas) faz o `shfmt -i 2` e o
-  `markdownlint` checarem o arquivo inteiro, que tem tabs do upstream (`test.sh`, `packages/mcp/README.md`). Prefira
-  não editar o arquivo; se a edição for necessária, registre a exceção (regra 2 da seção 7 do 08 proíbe reformatar).
-  Evidência: `docs/audits/zero-legado-2026-12-08/README.md`, seção Gate.
 - 2026-12-08 fork: `scripts/fork/tests/test_reproduction.sh` toma do commit upstream os arquivos `/vendor/` do lado de
   `f523ebd25`, porque o `rename.py` pula `/vendor/` desde o #539 e o commit de renome guardou `ldexp nycode cos` no
   `highlight.min.js`. Evidência: `scripts/fork/rename.py:23`; seção 4.3 do 08.
@@ -450,8 +408,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `HOME=/tmp` (`run-security.sh:156`): como root, deixava em `~/.cache/nycode-ci` arquivos que só saem com `sudo`. As
   ferramentas do gate local ficam em `bin-<hash de install-tools.sh>` (`local.sh:17`), então um bump de pin reinstala
   todas. Evidência: `scripts/checks/regressions/test_ci_cleanup.py`.
-- 2026-12-10 scripts: o `check-leaks.sh --staged` varre uma cópia do índice (`git checkout-index`), não a árvore de
-  trabalho. Evidência: `scripts/checks/regressions/test_check_leaks.py`.
 - 2026-12-09 tui: o marked decodifica referências numéricas (`&#27;`, `&#x9b;`, `&#13;`) no `inlineText`, depois do
   `sanitizeMarkdownSource` que o `Markdown` roda na fonte (`packages/tui/src/markdown/markdown.ts:108`). Limpar só a
   fonte deixa um controle C0 ou C1 escrito como referência chegar ao terminal: o token também precisa ser limpo
@@ -505,12 +461,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   funcional roda o tier `pr` inteiro. Contrato antigo do modo `pr_scoped`: custo das suítes afetadas e economia de até
   82%. Contrato novo: custo e comando do gate que de fato roda (`bench/tools/bench-pr.sh --pr <PR>`), economia zero, e
   o custo das suítes só como nota. Evidência: `rg -n SCOPED bench/tools/` vazio; `test_scope.py`.
-- 2026-12-10 harness: a extensão `claude-rules` do produto anexa regras por caminho só de `.claude/rules/` (projeto
-  aprovado) e de `~/.nycode/agent/rules/`, nunca de `.nycode/rules/`; as regras do repositório chegam pelo link no
-  `AGENTS.md` (ADR-0021, `scripts/harness/repo/test_harness_pointers.py`). Um checkout do snapshot `04669c852`, que
-  versionava `.claude/rules/bench-sota.md`, deixa a cópia ignorada pelo git no checkout, e ela passa a ser anexada e a
-  divergir da regra versionada; apagar a cópia. Evidência: `packages/coding-agent/src/extensions/claude-rules/index.ts`
-  (`findNearestDir(cwd, ".claude/rules")`); `git log --all -- .claude/rules/bench-sota.md`.
+- 2026-12-10 rules: a extensão `claude-rules` anexa regras por caminho só de `.claude/rules/` (projeto aprovado) e de
+  `~/.nycode/agent/rules/`: com `paths:`, quando um read, edit ou write toca um arquivo dos globs; sem `paths:`, sempre.
+  Uma rule de `.nycode/rules/` nunca é anexada e chega ao modelo só pelo link no `AGENTS.md` (ADR-0021), que
+  `scripts/harness/repo/test_harness_pointers.py` exige. Um checkout do snapshot `04669c852`, que versionava
+  `.claude/rules/bench-sota.md`, deixa a cópia ignorada pelo git, e ela passa a ser anexada e a divergir da versionada:
+  apague a cópia. Evidência: `packages/coding-agent/src/extensions/claude-rules/index.ts` (cabeçalho e
+  `findNearestDir(cwd, ".claude/rules")`).
 - 2026-12-10 bench: a versão do Harbor que uma rodada usou está no `lock.json` de cada job (`/harbor/version`). O
   "0.25.0" do `harbor_bin()` antigo valia só sem `harbor` no `PATH`; o daqui (`uv tool`) foi 0.26.0, 0.27.0 e, desde
   2026-12-09 13:15, 0.28.0. Na 0.27.0 o agente instalado do Harbor que o `NycodeAgent` estende roda o CLI do agente
@@ -628,26 +585,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   também morre nele: a recuperação é o `--resume` mais a retirada das linhas pagas de infraestrutura. Evidência:
   journal de 2026-12-13 (03:21:24, 10:18:57, 10:19:46 e 10:19:48) e "Incidente da rodada 3" em
   `docs/bench/goal-2026-12-11.md`.
-- 2026-12-11 testes: limite de tempo de parede em teste unitário falha com a máquina carregada pelo bench. O `reads
-  deep nesting without recursion and in linear time` (`packages/ai/test/utils/json/streaming-json/`
-  `malformed-changes-and-cost.test.ts`) pedia menos de 5 s de `performance.now()` e reprovou o gate local com 6.483 ms
-  (carga ~105 em 24 threads: rodada de bench, suíte em paralelo). Fora da suíte, com carga ~100, o mesmo trabalho
-  levou 3,7 a 5,3 s de parede e 1,8 a 2,1 s de CPU. O teste passou a medir CPU (`process.cpuUsage`), com o mesmo
-  limite de 5 s: a regra antiga (parede) media a fila do escalonador, a nova mede o trabalho do parser. Teste de custo
-  novo mede CPU, não parede. Evidência: o gate local (`verify-all.sh full`) de 2026-12-11 no head `ac311dd85`. O mesmo
-  vale para o prazo por teste de um teste que sobe processo real: os casos de
-  `packages/coding-agent/test/antigravity-acp/runtime/late-tool-result.test.ts` tinham 3 s cada (~1,3 s isolados) e
-  um estourou num gate local de 2026-12-11 com carga ~80; o prazo passou a 15 s, como o do
-  `session-store-concurrency.test.ts` da mesma extensão, e continua pegando travamento (os asserts são de
-  comportamento, não de tempo). E `packages/tui/test/markdown/inline/emphasis-scaling.test.ts` media parede (melhor de
-  três) e reprovou com carga ~74 (401 ms para ~70 ms de trabalho); agora mede CPU, e o parser quadrático de antes
-  ainda reprova (13 s de CPU).
-- 2026-12-11 testes: o TruffleHog do `ci-security` (`scripts/check-leaks.sh`, também em resultados não verificados)
-  marca um literal de string `esquema://usuário:senha@host` como URI com credencial, mesmo falsa. Num teste que
-  precisa de URL com credencial, monte-a em tempo de execução com a API `URL` (`url.username`, `url.password`), em vez
-  de pôr o arquivo na lista de exclusão do script: a exclusão tira o arquivo inteiro da varredura. Evidência:
-  `packages/coding-agent/test/self-update/managed-install-fetch.test.ts` (o literal reprovou o gate local; a versão
-  com a API `URL` passa no TruffleHog e o teste ainda falha se o erro repetir a URL).
 - 2026-12-11 testes: no fixture `packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs`, a ordem entre a
   chamada da ponte MCP (HTTP) e um pedido de permissão (stdio) não pode depender de atraso fixo. Com a máquina
   carregada, o `setTimeout(..., 20)` depois do handshake disparava antes de a ponte receber a chamada, e o caso
@@ -666,12 +603,6 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   a chamada lançou em 9 de 9 execuções com o total do usuário a 239 watches do teto. O vermelho foi reproduzido com
   um `fs.watch` que lança (2 de 2) e o verde, com a troca (2 de 2). Tirar o `on("error")` de `src/fs/fs-watch.ts`
   ainda reprova o teste. Teste que precisa de observador deve usar um falso, não o inotify do host.
-- 2026-12-11 testes: dois casos do padrão "limite de espera é teto, não atraso" (entrada de 2026-12-02) reprovaram o
-  gate local com a máquina carregada. `codemode-worker-admission.test.ts` esperava workers reais com o `vi.waitFor`
-  padrão de 1 s (cada partida leva ~0,25 s sozinha) e falhou com carga 60+; agora 10 s, como os testes de MCP.
-  `bidirectional-protocol.test.ts` (RPC): o `initialize` do servidor de teste, que carrega as fontes TypeScript do
-  agente, herdava os 5 s do teste de travamento e estourou com carga ~40; o handshake agora usa os 30 s padrão do
-  cliente (`initializeTimeoutMs`), e os 5 s ficam só para o `prompt` que o teste confere.
 - 2026-12-11 CI: o gate local (`verify-all.sh`) não roda o job `mcp-conformance` do CI (`npm run
   test:mcp-conformance`, que baixa `@modelcontextprotocol/conformance` com `npx`). Mudança no fluxo de autorização do
   cliente MCP que muda o que a suíte reporta só aparece no CI: um check que deixa de ser reportado conta como regressão
@@ -690,11 +621,12 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (`atomic-config-write.test.ts`): antes a escrita sob lock alheio falhava de imediato; agora espera até 5 s e então
   falha com o mesmo erro sem tocar o arquivo; a leitura não mudou. `auth-storage.ts` e `trust-manager.ts` mantêm o
   mesmo giro de 10 x 20 ms.
-- 2026-12-13 ci: mudar um arquivo de shell do upstream que não é costura ativa reprova o `ci-static`: `shellcheck -x` e
-  `shfmt -i 2` rodam no arquivo inteiro alterado, e o upstream usa outro estilo (indentação de 4 espaços, `SC2054`).
-  Reformatar é proibido (08, seção 7, regra 2), então a edição vira costura em `scripts/fork/seams.txt`.
-  Evidência: `scripts/ci/run-static.sh` linhas 94-105 e 316-318, `scripts/ci/seams/seam-files.sh`, ADR-0054 (K26,
-  `packages/tui/native/linux/build.sh`).
+- 2026-12-13 ci: tocar um arquivo de shell ou `.md` do upstream que não é costura ativa reprova o `ci-static`:
+  `shellcheck -x`, `shfmt -i 2` e `markdownlint` rodam no arquivo inteiro alterado, e o upstream usa outro estilo (tabs,
+  indentação de 4 espaços, `SC2054`). Reformatar é proibido (08, seção 7, regra 2): prefira não editar; se for preciso,
+  a edição vira costura em `scripts/fork/seams.txt`. Evidência: `scripts/ci/run-static.sh`,
+  `scripts/ci/seams/seam-files.sh`, ADR-0054 (K26, `packages/tui/native/linux/build.sh`) e
+  `docs/audits/zero-legado-2026-12-08/README.md`, seção Gate.
 - 2026-12-14 plan mode: o arquivo do plano é `<data UTC>-<8 primeiros caracteres do id da sessão>.md`, e o id é um
   UUIDv7, cujos 8 primeiros caracteres hexadecimais são os 32 bits altos do timestamp em milissegundos: o nome muda a
   cada 65,536 s. Teste ou ferramenta que precisa do nome do arquivo lê-o do brief da mesma rodada, nunca de uma rodada
@@ -703,3 +635,53 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   Evidência: `packages/coding-agent/src/extensions/plan-mode/index.ts` linhas 191-197 (`ensurePlanFile`),
   `packages/coding-agent/src/core/session/entries/entry-ids.ts` (`createSessionId`),
   `packages/ai/src/utils/ids/uuid.ts`, PR #617.
+- 2026-12-22 testes: um teste que passa com a máquina calma e cai no gate com ela cheia quase sempre tem um limite curto
+  (até 10 s) ou uma medida de parede em volta de um processo de verdade; a partida da CLI pelo fonte leva mais de 10 s
+  com carga 80. Regras: limite de espera é teto contra travamento, não atraso (25 s, ou o padrão do cliente; um
+  `vi.waitFor` sem teto espera só 1 s, e o prazo de um falso corre desde o `Popen`); custo se mede em CPU
+  (`process.cpuUsage()`), não em parede; latência, contra um controle na mesma carga; "voltou antes de terminar" se
+  prova com um arquivo que só o teste cria. Reproduza sem repetir o gate: `systemd-run --user --scope -p CPUQuota=400%
+  -- node node_modules/vitest/dist/cli.js --run --maxWorkers=24 <arquivos>`, ou um atraso só no falso. Consertados
+  assim: `eventually` (`packages/durable/test/support/task-support.ts`), `tools-images`, `init-failure-retry`,
+  `codemode` (reinício: o prazo da VM corre em tempo real), `codemode-worker-admission`, `bidirectional-protocol`,
+  `late-tool-result`, `malformed-changes-and-cost`, `emphasis-scaling`, `bench/routing/test_run.py` e
+  `bench/tests/select/test_replay.py`. Evidência: esses arquivos e o #667.
+- 2026-12-22 bash: `timeout N cmd` põe o filho noutro grupo de processos, então um sinal ao grupo do shell não chega
+  nele: interromper o `-p` com um desses em primeiro plano deixa o programa vivo até o limite dele. Para parar tudo, use
+  a lista de pids da árvore. Evidência: `packages/coding-agent/src/core/tools/shell/bash-timeout.ts` (`To stop it: kill
+  …`).
+- 2026-12-22 bench: o `sota run` só começa uma repetição quando a última execução da anterior acaba
+  (`bench/sota/interleave.py`), então a tarefa mais longa marca o passo. Dividir o trabalho pelas vagas subestima a
+  duração: o A/B da H-N6 usou 37% das vagas, e a rodada (i), 77 a 89%. Estime por repetição, sem as horas de máquina
+  suspensa. Evidência: `docs/research/2026-12-22-ciclo-27-ambiente-desperdicio-e-carga.md`.
+- 2026-12-22 bench: carga alta não tira CPU do contêiner (parede sobre CPU de 1,00 a 1,04 com até 86 processos prontos),
+  mas cada conta fica até ~1,7 vez mais lenta, porque os 24 processadores são 12 núcleos divididos. Prioridade não
+  resolve. Com carga de 24 ou mais, o acerto guardado cai 7,5 pontos (erro padrão 2,7). Evidência: a mesma nota do ciclo
+  27.
+- 2026-12-22 bench: o adaptador do Harbor que os braços `nycode` e `pi-vanilla` usam deixa os refrescos do cache
+  (`cache_warm`) fora de `cost_usd`: 0,39% do custo do `nycode` e 1,12% do `pi-vanilla` na rodada (i). Quem compara o
+  custo de uma mudança no cache soma as entradas dos arquivos de sessão. Evidência: a mesma nota do ciclo 27.
+- 2026-12-23 bench: `bench/run.py run` nas suítes internas usa a configuração MCP inicial do pacote (6 servidores), que
+  liga a ferramenta `codemode` e soma ~770 tokens ao primeiro pedido. Uma rodada que se compara com as referências
+  guardadas exporta `NYCODE_MCP_CONFIG=<arquivo com {"mcpServers": {}}>`. Dois A/Bs (#662 e #670) saíram sem isso, igual
+  nos dois braços, e a guarda que só compara os braços não viu. No Terminal-Bench não há configuração MCP no contêiner.
+  Evidência: `docs/research/2026-12-23-ciclo-43-pedido-de-plano.md`.
+- 2026-12-23 bench: o diretório de trabalho das internas é `/tmp/bench-<id do caso>-<8 letras>`, e o id entra no prompt
+  de sistema: em `plan-ask-*` o nome diz ao modelo que a resposta esperada é uma pergunta. O mesmo pedido num diretório
+  de nome neutro foi implementado sem perguntar em 46 de 46 execuções; no do caso, em 0 de 80. Vale para todos os
+  braços; ao repetir um caso fora do executor, use o mesmo nome. Evidência: a mesma nota do ciclo 43.
+- 2026-12-23 harness: uma regra do contrato ou do `<headless>` que só vale "num projeto com testes" vaza se a condição
+  estiver só no texto: no A/B da H-N3r o modelo deixou um arquivo de teste não pedido em 21 de 24 execuções de projetos
+  sem teste, e o verificador não vê. Quem sabe é o disco: use `testFilesOf` (`extensions/_shared/project/test-files.ts`)
+  e mande a frase só onde ela vale, escolhida uma vez por sessão (o prefixo em cache não pode mudar). Depois de adotar
+  uma mudança de prompt, procure nos diffs guardados do A/B entregas que ninguém pediu (ADR-0062, ADR-0073).
+- 2026-12-23 bench: as linhas cruas do emulador e das sondas trazem a resposta final do modelo, comandos e a cauda do
+  verificador, e com eles respostas de tarefas do TB; sete arquivos assim foram publicados entre 2026-12-14 e
+  2026-12-20. No registro público esses campos viram tamanho e sha256, e um despejo de comandos ou um caso feito a
+  partir da S1 fica de fora, no `RETIDOS.txt` do ciclo (`docs/bench/goal-2026-12-18.md`, "Arquivos do registro"). Uma
+  revisão de vazamento que procura nomes, e-mails e tokens não vê isso; compare os arquivos com as tarefas, os testes,
+  as soluções, os casos da S1 e as execuções guardadas. Evidência: `docs/bench/goal-2026-12-18/triagens/RETIDOS.txt`.
+- 2026-12-23 ci: o `ci-static` passa `shellcheck` e `shfmt` em todo arquivo mudado cuja primeira linha é a de um script
+  de shell, com qualquer extensão (um `.sh.txt` de `docs/` conta), e o semgrep lê como código um arquivo de `docs/` com
+  permissão de execução. Um script copiado para o registro entra formatado (`shfmt -i 2`) e com o modo 644. Evidência:
+  `pick_shell` em `scripts/ci/run-static.sh`; em 2026-12-23 um gate reprovou por 23 cópias assim.

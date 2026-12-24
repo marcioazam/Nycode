@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Cycle 28 probe, step 2: send each reconstructed request (ok-probe-req.py) twice, with the current reminder text (A) and with the
+text that accepts `OK` (B), and record only what the first answer is: does it call a tool, how many, its length, tokens and cost.
+No tool runs and no pass or fail is read. Rule and prediction: 2026-12-22-ciclo-28-lembrete-ok.md, written before.
+Per state the two texts go one after the other (order drawn with SEED), so the second one reads the cached conversation. The trailing
+`Updated system prompt section` message is an artifact of opening the session from another directory and is dropped; the cache mark
+goes to the stored final answer, the last block both texts share.
+Token: the bench's own (emu.token()), in memory, never printed. EMU_API=http://127.0.0.1:<port> sends to a local stub instead.
+Usage: ok-probe-send.py <dir of ok-probe-req.py> <out.jsonl> [--dry] [--jobs 4]   (resumes: a pair already in <out.jsonl> is skipped)"""
+
+import argparse
+import copy
+import json
+import random
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(T18 / "emu"))
+import emu  # noqa: E402
+
+SEED, MAX_TOKENS = 20261228, 4000
+END_A = "Then give your final answer."
+END_B = ("Then finish: if your previous answer still holds as written, reply with only `OK` and it is delivered unchanged; otherwise "
+         "give your final answer in full.")  # fmt: skip
+assert emu.NUDGE.count(END_A) == 1 and emu.NUDGE.endswith(END_A)
+TEXTS = {"A": emu.NUDGE, "B": emu.NUDGE.replace(END_A, END_B)}
+LOCK = threading.Lock()
+
+
+def request(d: dict, variant: str) -> dict:
+    body = copy.deepcopy(d["body"])
+    msgs = [m for m in body["messages"] if not (m["role"] == "system" and m["content"]
+            and m["content"][0]["text"].startswith("Updated system prompt section"))]  # fmt: skip
+    users = [i for i, m in enumerate(msgs) if m["role"] == "user"]
+    assistants = [i for i, m in enumerate(msgs) if m["role"] == "assistant"]
+    assert users[-1] > assistants[-1] and len(msgs[users[-1]]["content"]) == 1, "the probe prompt is not the last user message"
+    for m in msgs:
+        for b in m["content"] if isinstance(m["content"], list) else []:
+            b.pop("cache_control", None)
+    msgs[users[-1]]["content"] = [{"type": "text", "text": TEXTS[variant]}]
+    last = msgs[assistants[-1]]["content"][-1]
+    assert last["type"] == "text", last["type"]
+    last["cache_control"] = {"type": "ephemeral"}
+    return {**body, "messages": msgs, "max_tokens": MAX_TOKENS}
+
+
+def headers(d: dict) -> dict:
+    keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+    h = {k: v for k, v in d["headers"].items() if k in keep or k.startswith("x-stainless") and k != "x-stainless-timeout"}
+    return h | {"content-type": "application/json"}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("src", type=Path)
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--dry", action="store_true")
+    ap.add_argument("--jobs", type=int, default=4)
+    a = ap.parse_args()
+    states = {f.stem: json.loads(f.read_text()) for f in sorted(a.src.glob("nycode*.json"))}
+    rng = random.Random(SEED)
+    plan = [(k, rng.sample("AB", 2)) for k in sorted(states)]
+    done = {(r["state"], r["variant"]) for r in map(json.loads, a.out.read_text().splitlines())} if a.out.is_file() else set()
+    chars = [len(json.dumps(request(d, "A"))) for d in states.values()]
+    print(f"{len(states)} states, {2 * len(states) - len(done)} requests to send; body {sum(chars) / len(chars):.0f} characters on average, "
+          f"~US$ {sum(chars) / 3.5 * 2.6e-6 + 2 * len(states) * 600 * 10e-6:.2f}")  # fmt: skip
+    if a.dry:
+        return 0
+    tok = emu.token()
+
+    def one(item: tuple[str, list[str]]) -> None:
+        key, order = item
+        d = states[key]
+        for v in order:
+            if (key, v) in done:
+                continue
+            blocks, stop, u = emu.call_api(request(d, v), headers(d), tok)
+            tools = [b for b in blocks if b["type"] == "tool_use"]
+            text = "".join(b.get("text") or "" for b in blocks if b["type"] == "text")
+            usd = (u.get("input_tokens", 0) * 2 + u.get("cache_creation_input_tokens", 0) * 2.5 + u.get("cache_read_input_tokens", 0) * 0.1
+                   + u.get("output_tokens", 0) * 10) / 1e6  # fmt: skip
+            row = {"state": key, "variant": v, "first": order[0] == v, "n": d["n"], "tools": [t["name"] for t in tools], "stop": stop,
+                   "text_len": len(text), "ok": text.strip(" `.*\n").upper() == "OK", "out": u.get("output_tokens"),
+                   "read": u.get("cache_read_input_tokens"), "write": u.get("cache_creation_input_tokens"), "usd": usd}  # fmt: skip
+            with LOCK, a.out.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        failed = [str(f.exception())[:200] for f in [ex.submit(one, x) for x in plan] if f.exception()]
+    print(f"done; {len(failed)} states failed", *failed[:3], sep="\n")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

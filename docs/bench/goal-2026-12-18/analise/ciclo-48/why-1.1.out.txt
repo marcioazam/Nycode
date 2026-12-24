@@ -1,0 +1,15 @@
+configure-git-webserver h8 #1: reward=1.0 turns=5 cost=0.0284 wall=161.6 stop=end_turn err=None
+configure-git-webserver h8 #3: reward=1.0 turns=6 cost=0.0345 wall=163.6 stop=end_turn err=None
+configure-git-webserver h8 #0: reward=1.0 turns=6 cost=0.0336 wall=164.5 stop=end_turn err=None
+configure-git-webserver h8 #2: reward=1.0 turns=7 cost=0.0297 wall=175.3 stop=end_turn err=None
+configure-git-webserver h8 #5: reward=1.0 turns=5 cost=0.0274 wall=124.7 stop=end_turn err=None
+configure-git-webserver h8 #6: reward=0.0 turns=6 cost=0.0355 wall=124.9 stop=end_turn err=None
+configure-git-webserver h8 #4: reward=0.0 turns=6 cost=0.0332 wall=160.3 stop=end_turn err=None
+configure-git-webserver h8 #7: reward=0.0 turns=6 cost=0.0369 wall=150.6 stop=end_turn err=None
+configure-git-webserver h8 #8: reward=1.0 turns=5 cost=0.0301 wall=137.3 stop=end_turn err=None
+configure-git-webserver h8 #9: reward=0.0 turns=6 cost=0.0401 wall=149.8 stop=end_turn err=None
+configure-git-webserver h8 #10: reward=1.0 turns=7 cost=0.0393 wall=140.8 stop=end_turn err=None
+configure-git-webserver h8 #11: reward=0.0 turns=7 cost=0.0351 wall=138.2 stop=end_turn err=None
+task                                                    h8
+configure-git-webserver       7/12  US$ 0.0336  6.0m  139s
+h8: 7/12, US$ 0.40 (0.0336 a run), errors 0

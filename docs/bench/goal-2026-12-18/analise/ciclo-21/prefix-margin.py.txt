@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Cycle 21 (read-only): how many tokens can the first request of the nycode arm grow before criterion (c)'s prefix
+rule against Pi (or CC) stops passing?
+
+Reuses the functions of goal18-tools/crit-c-prefix.py (imported, its main() and its append-only log are not called) on
+the round (i) TB 2.1 arms (nycode, pi-vanilla, cc-vanilla, as close-round-i.sh ran it), then adds a constant shift
+to every nycode task median and
+recomputes P(Nycode smaller) with the same prob_superior_strict (task bootstrap of the mean diff, default seed).
+Run from a checkout whose bench/stats.py and bench/sota/stats_paired.py match crit-c-prefix.py's pins
+(~/source/nycode-bench-g18). Usage: prefix-margin.py [round-i-dir]
+"""
+
+import importlib.util
+import statistics
+import sys
+from pathlib import Path
+
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+RI = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+SHIFTS = list(range(0, 301, 10))
+
+
+def load_tool():
+    spec = importlib.util.spec_from_file_location("crit_c_prefix", T18 / "crit-c-prefix.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main() -> int:
+    cp = load_tool()
+    from bench.sota.stats_paired import prob_superior_strict
+
+    cp.check_pinned()
+    arm = cp.side(RI / "arms" / "nycode" / "runs.jsonl")
+    for name, ref_path, cc in (
+        ("pi", RI / "arms" / "pi-vanilla" / "runs.jsonl", False),
+        ("cc", RI / "arms" / "cc-vanilla" / "runs.jsonl", True),
+    ):
+        ref = cp.side(ref_path)
+        universe = sorted(ref.tasks - arm.infra - ref.infra)
+        am, rm = cp.medians(arm.by, universe), cp.medians(ref.by, universe)
+        if cc:
+            universe = [t for t in universe if t in rm]
+        covered = [t for t in universe if t in am and t in rm]
+        diffs = [am[t] - rm[t] for t in covered]
+        base = prob_superior_strict(diffs, lower_is_better=True)
+        print(f"nycode vs {name}: covered {len(covered)}; P {base:.4f}; mean diff {statistics.fmean(diffs):.1f}; "
+              f"median diff {statistics.median(diffs):.1f}; min {min(diffs):.1f}; max {max(diffs):.1f}")
+        spread = statistics.pstdev(am[t] - statistics.median(am.values()) for t in covered)
+        print(f"  nycode per-task median: min {min(am[t] for t in covered):.0f}, max {max(am[t] for t in covered):.0f},"
+              f" sd {spread:.1f}")
+        worse = 0
+        for s in SHIFTS:
+            p = prob_superior_strict([d + s for d in diffs], lower_is_better=True)
+            n_pos = sum(d + s >= 0 for d in diffs)
+            print(f"  shift +{s:3d} tokens: P {p:.4f}; tasks where nycode is not smaller {n_pos}")
+            if p < cp.P_MIN and worse == 0:
+                worse = s
+        print(f"  first shift with P < {cp.P_MIN}: {worse if worse else 'none up to ' + str(SHIFTS[-1])}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

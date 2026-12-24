@@ -1,0 +1,59 @@
+"""Cycle 27 (read-only), before writing hn11-ab-analyze.py: (1) how many stored session files have a line that does not parse;
+(2) for the 14 suite tasks, the distinct sizes of the first request per source and arm. Prints counts and token sizes only."""
+
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+SUITE = json.loads((Path.home() / ".local/state/bench/goal18-tools/ab-hn11-suite.json").read_text())
+suite = {t.split("/")[-1] for t in SUITE["tasks"]}
+seen: dict[int, tuple[str, str, str]] = {}
+for line in open("/tmp/goal18/c27/calls.jsonl", encoding="utf-8"):
+    c = json.loads(line)
+    if c["r"] not in seen:
+        seen[c["r"]] = (c["src"], c["task"], c["trial"])
+files = Counter()
+bad: list[tuple[str, str, int, int, int]] = []
+kinds: Counter = Counter()
+first: dict[tuple[str, str], Counter] = defaultdict(Counter)
+nofirst = 0
+for src, task, trial in seen.values():
+    fs = sorted(Path(trial, "agent").glob("**/sessions/**/*.jsonl"))
+    files[len(fs)] += 1
+    size = None
+    for f in fs:
+        lines = f.read_text(encoding="utf-8", errors="replace").split("\n")
+        n = sum(bool(x.strip()) for x in lines)
+        k = 0
+        for x in lines:
+            if not x.strip():
+                continue
+            k += 1
+            try:
+                e = json.loads(x)
+            except ValueError:
+                bad.append((src, task, k, n, len(x)))
+                continue
+            kinds[f"{e.get('type')}/{e.get('kind') or (e.get('message') or {}).get('role') or ''}"] += 1
+            m = e.get("message") or {}
+            if size is None and e.get("type") == "message" and m.get("role") == "assistant" and m.get("usage"):
+                u = m["usage"]
+                s = u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+                if s:
+                    size = s
+    if task in suite:
+        if size is None:
+            nofirst += 1
+        else:
+            first[(src, task)][size] += 1
+print("runs", len(seen), "files per run", dict(files))
+print("unparsable lines", len(bad))
+for b in bad[:20]:
+    print("  ", b)
+print(kinds.most_common())
+print("suite runs without a first request", nofirst)
+multi = {k: v for k, v in first.items() if len(v) > 1}
+print("source+task cells", len(first), "with more than one size", len(multi))
+for k, v in sorted(multi.items()):
+    print("  ", k, dict(v))

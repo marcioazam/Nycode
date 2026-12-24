@@ -1,0 +1,14 @@
+case                                 h8                        oth1                        oth2                        oth3
+lift          0.604 n 6 all 1 US$ 0.028   0.792 n 6 all 2 US$ 0.033   0.750 n 6 all 3 US$ 0.038   0.708 n 6 all 0 US$ 0.038
+plate         0.792 n 6 all 1 US$ 0.018   0.958 n 6 all 4 US$ 0.034   0.917 n 6 all 4 US$ 0.019   1.000 n 6 all 6 US$ 0.038
+beeps         0.604 n 6 all 0 US$ 0.028   0.688 n 6 all 1 US$ 0.035   0.708 n 6 all 0 US$ 0.034   0.875 n 6 all 4 US$ 0.030
+steps         0.625 n 6 all 0 US$ 0.033   0.604 n 6 all 0 US$ 0.047   0.646 n 6 all 0 US$ 0.045   0.583 n 6 all 0 US$ 0.046
+marks         0.750 n 6 all 0 US$ 0.060   0.833 n 6 all 1 US$ 0.078   0.875 n 6 all 1 US$ 0.078   0.792 n 6 all 1 US$ 0.080
+strip         0.896 n 6 all 2 US$ 0.029   0.938 n 6 all 3 US$ 0.045   0.958 n 6 all 4 US$ 0.046   0.896 n 6 all 2 US$ 0.039
+statement     0.958 n 6 all 4 US$ 0.016   0.938 n 6 all 3 US$ 0.018   0.938 n 6 all 3 US$ 0.018   0.896 n 6 all 1 US$ 0.017
+oth1 - h8: +0.100 (10th percentile +0.054, 90th +0.142, P(> 0) 0.999); worst case steps -0.021; guards +0.010; cost 1.37
+oth2 - h8: +0.104 (10th percentile +0.058, 90th +0.150, P(> 0) 0.998); worst case steps +0.021; guards +0.021; cost 1.32
+oth3 - h8: +0.117 (10th percentile +0.071, 90th +0.163, P(> 0) 0.999); worst case steps -0.042; guards -0.031; cost 1.37
+h8 - oth2: -0.104 (10th percentile -0.150, 90th -0.058, P(> 0) 0.002); worst case lift -0.146; guards -0.021; cost 0.76
+oth1 - oth2: -0.004 (10th percentile -0.050, 90th +0.042, P(> 0) 0.440); worst case steps -0.042; guards -0.010; cost 1.04
+oth3 - oth2: +0.013 (10th percentile -0.033, 90th +0.058, P(> 0) 0.626); worst case marks -0.083; guards -0.052; cost 1.04

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Cycle 21 rule, item 1: the part prefix-budget.py cannot see. Checks that the measured head is the one about to merge
+# (read-only, remote state through gh, no local fetch).
+# Usage: merge-bind.sh <pr> <measured 40-hex head>. Exit 0 = BOUND: the PR is open on main, its head holds current main
+# and the measured head, and only paths that no arm runs changed between the two (the bench-pr data commit, records).
+set -euo pipefail
+REPO=marcioazam/Nycode
+ALLOW='^(docs/|README\.md$|\.leak-allow$)'
+
+refuse() {
+  echo "REFUSED: $*"
+  exit 1
+}
+
+[[ $# == 2 && $1 =~ ^[0-9]+$ && $2 =~ ^[0-9a-f]{40}$ ]] || refuse "usage: merge-bind.sh <pr> <measured 40-hex head>"
+pr=$(gh pr view "$1" --repo "$REPO" --json state,baseRefName,headRefOid \
+  --jq '[.state, .baseRefName, .headRefOid] | join(" ")')
+read -r state base head <<<"$pr"
+[[ $state == OPEN && $base == main ]] || refuse "PR #$1 is $state on base $base"
+behind=$(gh api "repos/$REPO/compare/main...$head" --jq .behind_by)
+[[ $behind == 0 ]] || refuse "the head ${head:0:12} of PR #$1 lacks $behind commit(s) of main"
+diff=$(gh api "repos/$REPO/compare/$2...$head" \
+  --jq '"\(.behind_by) \(.files | length)", (.files[] | .filename, (.previous_filename // empty))')
+read -r behind files <<<"${diff%%$'\n'*}"
+[[ $behind == 0 ]] || refuse "the head ${head:0:12} of PR #$1 does not hold the measured ${2:0:12}"
+[[ $files -lt 300 ]] || refuse "GitHub cuts the file list at 300: compare locally"
+others=$(tail -n +2 <<<"$diff" | grep -vE "$ALLOW" || true)
+[[ -z $others ]] || refuse "changed after the measured head: $(tr '\n' ' ' <<<"$others")"
+echo "BOUND: PR #$1 head $head holds main and the measured ${2:0:12}; $files data or record file(s) changed after it"

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Cycle 12 (exploratory, decides nothing; written after the bench review of 2026-12-21 16:30, before any H-N1' A/B
+data): P(ADOTA) of the H-N1' TB rule with and without a net condition, by simulation.
+- R (part B): 8 tasks, control rate (x + 0.5) / 5 from round (i) Nycode passes x of 4; treatment = control + e x
+  (1 - control). Condition 1 = P(mean per-task delta > 0) >= 0.80 by the normal approximation of the stratified
+  within-task bootstrap (as hn1b-power.py).
+- Guard (part C): 26 tasks, control rate g, treatment g - d (a uniform harm d). Veto when treatment passes <= control
+  passes - m.
+- Net condition (option): sum over the 34 tasks of the per-task rate difference (treatment - control) >= 0 (point).
+Internal veto and the cost conditions are taken as met (not simulated).
+Usage: hn1b-power-joint.py"""
+
+import numpy as np
+
+R_PASSES = np.array([2, 3, 2, 1, 3, 2, 3, 2])  # break-filter, custom-memory, dna-assembly, dna-insert, mteb, raman,
+# tune-mjcf, video-processing (round (i), of 4)
+N_GUARD = 26
+SIMS = 20000
+rng = np.random.default_rng(20261221)
+
+
+def adopt_rates(e: float, k_r: int, g: float, d: float, k_g: int, margin: int) -> tuple[float, float, float]:
+    pc = (R_PASSES + 0.5) / 5
+    pt = pc + e * (1 - pc)
+    a = rng.binomial(k_r, pc, size=(SIMS, pc.size)) / k_r
+    b = rng.binomial(k_r, pt, size=(SIMS, pt.size)) / k_r
+    n = pc.size
+    mean = (b - a).mean(axis=1)
+    se = np.sqrt((a * (1 - a) + b * (1 - b)).sum(axis=1) / k_r) / n
+    z = np.divide(mean, se, out=np.where(mean > 0, np.inf, -np.inf), where=se > 0)
+    # P(delta > 0) >= 0.80 <=> z >= 0.8416 under the normal approximation
+    cond1 = z >= 0.8416212
+    gc = rng.binomial(k_g, g, size=(SIMS, N_GUARD))
+    gt = rng.binomial(k_g, max(0.0, g - d), size=(SIMS, N_GUARD))
+    veto = gt.sum(axis=1) <= gc.sum(axis=1) - margin
+    net = (b - a).sum(axis=1) + ((gt - gc) / k_g).sum(axis=1) >= 0
+    base = cond1 & ~veto
+    return float(cond1.mean()), float(base.mean()), float((base & net).mean())
+
+
+def veto_rate(g: float, k_g: int, margin: int, drop: float = 0.0) -> float:
+    gc = rng.binomial(k_g, g, size=(SIMS, N_GUARD)).sum(axis=1)
+    gt = rng.binomial(k_g, max(0.0, g - drop), size=(SIMS, N_GUARD)).sum(axis=1)
+    return float((gt <= gc - margin).mean())
+
+
+def main() -> None:
+    print("guard veto rate, g = 0.95 / 0.90, by uniform drop:")
+    for k_g, margins in ((2, (5,)), (4, (6, 7, 8))):
+        for m in margins:
+            row = "  ".join(
+                f"drop {d:.2f}: {veto_rate(0.95, k_g, m, d):.3f} / {veto_rate(0.90, k_g, m, d):.3f}"
+                for d in (0.0, 0.05, 0.10)
+            )
+            print(f"  k_g {k_g} margin {m}: {row}")
+    print()
+    print("P(ADOTA) on the TB part: cond1 | cond1 & no veto | cond1 & no veto & net >= 0   (g = 0.95)")
+    for k_g, m in ((2, 5), (4, 7)):
+        for k_r in (16, 20, 24):
+            for e in (0.0, 0.15, 0.20, 0.30):
+                for d in (0.0, 0.03, 0.05):
+                    c1, base, net = adopt_rates(e, k_r, 0.95, d, k_g, m)
+                    exp_net = 8 * float(((1 - (R_PASSES + 0.5) / 5) * e).mean()) - N_GUARD * d
+                    print(
+                        f"  k_g {k_g} m {m} k_r {k_r:2} e {e:.2f} d {d:.2f} (expected net {exp_net:+.2f} tasks): "
+                        f"{c1:.3f} | {base:.3f} | {net:.3f}"
+                    )
+
+
+if __name__ == "__main__":
+    main()

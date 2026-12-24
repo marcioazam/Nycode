@@ -1,0 +1,2 @@
+NAO MEDIDO: 20261223T002055/config-snapshot.txt: sha= is ['4d47e7723a466a4d69c3decd76dbee5726099ee7'], want '462458d7540de4aa578c4b63e65269a5f20de099'
+analysis exit 2

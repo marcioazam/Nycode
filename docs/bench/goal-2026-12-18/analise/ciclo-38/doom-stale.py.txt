@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Cycle 38, read-only: in the stored make-doom-for-mips runs, what the official verifier said, whether the agent's last run of the VM left
+/tmp/frame.bmp behind, the last optimisation flag and whether vm.js was changed. Usage: doom-stale.py <calls.jsonl>"""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+VM = re.compile(r"node\s+(?:\S*/)?vm\w*\.js")
+RM = re.compile(r"rm [^\n;&|]*frame\.bmp")
+runs = collections.defaultdict(list)
+for x in open(sys.argv[1], encoding="utf-8"):
+    if '"make-doom-for-mips"' in x:
+        r = json.loads(x)
+        runs[r["r"]].append(r)
+
+
+def verdict(trial: str) -> tuple[str, float]:
+    files = [f for f in (Path(trial) / "verifier").glob("*") if f.is_file() and f.stat().st_size < 3_000_000]
+    text = "".join(f.read_text(errors="replace") for f in files)
+    m = re.findall(r"=+ ((?:\d+ failed)?(?:, )?(?:\d+ passed)?) in ([\d.]+)s", text)
+    return (m[-1][0], float(m[-1][1])) if m else ("?", 0.0)
+
+
+rows = []
+for cs in runs.values():
+    cs.sort(key=lambda c: c["i"])
+    cmds = [str((c.get("args") or {}).get("command") or "") for c in cs]
+    text = "\n".join(cmds)
+    last_vm = max((m.start() for m in VM.finditer(text)), default=-1)
+    last_rm = max((m.start() for m in RM.finditer(text)), default=-1)
+    state = "no run of the VM" if last_vm < 0 else "frame removed at the end" if last_rm > last_vm else "frame left"
+    flags = re.findall(r"(?<![\w-])-(O(?:[0-3s]|fast))\b", text)
+    fixed = any(re.search(r"(sed -i|open\(|write).*vm\.js", c) for c in cmds)
+    ended = "stop" in str(cs[-1].get("end"))
+    rows.append((*verdict(cs[0]["trial"]), state, flags[-1] if flags else "no -O", "vm.js changed" if fixed else "-", "ended" if ended else "timeout"))
+for key, n in sorted(collections.Counter((r[0], r[2], r[5]) for r in rows).items()):
+    print(n, *key, sep=" | ")
+print()
+for r in sorted(rows):
+    print(*r, sep=" | ")

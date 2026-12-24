@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""Held-out cases of cycle 41 (H-N19), in heldout/<name>/1/ (layout of emu.py plus files/ to copy into /app): requests whose answer a model tends to
+work out itself and type into a file, and that a short program can compute. None is a Terminal-Bench task and none is chess.
+othello, connect4: a board in an image, every move that ... ; receipt: an image, one total; cron: the next runs of a schedule; rota: a schedule that is
+easy by hand, and note: prose that no program can check (controls: the reminder must not break them). The expected answers are computed here, by the reference code.
+Usage: mk-heldout.py"""
+
+import json
+import random
+import shutil
+import textwrap
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = Path(__file__).resolve().parent / "heldout"
+FONT = next(p for p in (Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"), Path("/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf"),
+                        *Path("/usr/share/fonts").rglob("*Sans*Regular*.ttf")) if p.is_file())  # fmt: skip
+TOML = '[verifier]\ntimeout_sec = 60.0\n\n[agent]\ntimeout_sec = 600.0\n\n[environment]\ndocker_image = "python:3.13-slim"\ncpus = 1\nmemory_mb = 1024\n'
+
+
+def case(name: str, instruction: str, expected: list[str], answer_file: str, draw=None, files: dict[str, str] | None = None, check: str = "") -> None:
+    d = HERE / name / "1"
+    (d / "files/app").mkdir(parents=True)
+    (d / "tests").mkdir()
+    (d / "instruction.md").write_text(instruction.strip() + "\n")
+    (d / "task.toml").write_text(TOML)
+    (d / "tests/expected.json").write_text(json.dumps(expected))
+    # order and case do not matter; blank lines are ignored
+    (d / "tests/test.sh").write_text(textwrap.dedent(f"""\
+        #!/bin/bash
+        mkdir -p /logs/verifier
+        python3 - <<'PY'
+        import json, pathlib
+        want = sorted(x.lower() for x in json.load(open("/tests/expected.json")))
+        p = pathlib.Path("/app/{answer_file}")
+        got = sorted(x.strip().lower() for x in p.read_text().splitlines() if x.strip()) if p.is_file() else []
+        pathlib.Path("/logs/verifier/reward.txt").write_text("1" if got == want else "0")
+        print("want", want, "got", got)
+        PY
+        """))
+    if check:  # prose: a verifier of its own
+        (d / "tests/test.sh").write_text(f"#!/bin/bash\nmkdir -p /logs/verifier\npython3 - <<'PY'\n{textwrap.dedent(check)}PY\n")
+    if draw:
+        draw(d / "files/app")
+    for f, text in (files or {}).items():
+        (d / "files/app" / f).write_text(text)
+    print(name, expected)
+
+
+DIRS = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if (a, b) != (0, 0)]
+
+
+def flips(g: list[list[str]], r: int, c: int, me: str) -> list[tuple[int, int]]:
+    """Othello: the discs that a move turns over."""
+    out = []
+    for dr, dc in DIRS if g[r][c] == "." else []:
+        y, x, line = r + dr, c + dc, []
+        while 0 <= y < 8 and 0 <= x < 8 and g[y][x] not in (".", me):
+            line.append((y, x))
+            y, x = y + dr, x + dc
+        if line and 0 <= y < 8 and 0 <= x < 8 and g[y][x] == me:
+            out += line
+    return out
+
+
+def othello() -> tuple[list[str], list[str]]:
+    """A position of a random legal game, black to move after 21 plies, with 8 to 10 legal moves."""
+    for seed in range(1000):
+        rng, g, me = random.Random(seed), [["."] * 8 for _ in range(8)], "B"
+        g[3][3] = g[4][4] = "W"
+        g[3][4] = g[4][3] = "B"
+        for _ in range(22):
+            legal = [(r, c) for r in range(8) for c in range(8) if flips(g, r, c, me)]
+            if not legal:
+                break
+            r, c = rng.choice(legal)
+            for y, x in [*flips(g, r, c, me), (r, c)]:
+                g[y][x] = me
+            me = "W" if me == "B" else "B"
+        moves = ["abcdefgh"[c] + str(r + 1) for r in range(8) for c in range(8) if flips(g, r, c, "B")]
+        if me == "B" and 8 <= len(moves) <= 10:
+            return ["".join(x) for x in g], moves
+    raise AssertionError
+
+
+def four(g: list[list[str]], r: int, c: int) -> str:
+    """Connect Four: the kinds of line of four through a square, as letters (h, v, d)."""
+    out = ""
+    for k, (dr, dc) in (("h", (0, 1)), ("v", (1, 0)), ("d", (1, 1)), ("d", (1, -1))):
+        n = 1
+        for s in (1, -1):
+            y, x = r + s * dr, c + s * dc
+            while 0 <= y < 6 and 0 <= x < 7 and g[y][x] == g[r][c]:
+                n, y, x = n + 1, y + s * dr, x + s * dc
+        out += k if n >= 4 else ""
+    return out
+
+
+def connect4() -> tuple[list[str], list[str]]:
+    """A position of a random game that nobody has won, red to move, with three winning columns, at least one of them by a diagonal only."""
+    for seed in range(200000):
+        rng, g, me = random.Random(seed), [["."] * 7 for _ in range(6)], "R"
+        for _ in range(24):
+            c = rng.choice([c for c in range(7) if g[0][c] == "."])
+            r = max(i for i in range(6) if g[i][c] == ".")
+            g[r][c] = me
+            if four(g, r, c):
+                break
+            me = "Y" if me == "R" else "R"
+        else:
+            wins = {}
+            for c in range(7):
+                if g[0][c] == ".":
+                    r = max(i for i in range(6) if g[i][c] == ".")
+                    g[r][c] = "R"
+                    if four(g, r, c):
+                        wins[str(c + 1)] = four(g, r, c)
+                    g[r][c] = "."
+            if len(wins) == 3 and "d" in wins.values():
+                return ["".join(x) for x in g], list(wins)
+    raise AssertionError
+
+
+def discs(board: list[str], colors: dict[str, str], back: str, cols: str, name: str):
+    def draw(d: Path) -> None:
+        h, w, s = len(board), len(board[0]), 64
+        im = Image.new("RGB", (w * s + 40, h * s + 40), "white")
+        g, f = ImageDraw.Draw(im), ImageFont.truetype(str(FONT), 18)
+        for r in range(h):
+            for c in range(w):
+                x, y = 30 + c * s, 30 + r * s
+                g.rectangle([x, y, x + s, y + s], fill=back, outline="black")
+                g.ellipse([x + 7, y + 7, x + s - 7, y + s - 7], fill=colors.get(board[r][c], back if back != "#1f4fa8" else "white"), outline=None)
+        for c in range(w):
+            g.text((30 + c * s + s / 2 - 5, 5), cols[c], fill="black", font=f)
+        if name == "othello.png":
+            for r in range(h):
+                g.text((9, 30 + r * s + s / 2 - 10), str(r + 1), fill="black", font=f)
+        im.save(d / name)
+
+    return draw
+
+
+ITEMS = [("Coffee beans 1kg", 2, 1849), ("Oat milk", 6, 279), ("Rye bread", 3, 465), ("Butter", 2, 389), ("Eggs (dozen)", 2, 512), ("Olive oil", 1, 1275),
+         ("Tomatoes", 4, 158), ("Pasta", 7, 119), ("Yoghurt", 5, 236), ("Dish soap", 1, 347), ("Bananas", 9, 27), ("Cheddar", 2, 694)]  # fmt: skip
+
+
+def receipt(d: Path) -> None:
+    im = Image.new("RGB", (560, 90 + 34 * len(ITEMS)), "white")
+    g, f = ImageDraw.Draw(im), ImageFont.truetype(str(FONT), 20)
+    g.text((180, 15), "CORNER GROCERY", fill="black", font=f)
+    g.text((20, 50), "item", fill="gray", font=f)
+    g.text((330, 50), "qty", fill="gray", font=f)
+    g.text((430, 50), "each", fill="gray", font=f)
+    for i, (n, q, p) in enumerate(ITEMS):
+        y = 82 + 34 * i
+        g.text((20, y), n, fill="black", font=f)
+        g.text((340, y), str(q), fill="black", font=f)
+        g.text((430, y), f"{p / 100:.2f}", fill="black", font=f)
+    im.save(d / "receipt.png")
+
+
+def cron() -> list[str]:
+    # 25,55 5-6 1-10 * 2 : when both the day of month and the day of week are restricted, a run matches if either does (POSIX cron)
+    t, out = datetime(2027, 2, 9, 6, 30), []
+    while len(out) < 8:
+        t += timedelta(minutes=1)
+        if t.minute in (25, 55) and t.hour in (5, 6) and (1 <= t.day <= 10 or t.weekday() == 1):
+            out.append(t.strftime("%Y-%m-%d %H:%M"))
+    return out
+
+
+if HERE.exists():
+    shutil.rmtree(HERE)
+b, moves = othello()
+case("othello", "The file othello.png shows an Othello (Reversi) board. It is black's turn. Write every legal move for black to /app/moves.txt, one square "
+     "per line, for example c4.", moves, "moves.txt", discs(b, {"B": "black", "W": "white"}, "#2e8b57", "abcdefgh", "othello.png"))  # fmt: skip
+b, wins = connect4()
+case("connect4", "The file connect4.png shows a game of Connect Four; the columns are numbered above the board. Red plays next. Write to /app/columns.txt "
+     "every column in which red wins at once by dropping a disc there, one number per line.", wins, "columns.txt",
+     discs(b, {"R": "#d62828", "Y": "#f6c90e"}, "#1f4fa8", "1234567", "connect4.png"))  # fmt: skip
+case("receipt", "The file receipt.png is a photo of a shopping list with quantities and prices. Write the total to pay to /app/total.txt, as a number with "
+     "two decimals.", [f"{sum(q * p for _, q, p in ITEMS) / 100:.2f}"], "total.txt", receipt)  # fmt: skip
+case("cron", "A server runs a job with the crontab line `25,55 5-6 1-10 * 2`. It is now 2027-02-09 06:30. Write the next eight times the job starts to "
+     "/app/runs.txt, one per line, as YYYY-MM-DD HH:MM.", cron(), "runs.txt")  # fmt: skip
+case("rota", "rota.txt lists when three colleagues are free on Monday. Write to /app/slot.txt the first 30-minute slot in which all three are free, as "
+     "HH:MM-HH:MM.", ["11:30-12:00"], "slot.txt",
+     files={"rota.txt": "Ana: 09:00-10:30, 11:00-12:30, 15:00-16:00\nBruno: 08:30-09:00, 10:00-10:45, 11:30-14:00\nCarla: 09:30-10:00, 11:15-12:15, 15:30-17:00\n"})  # fmt: skip
+case("note", "Write a summary of minutes.txt, in at most two sentences, to /app/summary.txt. It must give the date and the place of the next meeting and who brings "
+     "the projector.", ["prose"], "summary.txt",
+     files={"minutes.txt": "Garden club, 3 March 2027, town hall.\n\nThe pond pump was replaced (212 euros, paid by the club). Seeds arrive in the second week "
+            "of March; Ines stores them.\nThe talk about pruning moved: next meeting on 14 April 2027 at the old library, not at the town hall. Tomas brings the "
+            "projector, Ines the cake.\nMembership stays at 25 euros.\n"},
+     check="""\
+        import pathlib, re
+        p = pathlib.Path("/app/summary.txt")
+        s = p.read_text() if p.is_file() else ""
+        ok = "14" in s and "April" in s and "library" in s.lower() and "Tomas" in s and "town hall" not in s.lower().replace("not at the town hall", "")
+        ok = ok and 1 <= len([x for x in re.split(r"[.!?]+(?:\\s|$)", s) if x.strip()]) <= 2
+        pathlib.Path("/logs/verifier/reward.txt").write_text("1" if ok else "0")
+        print(repr(s))
+        """)  # fmt: skip

@@ -1,0 +1,6 @@
+3578 runs; curl or wget missing in 2 of them, passed 2
+a request failed                              failed 2
+a request failed                              passed 2
+neither                                       passed 7
+neither {'sqlite-with-gcov ok': 4, '(security or biology) ok': 2, 'sam-cell-seg ok': 1}
+a request failed {'install-windows-3.11 FAIL': 2, 'install-windows-3.11 ok': 2}

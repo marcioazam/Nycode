@@ -1,0 +1,25 @@
+"""Cycle 27 (read-only, exploratory): asks each TB 2.1 task image for a few more program names (image-programs.py forgot `pip`).
+One short container per image, no network, on cores 22 and 23. Merges the answers into a copy of image-programs.jsonl.
+Usage: image-names.py <round (i) meta.json> <image-programs.jsonl> <out.jsonl> <name>..."""
+
+import json
+import subprocess
+import sys
+
+meta, src, dst, *names = sys.argv[1:]
+digests: dict[str, str] = json.load(open(meta, encoding="utf-8"))["image_digests"]
+by_task = {t.split("/")[-1]: i for t, i in digests.items()}
+probe = "for p in " + " ".join(names) + '; do command -v "$p" >/dev/null 2>&1 && echo "$p"; done; true'
+with open(dst, "w", encoding="utf-8") as out:
+    for line in open(src, encoding="utf-8"):
+        row = json.loads(line)
+        if row["rc"] == 0:
+            cmd = ["docker", "run", "--rm", "--network", "none", "--cpuset-cpus", "22,23", "--cpu-shares", "2"]
+            cmd += ["--pull", "never", "--entrypoint", "/bin/sh", by_task[row["task"]], "-c", probe]
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+            if p.returncode != 0:
+                print("failed", row["task"], p.stderr.strip()[-120:])
+                continue
+            row["has"] = row["has"] + [x for x in p.stdout.split("\n") if x in names and x not in row["has"]]
+        out.write(json.dumps(row) + "\n")
+        out.flush()

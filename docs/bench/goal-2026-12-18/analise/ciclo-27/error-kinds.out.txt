@@ -1,0 +1,46 @@
+arm nycode: calls {'bash': 2187, 'edit': 3, 'read': 235, 'write': 14}; errors {'bash': 279, 'edit': 2, 'read': 48}; exit codes [('1', 160), ('none', 69), ('127', 44), ('2', 28), ('128', 2)]
+== bash: 279 errors
+    40 in 14 tasks  ModuleNotFoundError: No module named <q>
+    33 in 13 tasks  (no error line) Command exited with code N
+    29 in 11 tasks  <path>: line N: pythonN: command not found
+    26 in  0 tasks  (security-type task, not shown)
+    20 in  9 tasks  ls: cannot access <q>: No such file or directory
+     9 in  5 tasks  (no error line) The whole call was rejected before it ran: no part of it executed.
+     8 in  5 tasks  Command timed out after N seconds
+     7 in  4 tasks  <path>: line N: file: command not found
+     6 in  1 tasks  AssertionError: Time pctg N.N% (need N.N%)
+     6 in  2 tasks  FileNotFoundError: [Errno N] No such file or directory: <q>
+     6 in  4 tasks  <path>: line N: python: command not found
+     5 in  1 tasks  <path>: line N: cd: <path>: No such file or directory
+     5 in  1 tasks  TypeError: Cannot read properties of null (reading <q>)
+     4 in  1 tasks  <path>: line N: ffprobe: command not found
+     4 in  1 tasks  KeyError: <q>
+     4 in  4 tasks  <path>: line N: xxd: command not found
+     3 in  1 tasks  error[EN]: unterminated block comment
+     3 in  1 tasks  ConnectionRefusedError: [Errno N] Connection refused
+     3 in  1 tasks  head: cannot open <q> for reading: No such file or directory
+     3 in  1 tasks  <path>: line N: nc: command not found
+     2 in  1 tasks  × Failed to build installable wheels for some pyproject.toml based projects
+     2 in  1 tasks  <path>: line N: ss: command not found
+     2 in  1 tasks  raise ValueError(
+     2 in  1 tasks  Automatic merge failed; fix conflicts and then commit the result.
+     2 in  1 tasks  TypeError: Cannot read properties of undefined (reading <q>)
+     2 in  1 tasks  Error: CompCert requires a version of Coq between N.N.N and N.N.N
+     2 in  1 tasks  SYS_open error: ENOENT: no such file or directory, open <q>
+     2 in  1 tasks  To add an exception for this directory, call:
+     1 in  1 tasks  ValueError: XML Error: Schema violation: unrecognized attribute: <q>
+     1 in  1 tasks  IndexError: list index out of range
+     1 in  1 tasks  <path>: line N: pgrep: command not found
+     1 in  1 tasks  TypeError: replace() argument N must be str, not bytes
+     1 in  1 tasks  AssertionError: Failed to satisfy eigenvalue equation Ax = λx for (N, N), absolute residual N.Ne-N, relative r
+     1 in  1 tasks  raise ZeroDivisionError(<q>)
+     1 in  1 tasks  N: ephe_info->must_sweep_ephe == N)
+     1 in  1 tasks  <path>: line N: socat: command not found
+     1 in  1 tasks  raise TypeError(f<q>
+     1 in  1 tasks  cat: primers.fasta: No such file or directory
+     1 in  1 tasks  fatal: unable to auto-detect email address (got <q>)
+     1 in  1 tasks  I_Error
+== edit: 2 errors
+     2 in  2 tasks  (no error line) File has not been read yet: <path> Read it with the read tool before editing.
+== read: 48 errors
+    48 in  6 tasks  ENOENT: no such file or directory, access <q>

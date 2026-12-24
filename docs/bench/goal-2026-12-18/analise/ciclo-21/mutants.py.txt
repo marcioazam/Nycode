@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Mutation check of prefix-budget.py: each mutant below must make test_prefix_budget.py fail (temp copies only).
+Run from ~/source/nycode-bench-g18. Exit 0 = every mutant killed and the unmutated copy passes."""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SRC = (HERE / "prefix-budget.py").read_text()
+MUTANTS = [
+    ("no arm check", '"arm": "nycode", ', ""),
+    ("no tier check", '"tier": "pr", ', ""),
+    ("no head check", '"git_sha": head, ', ""),
+    ("no errors check", '"errors": [], ', ""),
+    ("no verified check", '"not_verified": False, ', ""),
+    ("no overlay check", '"overlay_sha": OVERLAY,', ""),
+    ("no model check", '"model": ref["model"], ', ""),
+    ("no effort check", '"effort": ref["effort"]}', "}"),
+    ("short sha allowed", "[0-9a-f]{40}", "[0-9a-f]{12,40}"),
+    ("limit 166", "LIMIT = 165.0", "LIMIT = 166.0"),
+    ("limit strict", "total <= LIMIT", "total < LIMIT"),
+    ("spread 20", "MAX_SPREAD = 4.0", "MAX_SPREAD = 20.0"),
+    ("two tasks enough", "MIN_TASKS = 3", "MIN_TASKS = 2"),
+    ("ab: sign ignored", '(mean if bits[0] == "ab" else -mean) < 0', '(0 if bits[0] == "ab" else -mean) < 0'),
+    ("cut: sign ignored", '(mean if bits[0] == "ab" else -mean) < 0', '(mean if bits[0] == "ab" else 0) < 0'),
+    ("negative tokens allowed", "or n < 0", ""),
+    ("infinite tokens allowed", "not math.isfinite(n) or n < 0", "n < 0"),
+    ("round (i) pin ignored", "(got := sha16(p)) != want", "(got := sha16(p)) == ''"),
+    ("sides swapped", "am[t] - bm[t]", "bm[t] - am[t]"),
+    ("same arm allowed", "treat == ctrl and", "False and"),
+    ("0 is False", "type(meta.get(k)) is not type(v) or ", ""),
+    ("linked runs.jsonl allowed", "for f in (runs, meta_file)", "for f in (meta_file,)"),
+    ("linked meta.json allowed", "for f in (runs, meta_file)", "for f in (runs,)"),
+]
+
+
+def passes(src: str) -> bool:
+    d = Path(tempfile.mkdtemp(prefix="prefix-budget-mut-"))
+    shutil.copy(HERE / "test_prefix_budget.py", d)
+    (d / "prefix-budget.py").write_text(src)
+    return subprocess.run([sys.executable, str(d / "test_prefix_budget.py")], capture_output=True).returncode == 0
+
+
+bad = 0
+if not passes(SRC):
+    raise SystemExit("the unmutated copy fails its own test")
+for name, old, new in MUTANTS:
+    if SRC.count(old) != 1:
+        raise SystemExit(f"mutant {name!r}: {SRC.count(old)} matches of {old!r}, want 1")
+    survived = passes(SRC.replace(old, new))
+    bad += survived
+    print(f"{'SURVIVED' if survived else 'killed'}: {name}")
+print(f"{len(MUTANTS) - bad} of {len(MUTANTS)} killed")
+sys.exit(1 if bad else 0)

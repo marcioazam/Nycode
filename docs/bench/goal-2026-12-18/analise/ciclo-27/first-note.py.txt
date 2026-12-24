@@ -1,0 +1,129 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): how much of round (i) TB a note about missing programs, put in the first
+bash result, could avoid. A turn is "avoidable" when it comes after the first bash result, every call of it failed, and each
+failed only because a program of the list is not installed. Upper bound: the whole turn (its tokens and its tool time) goes away.
+Prints the turns by position and program, the cost share, and the change of the per-task mean cost and wall (geometric mean).
+Usage: first-note.py <round (i) TB dir> [--arm nycode] [--list a,b,c] [--any-output]"""
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--list", default="python3,python,pip,pip3,git,gcc,cc,g++,make,node,npm,file,xxd,strings,curl,wget,jq,unzip,sqlite3,ps,bc,perl,rg")
+ap.add_argument("--any-output", action="store_true", help="also count calls that failed but printed more output")
+a = ap.parse_args()
+L = set(a.list.split(","))
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+def missed(t: str) -> set[str]:
+    out = set()
+    for line in t.split("\n"):
+        if "not found" not in line:
+            continue
+        m = CMD.search(line)
+        if m:
+            out.add(m.group(1).split("/")[-1])
+    return out
+
+
+pos: Counter[str] = Counter()
+prog: Counter[str] = Counter()
+usd_all = usd_av = 0.0
+av_turns = turns = av_runs = 0
+cost = defaultdict(list)
+wall = defaultdict(list)
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    ms = messages(Path(r["trial_dir"]))
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    bash_seen = False
+    c_run = c_av = s_av = 0.0
+    known: set[str] = set()
+    prev_end = None
+    for m in ms:
+        ts = float(m.get("timestamp") or 0) / 1000
+        if m.get("role") == "toolResult":
+            prev_end = ts
+        if m.get("role") != "assistant" or not m.get("usage"):
+            if m.get("role") == "user":
+                prev_end = ts
+            continue
+        u = m["usage"]
+        usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+        c_run += usd
+        turns += 1
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        bash = [b for b in calls if str(b.get("name")).lower() == "bash"]
+        fails = 0
+        names: set[str] = set()
+        tool = 0.0
+        for b in bash:
+            x = res.get(b.get("id"))
+            if not x:
+                continue
+            t = text(x)
+            tool += float(x.get("durationMs") or 0) / 1000
+            mm = missed(t)
+            if mm and (x.get("isError") or len(t) < 250 or a.any_output):
+                fails += 1
+                names |= mm
+        if bash and fails == len(calls) and names:
+            when = "first bash call" if not bash_seen else "later, program not known" if not names <= known else "later, already reported"
+            if not names & L:
+                when += " (not in the list)"
+            pos[when] += 1
+            if bash_seen and names & L and not names <= known:
+                prog.update(names & L)
+                av_turns += 1
+                c_av += usd
+                # model time of the turn: about 1.0 s plus 7.7 ms per output token (cycle 5), plus the tool time
+                s_av += 1.0 + 0.0077 * u.get("output", 0) + tool
+        known |= names
+        if bash:
+            bash_seen = True
+    usd_all += c_run
+    usd_av += c_av
+    av_runs += c_av > 0
+    cost[task].append((c_run, c_av))
+    wall[task].append((float(r["wall_s"]), s_av))
+print(f"arm {a.arm}: {turns} turns; failed only for a missing program, by position:")
+for k, n in pos.most_common():
+    print(f"  {k:48} {n:4d}")
+print(f"avoidable turns {av_turns} ({100*av_turns/turns:.1f}%) in {av_runs} runs; US$ {usd_av:.2f} of {usd_all:.2f} ({100*usd_av/usd_all:.1f}%)")
+print("  programs:", ", ".join(f"{p} {n}" for p, n in prog.most_common()))
+
+
+def geo(d: dict) -> float:
+    xs = []
+    for t, v in d.items():
+        full = sum(x for x, _ in v) / len(v)
+        less = sum(x - y for x, y in v) / len(v)
+        xs.append(math.log(less / full))
+    return math.exp(sum(xs) / len(xs))
+
+
+print(f"per-task mean, geometric mean over {len(cost)} tasks: cost x{geo(cost):.4f}, wall x{geo(wall):.4f}")
+hit = {t for t, v in cost.items() if any(y > 0 for _, y in v)}
+print(f"tasks with an avoidable turn: {len(hit)}; cost x{geo({t: cost[t] for t in hit}):.4f}, wall x{geo({t: wall[t] for t in hit}):.4f}")
+for t in sorted(hit, key=lambda t: sum(y for _, y in cost[t]) / sum(x for x, _ in cost[t]), reverse=True):
+    n = sum(y > 0 for _, y in cost[t])
+    print(f"    {t:36} {n}/{len(cost[t])} runs  cost -{100*sum(y for _, y in cost[t])/sum(x for x, _ in cost[t]):4.1f}%  wall -{100*sum(y for _, y in wall[t])/sum(x for x, _ in wall[t]):4.1f}%")

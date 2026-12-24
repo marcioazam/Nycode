@@ -1,0 +1,32 @@
+"""Turns lost to environment facts other than a missing program: apt lists empty, pip externally managed, no sudo rights.
+Usage: env-facts.py <calls.jsonl>"""
+import json, sys
+from collections import defaultdict
+KINDS = {
+    "apt: unable to locate package": ("Unable to locate package", "has no installation candidate"),
+    "apt: 404 / stale lists": ("Failed to fetch", "404  Not Found"),
+    "apt: lock / permission": ("Could not get lock", "are you root?"),
+    "pip: externally managed": ("externally-managed-environment",),
+    "pip: no such option": ("no such option: --break-system-packages",),
+    "sudo missing": ("sudo: command not found", "sudo: not found"),
+    "bash strict: unbound": ("unbound variable",),
+    "timeout cut": ("Command timed out after",),
+    "no space": ("No space left on device",),
+    "permission denied": ("Permission denied",),
+    "address in use": ("Address already in use",),
+    "name resolution": ("Temporary failure in name resolution", "Could not resolve host", "Name or service not known"),
+    "killed": ("Killed",),
+}
+runs = defaultdict(set); tasks = defaultdict(set); calls = defaultdict(int); n = set(); err = defaultdict(int)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    n.add(c["r"])
+    if c["name"].lower() != "bash":
+        continue
+    o = c["out"] or ""
+    for k, pats in KINDS.items():
+        if any(p in o for p in pats):
+            runs[k].add(c["r"]); tasks[k].add(c["task"]); calls[k] += 1; err[k] += bool(c["err"])
+print(len(n), "runs")
+for k in KINDS:
+    print(f"{k:34} runs {len(runs[k]):5d} tasks {len(tasks[k]):3d} calls {calls[k]:5d} isError {err[k]:5d}", sorted(tasks[k])[:9])

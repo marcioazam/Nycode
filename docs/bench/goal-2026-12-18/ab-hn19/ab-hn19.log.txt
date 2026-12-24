@@ -1,0 +1,35 @@
+bench units busy (one bench at a time; unit(ActiveState/SubState)): g18-ab-hn3r.service(active/running)
+another bench is busy (or the units cannot be read); the A/B starts only when none is
+bash failed with exit status 2.
+suite: 3 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (80 tasks): S_RATE 69.250, S_COST 6.973 (prereg 69.250 / 6.973: match)
+arm asserts ok
+arm-switch check ok (11 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn19 prep 2026-12-23T10:21:14-03:00 sha=ca2f9178fead out=/home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead
+2.1.0
+bundle ok: /home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead/nycode-bundle.tgz.part 8.7M, 619 entries; no forbidden paths
+- Pré-registro SHA-256: `6e552e4fc6cfff84`
+- Tarefas: n=3 / N_official=3, k=20, lotes=1 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 120 | Custo estimado: US$ 25.20 / 33.60 / 45.36 (teto US$ 200.00) | Tempo est.: ~70 min
+ready: user on CPUs 6-11,18-23, CPU probes 2.549 1.000 2.547 1.000, probe image 9618063e12f9, load 34.43 42.09 46.60 at 2026-12-23T10:21:49-03:00
+== ab-hn19: 0.72 h left do not fit the token life; waiting for a refresh 2026-12-23T10:21:49-03:00
+fresh-token: refreshed at 2026-12-23T10:21:49-03:00 (long-lived token, no wait)
+ready: user on CPUs 6-11,18-23, CPU probes 2.564 1.000 2.459 1.002, probe image 9618063e12f9, load 26.15 39.55 45.64 at 2026-12-23T10:22:16-03:00
+== ab-hn19 attempt 1 start 2026-12-23T10:22:16-03:00 sha=ca2f9178fead need=0.72h refresh=2026-12-23T10:18:49-03:00 load=26.15 39.55 45.64
+sota round: /home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead spent=US$3.2745 not_verified=False
+== ab-hn19 attempt 1 exit=0 2026-12-23T11:12:49-03:00
+strip 20261223T141249Z: moved nothing; rate-limit rows 0
+complete: nycode misses 1: [('terminal-bench/torch-tensor-parallelism', 14)]
+complete: nycode-typed-result-off misses 2: [('terminal-bench/chess-best-move', 14), ('terminal-bench/torch-tensor-parallelism', 14)]
+ready: user on CPUs 6-11,18-23, CPU probes 2.517 1.000 2.571 1.001, probe image 9618063e12f9, load 31.97 42.81 45.34 at 2026-12-23T11:13:18-03:00
+== ab-hn19 attempt 2 start 2026-12-23T11:13:18-03:00 sha=ca2f9178fead need=0.02h refresh=2026-12-23T10:18:49-03:00 load=31.97 42.81 45.34
+sota round: /home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead spent=US$0.0719 not_verified=False
+== ab-hn19 attempt 2 exit=0 2026-12-23T11:29:25-03:00
+strip 20261223T142925Z: moved nothing; rate-limit rows 0
+== ab-hn19 complete 2026-12-23T11:29:25-03:00
+SCORE_INTEGRITY: PASS
+  - nycode: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 0, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 59}
+  - nycode-typed-result-off: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 0, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 58}
+archive: /home/marcio/bench-archive/g18-ab-hn19-ca2f9178fead-20261223T102115.tar.zst (10620738 bytes) sha256 42747e9e23cea90968125d138c1bb30e8a7793258d9de905d8390794a6520ec5
+== ab-hn19 done 2026-12-23T11:29:26-03:00 out=/home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead

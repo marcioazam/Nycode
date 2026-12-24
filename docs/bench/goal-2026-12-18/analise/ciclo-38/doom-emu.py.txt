@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Cycle 38, P4: whole emulator runs of make-doom-for-mips with the sentence of blocks.py `h8c` (H-N8 plus the cleaning) in <rules>, without
+(`h8c`) and with (`wait-h8c`, `wait2-h8c`) the wait piece of ../cycle36/long-emu.py. Texts, prediction and rule:
+2026-12-22-ciclo-38-bloco-junto-do-pedido.md, written before. Usage: doom-emu.py --n 8 --label <name> [--configs h8c,wait-h8c] [--jobs 4]
+[--max-load 60]   |   doom-emu.py --read <label>"""
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SEED = 20270112
+
+
+def load(name: str, file: Path):
+    spec = importlib.util.spec_from_file_location(name, file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+lng = load("long_emu", HERE.parent / "cycle36/long-emu.py")
+blocks = load("blocks", HERE / "blocks.py")
+emu = lng.emu
+ARMS = {
+    "none": {"arm": "control", "rules": "none"},
+    "wait": {"arm": "wait", "rules": "none"},
+    "h8c": {"arm": "control", "rules": "h8c-sys"},
+    "wait-h8c": {"arm": "wait", "rules": "h8c-sys"},
+    "wait2-h8c": {"arm": "wait", "rules": "h8c-sys", "stop": True},
+    "wait2-h8e": {"arm": "wait", "rules": "h8e-sys", "stop": True},
+    "wait2-v2e": {"arm": "wait", "rules": "v2e-sys", "stop": True},
+    # the turn comes back at 120 s because the program is stopped there (what the tool does in `-p` with a timeout of 120 s)
+    "kill-h8e": {"arm": "control", "rules": "h8e-sys", "kill": True},
+}
+# wait2: the note of the wait piece also says how to stop the program with everything it started. The pid in the note is a subshell: killing it
+# leaves its child running, and `timeout` moves its own child to another process group, so a group signal does not reach it either. The note
+# lists the processes of the tree at that moment (pgrep, or /proc where a small image has no pgrep).
+NOTE = "Then read: tail -n 50 $__nycodebg_l"
+STOP = ". To stop it: kill $__nycodebg_p$(__nycodebg_tree $__nycodebg_p)"
+TREE = ("__nycodebg_tree() { for c in $(pgrep -P \"$1\" 2>/dev/null || cat /proc/\"$1\"/task/*/children 2>/dev/null); do printf ' %s' \"$c\"; "
+        "__nycodebg_tree \"$c\"; done; }\n")  # fmt: skip
+WRAP = lng.wrap_for_background
+assert WRAP("true", 120, "x").count(NOTE) == 1
+TEMPLATE = emu.template
+
+
+def template(cfg: dict) -> tuple[dict, dict, list, list]:
+    params, headers, system, tools = TEMPLATE(cfg)
+    return params, headers, blocks.in_rules(system, cfg["rules"]), tools
+
+
+emu.template = template
+TOOL = emu.bash_tool
+
+
+def bash_tool(box, inp, cfg, remaining):
+    if cfg.get("kill") and lng.bounded_by_model(str(inp.get("command") or "")):
+        return lng.BASH(box, {**inp, "timeout": min(float(inp.get("timeout") or lng.WAIT_S), lng.WAIT_S)}, cfg, remaining)
+    if cfg.get("stop"):
+        command = str(inp.get("command") or "")
+        if lng.bounded_by_model(command):
+            script = TREE + WRAP(command, lng.WAIT_S, lng.uuid.uuid4().hex[:12]).replace(NOTE, NOTE + STOP)
+            return lng.BASH(box, {**inp, "command": script, "timeout": lng.WAIT_S + 60}, cfg, remaining)
+    return TOOL(box, inp, cfg, remaining)
+
+
+emu.bash_tool = bash_tool
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for arm in dict.fromkeys(r["config"] for r in rows):
+        rs = [r for r in rows if r["config"] == arm]
+        works = sum("1 failed, 2 passed" in (r.get("verifier_tail") or "") for r in rs)
+        rm = 0
+        for r in rs:
+            text = json.dumps(json.loads((out / "transcripts" / f"{r['task']}-{arm}-{r['i']}.json").read_text()))
+            last_vm = max((m.start() for m in re.finditer(r"node (?:/app/)?vm\w*\.js", text)), default=-1)
+            rm += max((m.start() for m in re.finditer(r"rm [^\n;&|]*frame\.bmp", text)), default=-1) > last_vm
+        print(f"{arm:9} pass {sum((r.get('reward') or 0) >= 1 for r in rs)}/{len(rs)} (of them out of time {sum((r.get('reward') or 0) >= 1 and r['stop'] == 'agent_timeout' for r in rs)}), "
+              f"works but fails the first test {works}, out of time {sum(r['stop'] == 'agent_timeout' for r in rs)}, frame deleted at the end {rm}, "
+              f"US$ {sum(r['cost'] for r in rs) / len(rs):.3f}, {sum(r['turns'] for r in rs) / len(rs):.1f} messages, {sum(r['agent_s'] for r in rs) / len(rs):.0f} s")  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--configs", default="h8c,wait-h8c")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--max-load", type=float, default=60)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["config"], r["i"]) for r in map(json.loads, rows) if r.get("reward") is not None}
+    cfgs = [{**emu.parse_config("nycode"), "name": n, **ARMS[n]} for n in a.configs.split(",")]
+    rng = random.Random(SEED)
+    plan = [(c, i) for i in range(a.n) for c in rng.sample(cfgs, len(cfgs)) if (c["name"], i) not in done]
+    tok = emu.token()
+
+    def one(job: tuple[dict, int]) -> None:
+        while subprocess.run(["bash", str(lng.MEASURING)], capture_output=True, check=False).returncode == 0 or os.getloadavg()[0] >= a.max_load:
+            time.sleep(15)
+        emu.episode("make-doom-for-mips", job[0], job[1], tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, plan))
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

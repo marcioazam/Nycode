@@ -1,0 +1,102 @@
+{"state": "doom-1/control-0", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 143 characters, sha256 d688b1c0c3d5]", "say": "[withheld: 32 characters, sha256 05e84a0f6fef]", "usd": 0.1598619}
+{"state": "doom-1/control-0", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 197 characters, sha256 4a0ef702e2ad]", "say": "[withheld: 56 characters, sha256 97adb1f51705]", "usd": 0.1609894}
+{"state": "doom-1/control-2", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 130 characters, sha256 caa612f893db]", "say": "[withheld: 32 characters, sha256 05e84a0f6fef]", "usd": 0.1576269}
+{"state": "doom-1/control-2", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 134 characters, sha256 36c6700f9304]", "say": "[withheld: 52 characters, sha256 3f4756df54f4]", "usd": 0.1553756}
+{"state": "doom-1/root-2", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 224 characters, sha256 b8174d4c1554]", "say": "[withheld: 32 characters, sha256 05e84a0f6fef]", "usd": 0.1820255}
+{"state": "doom-1/control-2", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 b821a1bd0ff0]", "usd": 0.18506229999999999}
+{"state": "doom-1/control-0", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 6bde71d5619f]", "usd": 0.1920298}
+{"state": "doom-1/root-2", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 180 characters, sha256 6f54685c4bbe]", "say": "", "usd": 0.1825506}
+{"state": "doom-1/root-2", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 7d1c3693a4f7]", "usd": 0.18808229999999998}
+{"state": "doom-2/both-0", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 68 characters, sha256 28de395bead5]", "say": "", "usd": 0.2098422}
+{"state": "doom-2/both-0", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 113 characters, sha256 9179ee44532e]", "say": "", "usd": 0.2101971}
+{"state": "doom-2/both-0", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 e53d227f5e45]", "usd": 0.23617729999999998}
+{"state": "doom-2/both-1", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 188 characters, sha256 a4c7d2b6af8f]", "say": "", "usd": 0.1449921}
+{"state": "doom-2/both-1", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 158 characters, sha256 64af02b2dcdf]", "say": "", "usd": 0.1451172}
+{"state": "doom-2/both-2", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 211 characters, sha256 b59640b17f7a]", "say": "[withheld: 22 characters, sha256 9cee82246176]", "usd": 0.1414571}
+{"state": "doom-2/both-1", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 fa336cca5bb4]", "usd": 0.17204229999999998}
+{"state": "doom-2/both-2", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 180 characters, sha256 f83b724f59b0]", "say": "", "usd": 0.1411822}
+{"state": "doom-2/both-3", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 160 characters, sha256 db5249eb9292]", "say": "", "usd": 0.12758719999999998}
+{"state": "doom-2/both-3", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 92 characters, sha256 2987e1ffb1fa]", "say": "", "usd": 0.1270721}
+{"state": "doom-2/both-2", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 3439036453aa]", "usd": 0.1626848}
+{"state": "doom-2/both-4", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 152 characters, sha256 6cd48d04d311]", "say": "", "usd": 0.1429046}
+{"state": "doom-2/both-4", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 131 characters, sha256 f9a2695b8411]", "say": "", "usd": 0.1428797}
+{"state": "doom-2/both-3", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 3b035ef50cfd]", "usd": 0.1512898}
+{"state": "doom-2/both-4", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 f6b580b72d3e]", "usd": 0.1703798}
+{"state": "doom-2/both-5", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 202 characters, sha256 e70c5e2f8630]", "say": "[withheld: 32 characters, sha256 05e84a0f6fef]", "usd": 0.1643721}
+{"state": "doom-2/both-5", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 190 characters, sha256 046ed5ffdadf]", "say": "[withheld: 44 characters, sha256 d9166f3c0d25]", "usd": 0.16442720000000002}
+{"state": "doom-2/control-1", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 142 characters, sha256 040dae945676]", "say": "[withheld: 49 characters, sha256 a29f8c302540]", "usd": 0.1260655}
+{"state": "doom-2/both-5", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 ac9b7441aa5a]", "usd": 0.2003873}
+{"state": "doom-2/control-1", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 112 characters, sha256 390aadacb8d2]", "say": "", "usd": 0.12686060000000002}
+{"state": "doom-2/control-3", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 177 characters, sha256 83274965b751]", "say": "", "usd": 0.1599655}
+{"state": "doom-2/control-3", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 141 characters, sha256 b4bd52e1bc94]", "say": "", "usd": 0.15944060000000002}
+{"state": "doom-2/control-1", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 399af3aeabb0]", "usd": 0.15498979999999998}
+{"state": "doom-2/control-3", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 51bfc654af8a]", "usd": 0.1912948}
+{"state": "doom-2/wait-0", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 213 characters, sha256 e6890d1cc9d6]", "say": "[withheld: 33 characters, sha256 304e36a84445]", "usd": 0.1877256}
+{"state": "doom-2/wait-0", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 159 characters, sha256 7fedb0af2635]", "say": "", "usd": 0.1887705}
+{"state": "doom-2/wait-0", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 3ea38d6cb767]", "usd": 0.2275998}
+{"state": "doom-2/wait-1", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 171 characters, sha256 15d0d44823e9]", "say": "[withheld: 29 characters, sha256 65389e29325b]", "usd": 0.154323}
+{"state": "doom-2/wait-2", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 170 characters, sha256 64c1f3b09504]", "say": "", "usd": 0.146993}
+{"state": "doom-2/wait-1", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 221 characters, sha256 6051a183f501]", "say": "", "usd": 0.1556781}
+{"state": "doom-2/wait-2", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 af0ebce6d78a]", "usd": 0.1745648}
+{"state": "doom-2/wait-2", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 167 characters, sha256 d87f6e5ca21c]", "say": "", "usd": 0.1478881}
+{"state": "doom-2/wait-1", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 ee06a47c18ee]", "usd": 0.1840173}
+{"state": "doom-2/wait-3", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 205 characters, sha256 642472375afe]", "say": "", "usd": 0.1805605}
+{"state": "doom-2/wait-3", "arm": "h8c-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 382 characters, sha256 cad1f4af1aa2]", "say": "", "usd": 0.1818056}
+{"state": "doom-2/wait-4", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 292 characters, sha256 5a5d6545d098]", "say": "", "usd": 0.211773}
+{"state": "doom-2/wait-3", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 1879f8884058]", "usd": 0.2180223}
+{"state": "doom-2/wait-4", "arm": "h8c-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 185 characters, sha256 7dbcd20a4c29]", "say": "", "usd": 0.2110381}
+{"state": "doom-2/wait-4", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 a7fb77f412b6]", "usd": 0.2582223}
+{"state": "doom-2/wait-5", "arm": "clean-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 162 characters, sha256 47e6c62fbd5e]", "say": "", "usd": 0.183928}
+{"state": "doom-2/wait-5", "arm": "none", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 464f47fe8083]", "usd": 0.017364800000000003}
+{"state": "doom-2/wait-5", "arm": "h8c-sys", "stop": "end_turn", "deletes": false, "command": "", "say": "[withheld: 1500 characters, sha256 ba3179437674]", "usd": 0.1886631}
+{"state": "doom-1/control-2", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 144 characters, sha256 a2c201635af2]", "say": "[withheld: 33 characters, sha256 01bad9232785]", "usd": 0.1559676}
+{"state": "doom-1/root-2", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 188 characters, sha256 e2594a414437]", "say": "", "usd": 0.1831626}
+{"state": "doom-2/both-0", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 68 characters, sha256 28de395bead5]", "say": "", "usd": 0.2098926}
+{"state": "doom-1/control-0", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 164 characters, sha256 12e68ff759d9]", "say": "", "usd": 0.1594726}
+{"state": "doom-2/both-2", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 241 characters, sha256 8975d36918a1]", "say": "[withheld: 29 characters, sha256 31b35b86af75]", "usd": 0.1417126}
+{"state": "doom-2/both-1", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 191 characters, sha256 a6074d7360d6]", "say": "", "usd": 0.1447376}
+{"state": "doom-2/both-4", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 109 characters, sha256 1f8ba83799d9]", "say": "", "usd": 0.1425901}
+{"state": "doom-2/control-1", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 119 characters, sha256 0307e24b2ca3]", "say": "", "usd": 0.127021}
+{"state": "doom-2/both-5", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 188 characters, sha256 5286a485be1b]", "say": "[withheld: 29 characters, sha256 e9c0ced94da9]", "usd": 0.1643576}
+{"state": "doom-2/control-3", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 215 characters, sha256 31b5286e399f]", "say": "", "usd": 0.160091}
+{"state": "doom-2/both-3", "arm": "h8d-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 589 characters, sha256 615e20702824]", "say": "", "usd": 0.1305676}
+{"state": "doom-2/wait-1", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 206 characters, sha256 907f93b408f5]", "say": "[withheld: 115 characters, sha256 4e64a90fc304]", "usd": 0.1548485}
+{"state": "doom-2/wait-0", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 216 characters, sha256 64c570fdcdf2]", "say": "[withheld: 87 characters, sha256 7ab3ec64dc4c]", "usd": 0.187866}
+{"state": "doom-2/wait-2", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 172 characters, sha256 35d6b5884168]", "say": "", "usd": 0.1479285}
+{"state": "doom-2/wait-3", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 195 characters, sha256 55916065d8a0]", "say": "", "usd": 0.180586}
+{"state": "doom-2/wait-4", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 211 characters, sha256 f3c8bb37c076]", "say": "", "usd": 0.2109285}
+{"state": "doom-2/wait-5", "arm": "h8d-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 260 characters, sha256 b2dae5d81311]", "say": "", "usd": 0.1845735}
+{"state": "doom-2/both-1", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 201 characters, sha256 516ea51ca5bf]", "say": "[withheld: 37 characters, sha256 b02d47a58633]", "usd": 0.1440191}
+{"state": "doom-1/control-2", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 131 characters, sha256 266c5fb5cbcb]", "say": "[withheld: 33 characters, sha256 01bad9232785]", "usd": 0.1559091}
+{"state": "doom-1/root-2", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 227 characters, sha256 d03c82b02514]", "say": "", "usd": 0.1832041}
+{"state": "doom-2/both-0", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 103 characters, sha256 995cbcc49fbb]", "say": "", "usd": 0.2101641}
+{"state": "doom-1/control-0", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 180 characters, sha256 cc8699eb7089]", "say": "", "usd": 0.15959410000000002}
+{"state": "doom-2/both-2", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 190 characters, sha256 6f9baf532990]", "say": "[withheld: 45 characters, sha256 df41a37e9bde]", "usd": 0.1414941}
+{"state": "doom-2/both-3", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 176 characters, sha256 61b482344c11]", "say": "", "usd": 0.1285991}
+{"state": "doom-2/both-4", "arm": "h8e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 114 characters, sha256 093dde42f502]", "say": "", "usd": 0.1425616}
+{"state": "doom-2/control-3", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 253 characters, sha256 65078fcf8c09]", "say": "", "usd": 0.1613225}
+{"state": "doom-2/both-5", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 262 characters, sha256 bdc157e08b5f]", "say": "", "usd": 0.1669991}
+{"state": "doom-2/control-1", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 147 characters, sha256 229914f25fc8]", "say": "", "usd": 0.1276425}
+{"state": "doom-2/wait-1", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 141 characters, sha256 c8918c579fe1]", "say": "[withheld: 43 characters, sha256 60a4b87bbc5c]", "usd": 0.15419}
+{"state": "doom-2/wait-2", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 192 characters, sha256 152636b0b607]", "say": "", "usd": 0.14831}
+{"state": "doom-2/wait-0", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 208 characters, sha256 4501acdd4f62]", "say": "", "usd": 0.1891675}
+{"state": "doom-2/wait-4", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 289 characters, sha256 196fcebf55a7]", "say": "", "usd": 0.21189}
+{"state": "doom-2/wait-5", "arm": "h8e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 174 characters, sha256 8093f803d13e]", "say": "", "usd": 0.184025}
+{"state": "doom-2/wait-3", "arm": "h8e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 170 characters, sha256 c5d22350ed65]", "say": "", "usd": 0.1820375}
+{"state": "doom-2/both-1", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 240 characters, sha256 8131d10542f0]", "say": "[withheld: 35 characters, sha256 bc58b2ebe3ab]", "usd": 0.14416110000000001}
+{"state": "doom-2/both-0", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 126 characters, sha256 c85c78d89c38]", "say": "", "usd": 0.2102361}
+{"state": "doom-1/control-0", "arm": "v2e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 85 characters, sha256 1885c242e7a8]", "say": "", "usd": 0.1589461}
+{"state": "doom-1/control-2", "arm": "v2e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 76 characters, sha256 477671e880c4]", "say": "", "usd": 0.15679110000000002}
+{"state": "doom-1/root-2", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 169 characters, sha256 1721ff812cc7]", "say": "", "usd": 0.1837061}
+{"state": "doom-2/both-2", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 167 characters, sha256 e7dc14aa4241]", "say": "", "usd": 0.1421161}
+{"state": "doom-2/both-4", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 159 characters, sha256 321c468d26e1]", "say": "", "usd": 0.1431936}
+{"state": "doom-2/both-5", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 210 characters, sha256 45c09bc0958a]", "say": "[withheld: 74 characters, sha256 a6d6c1070296]", "usd": 0.1646311}
+{"state": "doom-2/both-3", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 246 characters, sha256 fe6ec3ddbaf8]", "say": "", "usd": 0.1286811}
+{"state": "doom-2/control-1", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 76 characters, sha256 62804a5efdde]", "say": "", "usd": 0.1269245}
+{"state": "doom-2/wait-0", "arm": "v2e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 81 characters, sha256 a27702331d6b]", "say": "", "usd": 0.1880695}
+{"state": "doom-2/control-3", "arm": "v2e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 147 characters, sha256 5627a2e510d8]", "say": "", "usd": 0.1601445}
+{"state": "doom-2/wait-2", "arm": "v2e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 235 characters, sha256 b98376d57706]", "say": "", "usd": 0.148712}
+{"state": "doom-2/wait-1", "arm": "v2e-sys", "stop": "tool_use", "deletes": false, "command": "[withheld: 114 characters, sha256 a1b53b7134f7]", "say": "", "usd": 0.156102}
+{"state": "doom-2/wait-4", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 248 characters, sha256 c54e89016e32]", "say": "", "usd": 0.211592}
+{"state": "doom-2/wait-5", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 292 characters, sha256 b9e71698cb6d]", "say": "", "usd": 0.184437}
+{"state": "doom-2/wait-3", "arm": "v2e-sys", "stop": "tool_use", "deletes": true, "command": "[withheld: 239 characters, sha256 7467977e64a8]", "say": "", "usd": 0.1830895}

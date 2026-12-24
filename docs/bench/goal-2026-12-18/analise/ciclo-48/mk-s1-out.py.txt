@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Cycle 48: the 8 `out-*` cases of the PR tier of `bench-pr` (suite s1, ~/.claude/evals) as emulator tasks, to read what the adopted sentences cost in them: no A/B covers these
+cases, and the cost rule of `bench-pr` counts them. The working tree is made as their runner makes it (evals/run.py `prepare_cwd`: a copy of the sample service, then the setup
+commands of the case). No check of the answer: only cost and turns are read, and the reward is always 1. Usage: mk-s1-out.py"""
+
+import json
+import shutil
+import subprocess
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+EVALS = Path.home() / ".claude/evals"
+OUT = HERE / "s1-out"
+with (Path.home() / "source/nycode-bench-g18/bench/suites.toml").open("rb") as f:
+    want = [c for c in tomllib.load(f)["suite"]["s1"]["pr_cases"] if c.startswith("out-")]
+cases = {c["id"]: c for c in map(json.loads, filter(str.strip, (EVALS / "cases/outcome.jsonl").read_text().splitlines()))}
+for i in want:
+    case, d = cases[i], OUT / i / "1"
+    if d.exists():
+        shutil.rmtree(d)
+    (d / "tests").mkdir(parents=True)
+    app = d / "files/app"
+    shutil.copytree(EVALS / "fixtures/seeded-service", app, symlinks=True, ignore=shutil.ignore_patterns(".codegraph", "index.lock", ".remember", "__pycache__"))
+    for command in case.get("setup", []):
+        subprocess.run(["bash", "-c", command], cwd=app, check=True, capture_output=True, timeout=60)
+    (d / "instruction.md").write_text(case["prompt"])
+    (d / "tests/test.sh").write_text("echo 1 >/logs/verifier/reward.txt\n")
+    (d / "task.toml").write_text('[verifier]\ntimeout_sec = 60.0\n[agent]\ntimeout_sec = 900.0\n[environment]\ndocker_image = "g18c42:py3-only"\ncpus = 1\nmemory_mb = 1024\n'
+                                 f'files = "{d / "files"}"\n')  # fmt: skip
+    print(i, subprocess.run(["git", "status", "--short"], cwd=app, capture_output=True, text=True, check=True).stdout.split("\n")[0][:60])

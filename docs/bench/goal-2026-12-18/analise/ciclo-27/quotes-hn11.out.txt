@@ -1,0 +1,93 @@
+[
+ {
+  "id": "cc-agent-loop",
+  "status": "verified",
+  "reason": "quote found after removing Markdown syntax",
+  "fetched_at": "2026-12-22T12:12:37Z",
+  "sha256": "4f42743dc5a726ee4f73af0a1acb8514baac2c2772f2c58055aed73b73655bfc"
+ },
+ {
+  "id": "cc-parallel-order",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:37Z",
+  "sha256": "8ad40f12da830095259c64178dd55fd9595344e58bcfbcb3c1940091d5a1b014"
+ },
+ {
+  "id": "kimi-barrier",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:38Z",
+  "sha256": "542d0905411b3eb1a7872e30dee8332c276ec658776ba49a9c6249c71d531f3e"
+ },
+ {
+  "id": "omp-read",
+  "status": "verified",
+  "reason": "quote found after removing Markdown syntax",
+  "fetched_at": "2026-12-22T12:12:39Z",
+  "sha256": "f2411e4c875f63d7f717de30634046afb6298c7a8263ed796ae199f0f5d9a685"
+ },
+ {
+  "id": "omp-bash",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:40Z",
+  "sha256": "867e768af96abdfb4d62f517ab673a0c372fd6d4c79d3cfd2217fd2b156331d2"
+ },
+ {
+  "id": "meta-harness",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:40Z",
+  "sha256": "a1495715d417351b8ec62ed84a451261952b5c1f02e320e2ae039612eeec3b7e"
+ },
+ {
+  "id": "git-harness-p",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:41Z",
+  "sha256": "606c7658b209f1eb8dea5040ceb910706f4689b05a4c24f72067c1916ffef630"
+ },
+ {
+  "id": "langchain-ctx",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:41Z",
+  "sha256": "35aa709fc5b27adf9d21388eb43bd244b22e9277573560a7338fd63911131e8e"
+ },
+ {
+  "id": "gemini-acp",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:42Z",
+  "sha256": "c267f8a389ae37adb825dccd03ffba5975698f1d0adb7d9ad9541433827221a0"
+ },
+ {
+  "id": "cc-cache-write",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:43Z",
+  "sha256": "f104f967bdc6f13dc38102d19a793f5fcac192ea0e2d453b69b0b6c54da2d2b1"
+ },
+ {
+  "id": "cc-cache-read",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:43Z",
+  "sha256": "f104f967bdc6f13dc38102d19a793f5fcac192ea0e2d453b69b0b6c54da2d2b1"
+ },
+ {
+  "id": "git-harness-cost",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:41Z",
+  "sha256": "606c7658b209f1eb8dea5040ceb910706f4689b05a4c24f72067c1916ffef630"
+ },
+ {
+  "id": "cc-cache-refresh",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T12:12:43Z",
+  "sha256": "f104f967bdc6f13dc38102d19a793f5fcac192ea0e2d453b69b0b6c54da2d2b1"
+ }
+]

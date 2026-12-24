@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Cycle 45: the H-N3r A/B counted again as the integrated head will behave, with the rule only where the project has a test file. In a task without one the
+gated request is the control's, byte for byte, so both arms of the count take the control's runs there. Which internal tasks have a test file: the product's own
+`testFilesOf` on the repository of each case (bench/suites) and, for the security suite, research/cycle42/s1-probe.out (8 of 8). Terminal-Bench: tb-probe.out.
+Stored rows only, decides nothing. Usage: hn3r-gated.py"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+AB = Path.home() / ".local/state/bench/g18-ab-hn3r-9fa6e21257fc"
+SUITES = Path.home() / "source/nycode-bench-g18/bench/suites"
+LOOK = Path.home() / "source/nycode-h-n3/packages/coding-agent/src/extensions/_shared/project/test-files.ts"
+T, C = "nycode", "nycode-regression-off"
+
+
+def look(repo: Path) -> str:
+    with tempfile.TemporaryDirectory(prefix="hn3r-gated.") as d:
+        w = Path(d) / "w"
+        shutil.copytree(repo, w)
+        (w / ".git").mkdir(exist_ok=True)
+        js = f"import {{ testFilesOf }} from {json.dumps(str(LOOK))}; console.log(testFilesOf(process.cwd()))"
+        p = subprocess.run([str(T18 / "node22/node"), "--input-type=module", "-e", js], cwd=w, capture_output=True, text=True, check=True)
+    return p.stdout.strip()
+
+
+repos = {p.parent.name: p.parent / "repo" for p in SUITES.glob("*/*/case.json")}
+rows: dict = defaultdict(lambda: defaultdict(list))
+for arm in (T, C):
+    for f in (AB / "internal" / arm).glob("*/runs.jsonl"):
+        for r in map(json.loads, f.read_text().splitlines()):
+            if r.get("passed") is None:
+                continue
+            rows[f"{f.parent.name}/{r['task_id']}"][arm].append((bool(r["passed"]), float(r["cost_usd"] or 0)))
+kind = {}
+for t in sorted(rows):
+    g, name = t.split("/", 1)
+    name = name.split("/")[-1].removeprefix(f"{g}-")
+    kind[t] = "some" if g.startswith("s1") else look(repos[name])
+n = {k: sum(v == k for v in kind.values()) for k in sorted(set(kind.values()))}
+print(len(rows), "internal tasks:", n)
+mean = lambda v: sum(c for _, c in v) / len(v)  # noqa: E731
+rate = lambda v: sum(p for p, _ in v) / len(v)  # noqa: E731
+for label, sel in (("with a test file", "some"), ("without", "none")):
+    ts = [t for t in rows if kind[t] == sel]
+    a, b = ({arm: [sum(p for t in ts if t.split("/")[-1].endswith("beh-short-contract") == s for p, _ in rows[t][arm]), sum(len(rows[t][arm]) for t in ts if t.split("/")[-1].endswith("beh-short-contract") == s)] for arm in (T, C)} for s in (True, False))
+    print(f"{label:17} target {a}  others {b}  cost per run, treatment / control {sum(mean(rows[t][T]) for t in ts) / sum(mean(rows[t][C]) for t in ts):.4f}")
+for label, gated in (("as measured", False), ("gated", True)):
+    acc = {a: sum(rate(rows[t][C if gated and kind[t] != "some" else a]) for t in rows) / len(rows) for a in (T, C)}
+    cost = {a: sum(mean(rows[t][C if gated and kind[t] != "some" else a]) for t in rows) / len(rows) for a in (T, C)}
+    print(f"{label:12} accuracy {acc[T]:.4f} vs {acc[C]:.4f}  cost ratio {cost[T] / cost[C]:.4f}  US$/solved ratio {cost[T] / acc[T] / (cost[C] / acc[C]):.4f}")
+tb = [json.loads(x) for a in (T, C) for x in (AB / "arms" / a / "runs.jsonl").read_text().splitlines()]
+names = {r["task_id"].split("/")[-1] for r in tb}
+some = {ln.split()[0] for ln in (T18 / "research/cycle42/tb-probe.out").read_text().splitlines() if ln.startswith("   ") and " of " in ln and not ln.strip().startswith("(")}
+print(f"TB: {len(names)} tasks in the A/B, with a test file among those named by the probe: {sorted(names & some) or 'none'}")
+sys.exit(0)

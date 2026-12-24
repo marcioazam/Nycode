@@ -1,0 +1,5 @@
+/bin/bash, 7 interleaved runs per side, median CPU ms (extra per external command, in us)
+  1000  off   370.3   full   446.6 (+76.3)   exit only   402.4 (+32.1)   debug only   438.0 (+67.7)   no trap   374.7 ( +4.5)
+  3000  off  1116.5   full  1284.0 (+55.8)   exit only  1209.2 (+30.9)   debug only  1257.5 (+47.0)   no trap  1187.8 (+23.8)
+  6000  off  1983.3   full  2088.5 (+17.5)   exit only  2061.4 (+13.0)   debug only  2126.3 (+23.8)   no trap  2023.6 ( +6.7)
+ 12000  off  3106.0   full  3791.1 (+57.1)   exit only  3604.3 (+41.5)   debug only  3066.3 ( -3.3)   no trap  3176.0 ( +5.8)

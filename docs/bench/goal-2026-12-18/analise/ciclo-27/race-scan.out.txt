@@ -1,0 +1,67 @@
+## arm nycode
+arm nycode: 324 runs, 2251 messages with tool calls, 172 with 2 or more (7.6%)
+    92  bash+read
+    49  bash+bash
+     8  read+read
+     6  4 calls: bash,read
+     4  read+bash
+     3  edit+bash
+     3  write+bash
+     3  5 calls: bash,read
+     1  bash+read+read
+     1  4 calls: read
+     1  6 calls: read
+     1  read+read+read
+messages with 2+ bash calls: in 48 runs; sum of their bash times 1262 s, longest of each message 836 s, so running them one after the other would add at most 427 s over 324 runs
+read calls after a bash of the same message:
+    48 in 21 runs (14 passed)  missing: the file did not exist yet; {'next message does not': 11, 'next message reads the same file again': 37}
+         {'install-windows-3.11': 20, 'extract-moves-from-video': 9, 'gcode-to-text': 6, 'path-tracing': 6, 'video-processing': 5, 'make-mips-interpreter': 2}
+    41 in 6 runs (5 passed)  the bash does not name the file; {'next message does not': 29, 'next message reads the same file again': 12}
+         {'financial-document-processor': 20, 'install-windows-3.11': 20, 'gcode-to-text': 1}
+    21 in 4 runs (1 passed)  stale risk: the bash names the file, which existed before; {'next message reads the same file again': 9, 'next message does not': 12}
+         {'install-windows-3.11': 19, 'extract-moves-from-video': 2}
+## arm pi-vanilla
+arm pi-vanilla: 324 runs, 2106 messages with tool calls, 216 with 2 or more (10.3%)
+   126  bash+read
+    66  bash+bash
+     8  read+read
+     5  bash+read+read
+     4  5 calls: read
+     3  write+bash
+     2  read+read+read
+     1  6 calls: read
+     1  4 calls: read
+messages with 2+ bash calls: in 66 runs; sum of their bash times 2219 s, longest of each message 2191 s, so running them one after the other would add at most 28 s over 324 runs
+read calls after a bash of the same message:
+    79 in 8 runs (4 passed)  the bash does not name the file; {'next message reads the same file again': 38, 'next message does not': 41}
+         {'install-windows-3.11': 70, 'financial-document-processor': 8, 'extract-moves-from-video': 1}
+    41 in 19 runs (11 passed)  missing: the file did not exist yet; {'next message reads the same file again': 32, 'next message does not': 9}
+         {'install-windows-3.11': 17, 'path-tracing': 11, 'gcode-to-text': 3, 'extract-moves-from-video': 3, 'raman-fitting': 3, 'video-processing': 2, 'make-mips-interpreter': 1, 'path-tracing-reverse': 1}
+    16 in 3 runs (0 passed)  stale risk: the bash names the file, which existed before; {'next message reads the same file again': 13, 'next message does not': 3}
+         {'install-windows-3.11': 16}
+## arm cc-vanilla
+arm cc-vanilla: 324 runs, 2400 messages with tool calls, 161 with 2 or more (6.7%)
+   123  bash+read
+    15  bash+bash
+     7  write+bash
+     3  5 calls: bash,read
+     2  bash+read+read
+     2  bash+monitor
+     2  6 calls: read
+     1  4 calls: bash,read
+     1  5 calls: read
+     1  4 calls: read
+     1  read+read+read
+     1  11 calls: read
+     1  bash+write
+     1  read+read
+messages with 2+ bash calls: in 14 runs; sum of their bash times 0 s, longest of each message 0 s, so running them one after the other would add at most 0 s over 324 runs
+read calls after a bash of the same message:
+    65 in 11 runs (10 passed)  stale risk: the bash names the file, which existed before; {'next message does not': 28, 'next message reads the same file again': 37}
+         {'install-windows-3.11': 54, 'path-tracing': 7, 'video-processing': 2, 'gcode-to-text': 1, 'raman-fitting': 1}
+    31 in 6 runs (6 passed)  the bash does not name the file; {'next message does not': 19, 'next message reads the same file again': 12}
+         {'install-windows-3.11': 21, 'financial-document-processor': 8, 'gcode-to-text': 2}
+    29 in 14 runs (13 passed)  the bash names the file, first use, read worked; {'next message does not': 24, 'next message reads the same file again': 5}
+         {'install-windows-3.11': 17, 'gcode-to-text': 4, 'video-processing': 2, 'make-mips-interpreter': 2, 'make-doom-for-mips': 2, 'path-tracing': 2}
+    10 in 7 runs (7 passed)  missing: the file did not exist yet; {'next message does not': 6, 'next message reads the same file again': 4}
+         {'install-windows-3.11': 5, 'gcode-to-text': 3, 'raman-fitting': 1, 'path-tracing': 1}

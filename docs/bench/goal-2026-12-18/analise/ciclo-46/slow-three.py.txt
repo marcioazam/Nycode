@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Cycle 46, zero tokens: what a processor shared with other work would cost each of the three products in round (ii). Stored Terminal-Bench runs of round (i): agent
+time + (f - 1) x the time that its tools took (from the call to its result in the session log: all of it taken as processor time, the worst case) against the
+deadline of the task; a pass that is cut counts as lost. The tool time is read in the same way for the three: the gap between the message with the calls and the
+last of its results. Trials whose run overlaps the 2026-12-19 02:42..08:18 -03:00 host sleep are skipped. Numbers only; security tasks are not named.
+Usage: slow-three.py [f ...]"""
+
+import collections
+import contextlib
+import importlib.util
+import io
+import json
+import math
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+argv, sys.argv = sys.argv, ["slow-host.py"]
+spec = importlib.util.spec_from_file_location("slow_host", HERE.parent / "cycle43/slow-host.py")
+sh = importlib.util.module_from_spec(spec)
+with contextlib.redirect_stdout(io.StringIO()):
+    spec.loader.exec_module(sh)
+RI = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+SLEEP = datetime.fromisoformat("2026-12-19T02:42:00-03:00").timestamp(), datetime.fromisoformat("2026-12-19T08:18:00-03:00").timestamp()
+
+
+def when(x) -> float | None:
+    if isinstance(x, (int, float)):
+        return x / 1000 if x > 1e11 else float(x)
+    try:
+        return datetime.fromisoformat(str(x).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def tool_seconds(trial: Path, arm: str) -> tuple[float, int]:
+    agent = trial / "agent"
+    files = [f for f in agent.glob("sessions/projects/*/*.jsonl") if not f.name.startswith("agent-")] if arm == "cc-vanilla" else list(agent.glob("**/sessions/**/*.jsonl"))
+    total, calls = 0.0, 0
+    for f in files:
+        asked, last = None, None  # time of the message with calls; time of the last result after it
+        for line in f.read_text(encoding="utf-8", errors="replace").split("\n"):
+            if not line.strip():
+                continue
+            e = json.loads(line)
+            m = e.get("message")
+            if not isinstance(m, dict):
+                continue
+            t = when(e.get("timestamp"))
+            content = m.get("content")
+            kinds = {b.get("type") for b in content if isinstance(b, dict)} if isinstance(content, list) else set()
+            if m.get("role") == "assistant":
+                if asked is not None and last is not None:
+                    total += max(0.0, last - asked)
+                    asked = last = None
+                if kinds & {"tool_use", "toolCall"} and t:
+                    asked, last = t, None  # one message may come in several lines: the last one counts
+                    calls += 1
+            elif (m.get("role") == "toolResult" or "tool_result" in kinds) and t:
+                last = t
+        if asked is not None and last is not None:
+            total += max(0.0, last - asked)
+    return total, calls
+
+
+rows, skipped = [], collections.Counter()
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for r in map(json.loads, (RI / "arms" / arm / "runs.jsonl").read_text().splitlines()):
+        trial = Path(str(r["trial_dir"]).replace("~", str(Path.home()), 1))
+        ae = json.loads((trial / "result.json").read_text())["agent_execution"]
+        a0, a1 = (datetime.fromisoformat(ae[k].replace("Z", "+00:00")).timestamp() for k in ("started_at", "finished_at"))
+        if a0 < SLEEP[1] and a1 > SLEEP[0]:
+            skipped[arm] += 1
+            continue
+        task = r["task_id"].split("/")[-1]
+        tool, calls = tool_seconds(trial, arm)
+        rows.append({"arm": arm, "task": task, "ok": bool(r["passed"]) and "AgentTimeoutError" not in str(r.get("error")), "s": a1 - a0, "tool": tool, "cap": sh.limit[task]})
+print(f"skipped {sum(skipped.values())} trials overlapping 2026-12-19 02:42..08:18 -03:00 ({', '.join(f'{a} {skipped[a]}' for a in ('nycode', 'cc-vanilla', 'pi-vanilla'))})")
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    rs = [r for r in rows if r["arm"] == arm]
+    print(f"{arm:11} agent time {sum(r['s'] for r in rs) / 3600:.1f} h, tools {sum(r['tool'] for r in rs) / 3600:.1f} h ({sum(r['tool'] for r in rs) / sum(r['s'] for r in rs):.0%})")
+for f in [float(x) for x in argv[1:]] or [1.0, 1.5, 1.9, 2.14]:
+    line = []
+    for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+        rs = [r for r in rows if r["arm"] == arm]
+        lost = collections.Counter("(security)" if sh.SEC.search(r["task"]) else r["task"] for r in rs if r["ok"] and r["s"] + (f - 1) * r["tool"] > r["cap"] - 1)
+        line.append(f"{arm} {sum(lost.values())} of {sum(r['ok'] for r in rs)} ({100 * sum(lost.values()) / len(rs):.1f} pp) {dict(lost.most_common(6))}")
+    print(f"f {f}: " + "; ".join(line))
+# the wall time that criterion (b) compares: geometric mean over the tasks of the ratio of the mean times, each run cut at its deadline
+for f in [float(x) for x in argv[1:]] or [1.0, 1.5, 1.9, 2.14]:
+    mean: dict = collections.defaultdict(list)
+    for r in rows:
+        mean[r["arm"], r["task"]].append(min(r["cap"], r["s"] + (f - 1) * r["tool"]))
+    said = []
+    for ref in ("cc-vanilla", "pi-vanilla"):
+        logs = [math.log(sum(v) / len(v) / (sum(mean[ref, t]) / len(mean[ref, t]))) for (a, t), v in mean.items() if a == "nycode"]
+        said.append(f"nycode / {ref} {math.exp(sum(logs) / len(logs)):.3f}")
+    print(f"f {f}: wall, geometric mean of the tasks: " + ", ".join(said))

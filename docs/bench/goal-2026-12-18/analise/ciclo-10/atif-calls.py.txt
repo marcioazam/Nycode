@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Cycle 10 scouting (read-only): print an ATIF trajectory's tool calls (command, truncated) and the last agent text.
+Usage: atif-calls.py <trajectory.json> [width]"""
+
+import json
+import sys
+
+t = json.load(open(sys.argv[1]))
+w = int(sys.argv[2]) if len(sys.argv) > 2 else 160
+last = ""
+for s in t["steps"]:
+    if s.get("source") != "agent":
+        continue
+    if s.get("message"):
+        last = s["message"]
+    for c in s.get("tool_calls") or []:
+        a = c.get("arguments") or {}
+        cmd = a.get("command") or a.get("path") or json.dumps(a)[:w]
+        print(f"{s['step_id']:3} {c['function_name']}: {' '.join(str(cmd).split())[:w]}")
+print("LAST:", " ".join(last.split())[:600])

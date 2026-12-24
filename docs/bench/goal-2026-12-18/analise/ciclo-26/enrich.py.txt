@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Cycle 26 (2026-12-22, read-only, exploratory, decides nothing): which things done in a run go with failing or passing
+the same task? Input: the lines of tokens.py. For each token, Mantel-Haenszel over the tasks (each task is a stratum, so
+a hard task does not count as a token's effect): pooled odds ratio of a pass with the token against without it, z of the
+stratified test, and the tasks that push it each way. An association, not a cause: a run in trouble does other things.
+Usage: enrich.py <tokens.jsonl> [--min-runs 20] [--min-tasks 3] [--top 45] [--token TOKEN ...] [--prefix P]"""
+
+import argparse
+import json
+import math
+from collections import defaultdict
+
+
+def mh(cells: list[tuple[int, int, int, int]]) -> tuple[float, float]:
+    """cells: (pass with, fail with, pass without, fail without) per stratum -> odds ratio, z"""
+    num = den = o = e = v = 0.0
+    for a, b, c, d in cells:
+        n, n1, n0, m1, m0 = a + b + c + d, a + b, c + d, a + c, b + d
+        num, den = num + a * d / n, den + b * c / n
+        o, e = o + a, e + n1 * m1 / n
+        v += n1 * n0 * m1 * m0 / (n * n * (n - 1)) if n > 1 else 0
+    return (num / den if den else math.inf), ((o - e) / math.sqrt(v) if v else 0.0)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("tokens")
+    ap.add_argument("--min-runs", type=int, default=20)
+    ap.add_argument("--min-tasks", type=int, default=3)
+    ap.add_argument("--top", type=int, default=45)
+    ap.add_argument("--token", nargs="*")
+    ap.add_argument("--prefix", default="")
+    a = ap.parse_args()
+    rows = [json.loads(x) for x in open(a.tokens)]
+    by_task = defaultdict(list)
+    for r in rows:
+        by_task[r["task"]].append(r)
+    mixed = {t: v for t, v in by_task.items() if 0 < sum(r["ok"] for r in v) < len(v)}
+    print(f"{len(rows)} runs, {len(by_task)} tasks, {len(mixed)} with both outcomes "
+          f"({sum(map(len, mixed.values()))} runs)")  # fmt: skip
+    have: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    size = {t: (sum(r["ok"] for r in v), sum(not r["ok"] for r in v)) for t, v in mixed.items()}
+    for t, v in mixed.items():
+        for r in v:
+            for k in r["toks"]:
+                have[k][t][not r["ok"]] += 1
+    out = []
+    for k, per in have.items():
+        if not k.startswith(a.prefix):
+            continue
+        cells, tasks = [], []
+        for t, (p, f) in per.items():
+            sp, sf = size[t]
+            if p + f == sp + sf:
+                continue
+            cells.append((p, f, sp - p, sf - f))
+            tasks.append((t, p, f, sp - p, sf - f))
+        runs = sum(c[0] + c[1] for c in cells)
+        if runs < a.min_runs or len(cells) < a.min_tasks:
+            continue
+        ratio, z = mh(cells)
+        out.append((z, ratio, runs, len(cells), k, tasks))
+    if a.token:
+        for z, ratio, runs, n, k, tasks in out:
+            if k in a.token:
+                print(f"\n{k}: z {z:+.1f}, odds ratio {ratio:.2f}, {runs} runs in {n} tasks")
+                for t, p, f, p0, f0 in sorted(tasks, key=lambda x: -(x[1] + x[2])):
+                    print(f"   {t:36} with {p}/{p + f}  without {p0}/{p0 + f0}")
+        return
+    print(f"{len(out)} tokens tested; expected by chance with |z| > 3: {len(out) * 0.0027:.0f}")
+    for title, part in (("with the token, FAILS more", sorted(out)[: a.top]),
+                        ("with the token, PASSES more", sorted(out, reverse=True)[: a.top])):  # fmt: skip
+        print(f"\n{title}: z, odds ratio of a pass, runs, tasks, token, main tasks (pass/runs with | without)")
+        for z, ratio, runs, n, k, tasks in part:
+            if abs(z) < 2.6:
+                break
+            big = sorted(tasks, key=lambda x: -abs(x[1] - (x[1] + x[2]) * (x[1] + x[3]) / sum(x[1:])))[:3]
+            shown = "; ".join(f"{t[:22]} {p}/{p + f}|{p0}/{p0 + f0}" for t, p, f, p0, f0 in big)
+            print(f"  {z:+5.1f} {ratio:6.2f} {runs:5} {n:3}  {k[:44]:44} {shown}")
+
+
+if __name__ == "__main__":
+    main()

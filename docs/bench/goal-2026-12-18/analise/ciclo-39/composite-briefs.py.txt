@@ -1,0 +1,215 @@
+"""PR body, ship brief and review briefs of the composite (H-N1' + H-N16 + H-N18) in nycode-h-n1b."""
+
+import subprocess
+from pathlib import Path
+
+T = Path.home() / ".local/state/bench/goal18-tools"
+W = Path.home() / "source/nycode-h-n1b"
+
+p = T / "pr-hn1b-body.md"
+t = (T / "research/cycle39/before-swap/pr-hn1b-body.md").read_text()
+
+
+def rep(a, b):
+    global t
+    assert t.count(a) == 1, (t.count(a), a[:90])
+    t = t.replace(a, b)
+
+
+rep("""## Change
+
+`completion-gate` gets a verification reminder, on by default:
+""", """A second trace, `make-doom-for-mips` (5 of 42 stored Nycode runs pass; Claude Code 4 of 4), shows two more things that go wrong at the end of
+a long run:
+
+- **A wait that never ends.** The program under test does not stop by itself. The model bounds it (`timeout 590 node vm.js`) and the tool
+  holds the turn for the whole bound: in 26 of the 42 runs the time of the task ran out there. Claude Code's tool gives the turn back after
+  120 s by default.
+- **Leftovers of the agent's own tests.** In 17 of the 42 the program works and the task fails only because an old `/tmp/frame.bmp`, written
+  by the agent's test runs, makes the check read the output too early. A script of mine that refuses to run when its output exists fails the
+  user's first run the same way.
+
+## Change
+
+### 1. A check before the final answer
+
+`completion-gate` gets a verification reminder, on by default:
+""")
+rep("- Bench control arm `nycode-verify-reminder-off` (`NYCODE_VERIFY_REMINDER=0`), in `STAGED_ARMS` and the Harbor `_ARM_ENV`.\n"
+    "- ADR-0061 (proposed); research note `docs/research/2026-12-18-lembrete-verificacao-headless.md`.\n", "")
+rep("""- UI sessions (interactive, RPC, ACP) and subagents do not change.
+""", """
+### 2. The reminder lists the files that the run created
+
+Before each command, and for the paths of the request before the run, Nycode looks once whether each absolute path they name exists
+(`completion-gate/created-paths.ts`). The ones that did not and now do go into the reminder:
+
+```text
+These files did not exist before your run: /tmp/f.png, /tmp/frame.bmp. When your checks are done, delete by name the ones that only they
+needed, so that the first real use starts clean; keep what the task asks for.
+```
+
+Why not just a sentence in the prompt: it worked as well on this task, but it deleted files that the user already had in 16 of 100 emulator
+runs with a first wording and in 1 of 145 with the most careful one. In that one the model had overwritten an old file, read its time and
+took it for its own. The model cannot know; Nycode can. A path that was there before is not listed (nor a dangling link, nor one that Nycode
+could not look at), each request of a process starts a new list, and Nycode itself deletes nothing. The limits, where only the wording protects a
+file: one that another program makes after the run named its path, and one that the run itself removed without naming it and made again.
+
+### 3. The check uses the task's own input
+
+`train-fasttext` (0 of 4 for Nycode and Claude Code, 3 of 4 for Pi): the run trains on text that its own script cleaned, measures 0.62 on text
+cleaned the same way and delivers only the model, which gets 0.60 on the data as given. Same cause in 35 of the 38 stored failures. The reminder
+already asked to check "the way it is really used", and that was not enough. One more sentence:
+
+```text
+Give it the input exactly as the task has it, without any step that only your own scripts do (cleaning, conversion, settings): whoever uses the
+result will not do that step.
+```
+
+### 4. The turn comes back after 120 s of a bounded wait
+
+`headless-lean` item 18 (`long-run.ts`): in a top-level headless run, a `bash` command that the model itself bounded with `timeout N`, N over
+120 s, holds the turn for at most 120 s. The model gets the output so far and the program goes on in the background until that bound, with its
+output in a log (the shell trap of `bash-timeout.ts`, spec 0008).
+
+- Not 120 s for every command, as Claude Code does: that was measured before and cost 3.1 pp, because it cuts builds the model wanted to
+  wait for.
+- The notice now says how to stop the program with everything it started (`To stop it: kill <pids>`). The pid it gave was a subshell's, and
+  killing that one left the program running. It also says where the exit code of the program will be.
+- Nothing changes with a sandbox around the shell (it ends with the shell), in a subagent, in a call made by a script, with
+  `tools.bash.backgroundOnTimeout` off or with `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+- Setting `harness.headless.longRun` (default `true`), env `NYCODE_HEADLESS_LONG_RUN` wins.
+
+They are one pull request because on `make-doom-for-mips` none is enough alone (see Evidence). One bench control arm switches all of it off:
+`nycode-verify-reminder-off` (`NYCODE_VERIFY_REMINDER=0`, `NYCODE_HEADLESS_LONG_RUN=0`), in `STAGED_ARMS` and the Harbor `_ARM_ENV`.
+ADR-0061 and ADR-0069 (proposed), specs 0002 (item 18), 0008 and 0013, research notes `2026-12-18-lembrete-verificacao-headless.md` and
+`2026-12-22-espera-que-nao-acaba.md`. UI sessions (interactive, RPC, ACP) and subagents do not change.
+""")
+rep("""## Evidence
+
+""", """## Evidence
+
+- `make-doom-for-mips` in the goal's emulator (the real API, Nycode's request, the task's container, time limit and official verifier; rules
+  written before each run; not the product):
+
+  | | passes |
+  |---|---|
+  | nothing | 0 of 6 |
+  | the turn comes back | 1 of 6 |
+  | the turn comes back, and a cleanup sentence in the prompt (not shipped) | 8 of 8 |
+  | 13 finished runs, continued with the reminder without the list | 1 of 13 |
+  | the same 13, with the list | 12 of 13 |
+  | the same 13, with the list and the final text of the reminder | 13 of 13 |
+  | **whole runs with the reminder, the list and the wait** | **6 of 6** |
+
+  The whole runs end between 401 and 782 s of the 900 s they have, at US$ 0.74 each (0.67 in the stored runs). The product itself is measured
+  by the A/B.
+- `train-fasttext` in the emulator, 8 runs taken to their final answer and continued from the same state in each branch, official verifier: 0 pass
+  without a reminder, 1 with the reminder as it was, **7** with the sentence (2 CPUs and twice the time limit in all branches).
+- `schemelike-metacircular-eval`, where the held turn would act in 35 of the 42 stored runs: 6 of 6 pass with and without the
+  change in the emulator, 1 and 3 of them out of time, 1.26 times the cost.
+- Loss: no file of the user lost in 260 emulator runs of cases written for it, with the reminder forced on short runs too. The list was empty in
+  150 of them, because their commands use relative paths; the wording itself was put to the test in 102 runs whose list held the delivery
+  (95% bound: 3%).
+""")
+rep("`test/extensions/todo/turn-check.test.ts`.\n", "`test/extensions/todo/turn-check.test.ts`; the list: `created-paths.test.ts` and, through a session, `headless-created-paths.test.ts`; the\n"
+    "  wait: `long-run.test.ts`, `headless-long-run.test.ts` and `bash-timeout.test.ts` (the kill command stops a `timeout` and its child).\n")
+rep("(8 messages: the reminder comes), T79", "(8 messages: the reminder comes), E2-52 (a 320 s program gives the turn back after 120 s and the given\n  command stops it; it takes two real minutes), T79")
+rep("- Code review (code-reviewer + pr-review), two rounds: no blocker or major.", "- Code review of parts 2 to 4 (independent `code-reviewer`): no blocker or major. Six minor findings, fixed here\n  test first: a held command writes its exit code; SIGINT works in it as in the foreground; a tool timeout of 0 and a configured default below\n  120 s are read as before; the docs name the two cases above; the end-to-end program is long enough that only the command can stop it.\n- Code review of part 1 (code-reviewer + pr-review), two rounds: no blocker or major.")
+i = t.index("- Not part of the feature: eight test files copied")
+j = t.index("## Measurement", i)
+t = t[:i] + """- Not part of the feature: eighteen test files copied from other open branches, which stop them from failing on a loaded machine. They are
+  described in #664, in the regression-test PR and in the PR of the missing-argument note.
+
+""" + t[j:]
+i, j = t.index("Pre-registered A/B before any data (goal 2026-12-18 cycles 12 and 28,"), t.index("## Risk and rollback")
+t = t[:i] + """Pre-registered A/B before any data (goal 2026-12-18 cycles 12, 28 and 39, `hn1b-ab-prereg.md`; the text goes to
+`docs/bench/goal-2026-12-18/prereg/` with the data): arms `nycode` vs `nycode-verify-reminder-off` on this head. Part B: `make-doom-for-mips`,
+`train-fasttext` and the 4 TB 2.1 tasks whose failures the reminder reaches in at least 15% of the stored runs (`raman-fitting`, `mteb-leaderboard`,
+`dna-insert`, `video-processing`), k = 10 per arm. Part C: 19 guard tasks that pass 4 of 4 and where the change acts, k = 4. Part A: the 50 internal
+tasks of round (i), k = 3. Adopt iff P(delta accuracy on the 6 tasks > 0) >= 0.80, TB and internal US$/solved point ratios <= 1.25, the
+bench-pr shape (per-task median turns and cost ratios on s1-sec, s4, s5) <= 1.25, the point sum of the per-task accuracy differences over the
+25 TB tasks >= 0 and no guard veto (TB: treatment <= control - 6 of 76; internal: <= control - 5 of 150). It decides all parts together
+and does not separate them; a gain on `make-doom-for-mips` alone would be enough, and no effect at all would be adopted in 16% of such A/Bs.
+The result and the `bench-pr` round are added here before any merge.
+
+""" + t[j:]
+rep("changing something would deliver an answer that no longer matches its work; the text asks for the full answer in that case.\nRollback: `NYCODE_VERIFY_REMINDER=0` or `harness.verifyReminder: false`;",
+    "changing something would deliver an answer that no longer matches its work; the text asks for the full answer in that case.\n"
+    "The model could delete a file of its own that the result needs; the text asks it to keep them, and the guard measures it. A program can outlive\n"
+    "the run, up to the bound that the model wrote; its output shows only when it ends or after 120 s.\n"
+    "Rollback: `NYCODE_VERIFY_REMINDER=0` or `harness.verifyReminder: false`, `NYCODE_HEADLESS_LONG_RUN=0` or `harness.headless.longRun: false`;")
+p.write_text(t)
+
+paths = subprocess.run(["git", "-C", str(W), "status", "--porcelain"], check=True, capture_output=True, text=True).stdout.split("\n")
+paths = sorted(x[3:] for x in paths if x)
+b = (T / "lanes/brief-ship-hn1b-2.md").read_text()
+i, j = b.index("- Worktree /home/marcio/source/nycode-h-n1b"), b.index("- origin/main is fc9b1febe4")
+b = b[:i] + f"""- Worktree {W}, on the local branch `feat/verify-reminder-gated` at de07f765be, no commits of its own, nothing pushed. The change is
+  uncommitted (most of it staged): exactly the {len(paths)} paths in step 1's `--path` list. Check `git -C {W} status --short` first;
+  if any other path shows up or one is missing, stop `blocked` with the list. (`packages/*/dist` and `packages/ai/src/providers/data` are
+  gitignored and must not show up.)
+""" + b[j:]
+i, j = b.index("0. git -C /home/marcio/source/nycode-h-n1b branch -m"), b.index("1. mkdir -p")
+b = b[:i] + b[j:]
+i, j = b.index("     --path .dependency-cruiser.cjs"), b.index("     -m 'feat(coding-agent)")
+b = b[:i] + "".join(f"     --path {x} \\\n" for x in paths) + b[j:]
+b = b.replace("feat(coding-agent): headless verification reminder on long turns", "feat(coding-agent): the end of a long headless run: a check, its leftovers and a wait that comes back")
+b = b.replace("ship-hn1b2", "ship-hn1c")
+(T / "lanes/brief-ship-hn1c.md").write_text(b)
+subprocess.run(["python3", str(T / "lanes/ship-brief-slice.py"), str(T / "lanes/brief-ship-hn1c.md")], check=True)
+subprocess.run(["python3", str(T / "lanes/brief-gate-bin.py"), str(T / "lanes/brief-ship-hn1c.md")], check=True)
+
+(T / "lanes/brief-review-hn1c-code.md").write_text(f"""Read-only code review, before the pull request. Repository: {W} (git worktree; the change is uncommitted, partly staged):
+`git -C {W} diff HEAD` plus the untracked files of `git -C {W} status --short`.
+
+Already reviewed (two rounds, no open finding): part 1, the verification reminder of `completion-gate/index.ts` (gate of 8 messages, `keptAnswer`,
+the `OK` reply, `message_end`), its settings key and tests. Not part of the change: the copied test files (test/antigravity-acp/**,
+rpc-client/bidirectional-protocol, lsp-v2, tool-renderer-examples, startup-session-name, algorithmic-summary, test/e2e/settings/{{harness,runtime-3}}.e2e.test.ts,
+test/e2e/support/{{cli,fake-llm}}.ts, the MCP line of support/sandbox.ts, vitest.e2e.config.ts, packages/codemode/**, packages/tui/**; and in
+bash-timeout.test.ts the test "leaves a command that exceeds its time running", which now waits for a file).
+
+Review what is new:
+- Part 2 (H-N18): `src/extensions/completion-gate/created-paths.ts`, `reminderText` and the two handlers in `completion-gate/index.ts`; tests
+  `created-paths.test.ts`, `test/suite/extensions/headless-created-paths.test.ts`.
+- The sentence "Give it the input exactly as the task has it, without any step that only your own scripts do (cleaning, conversion, settings)…" of
+  `VERIFY_REMINDER` (cycle 35): can it make a run undo or break a correct result, for instance a script whose job is the cleaning?
+- Part 3 (H-N16): `src/extensions/headless-lean/long-run.ts` and its slot in `headless-lean/index.ts`; `holdTurn`/`heldSeconds` in
+  `_shared/seams/background-shell.ts`; the use in `core/tools/shell/bash.ts`; the tree of pids and the stop command in
+  `core/tools/shell/bash-timeout.ts`; tests `long-run.test.ts`, `headless-long-run.test.ts`, `bash-timeout.test.ts`, E2-52 in
+  `test/e2e/process/long-run.e2e.test.ts`.
+- Docs: ADR-0061, ADR-0069, spec 0002 item 18, spec 0008, spec 0013 (E2-52), the research note `2026-12-22-espera-que-nao-acaba.md`, settings,
+  schema, CHANGELOG; the bench arm.
+
+Known already, no need to report again: a path that was a dangling link or could not be read counts as there, and each request of a process starts a new
+list (both fixed after a self-review); a file that another program makes after the run named its path is listed (documented); SIGTERM to the `-p` process
+while a `timeout N cmd` runs in the foreground leaves `timeout` and its child alive, with and without the held turn (the same today on main;
+/home/marcio/.local/state/bench/goal18-tools/research/cycle39/abort-probe.sh).
+
+Rules of the repository: /home/marcio/source/nycode/AGENTS.md. Evidence: /home/marcio/.local/state/bench/goal18-tools/research/cycle39/ (note and out/).
+
+Questions, in this order:
+1. The list must never hold a file that was there before the run, or that something else than the run made. Find a sequence where it does (symlinks,
+   a path named only after it was created by a background process of the run, a relative path, a directory that existed with new files in it, two
+   prompts in one process, a resumed session, `cd`, globs, quotes). What happens to a file that the run overwrites?
+2. Can the list make the model delete a delivery? The words are in `reminderText`; the measured cases are `abs-*` in
+   /home/marcio/.local/state/bench/goal18-tools/research/cycle38/mk-clean-cases.py.
+3. The held command: is there a call that now loses its result, its exit code or its output, or that a user would expect to stop at its own timeout and
+   no longer does? Follow `limit`, `eligibleForBg`, `adoptHook`, `useShellTrapFallback`, `applyBashTimeout`. A command that ends between 0 and 120 s;
+   one that fails; one with a heredoc; abort (Ctrl+C, SIGTERM of the `-p` process) while the program is held and after the turn came back.
+4. The shell code of the tree of pids: `sh`, `dash`, `bash`, macOS (no /proc), an image without `pgrep`, a program that forks many children.
+5. `holdTurn` is a slot of the process: can one session's setting reach another (SDK with two sessions, `/reload`, tests)?
+6. Tests: does each fail without the code it covers? Anything timing-dependent on a loaded machine?
+7. Do the docs say what the code does, and do the numbers match the files they come from?
+
+Allowed: reading, `rg`, `git diff/show/log`, and the unit tests of the area (`cd packages/coding-agent && nice -n 15 node
+../../node_modules/vitest/dist/cli.js --run test/extensions/completion-gate test/suite/extensions test/extensions/headless-lean
+test/core/tools/shell/bash-timeout.test.ts`). A merge gate runs in another worktree: no `tsc`, no build, no e2e, nothing heavy.
+Not allowed: any edit, commit, Docker, API call to a model, reading `~/.nycode/agent/multi-accounts.json`, credentials or any `pre-dry-run.txt`. First run
+`bash /home/marcio/.local/state/bench/goal18-tools/helpers/ab-measuring.sh`: exit 0 means a benchmark is measuring; then only read.
+
+Reply (compact, English): first line the bare status word (`complete`, `incomplete` or `blocked`); then findings ordered by severity (blocker,
+major, minor, nit), each with file:line, the concrete failure (a sequence that shows it) and the smallest fix; then what you checked and found
+right, in at most eight lines. No findings of taste.
+""")
+print(len(paths), "paths")

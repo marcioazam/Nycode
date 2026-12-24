@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Cycle 16 (read-only): every round (i) TB task where any arm failed at least once: passes per arm (raw `passed`,
+of 4), sorted by the Nycode-minus-CC gap. Shows the whole failure mass, not only the tasks where a reference wins.
+Usage: fail-mass.py <round (i) TB dir>"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+
+
+def main() -> None:
+    tb = Path(sys.argv[1])
+    p: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    n: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for arm in ARMS:
+        for line in open(tb / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            t = str(r["task_id"]).split("/")[-1]
+            n[t][arm] += 1
+            p[t][arm] += bool(r.get("passed"))
+    rows = [t for t in p if any(p[t][a] < n[t][a] for a in ARMS)]
+    rows.sort(key=lambda t: (p[t]["nycode"] - p[t]["cc-vanilla"], p[t]["nycode"]))
+    print(f"{'task':34} ny cc pi (of n)")
+    for t in rows:
+        print(f"{t:34} {p[t]['nycode']}  {p[t]['cc-vanilla']}  {p[t]['pi-vanilla']}  ({n[t]['nycode']})")
+    tot = {a: sum(p[t][a] for t in p) for a in ARMS}
+    print(f"\ntasks {len(p)}; with any failure {len(rows)}; total passes {tot}")
+    print(f"all-fail-for-nycode tasks: {[t for t in rows if p[t]['nycode'] == 0]}")
+
+
+if __name__ == "__main__":
+    main()

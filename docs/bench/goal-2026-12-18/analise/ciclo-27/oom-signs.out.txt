@@ -1,0 +1,5 @@
+runs 3578 with a sign 13 that read the memory 41
+compile-compcert                     with a sign 0/9  rest 27/33  {'killed': 9, 'code137': 1}
+make-mips-interpreter                with a sign 3/3  rest 34/39  {'oom': 3}
+schemelike-metacircular-eval         with a sign 1/1  rest 38/41  {'code137': 1}
+within-task difference (sign minus rest): -0.495

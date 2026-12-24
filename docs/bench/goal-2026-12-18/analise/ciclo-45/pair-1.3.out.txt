@@ -1,0 +1,5 @@
+task                                                    h8                             h8r
+multi-timekit                20/20  US$ 0.0375  4.2m   24s   20/20  US$ 0.0392  4.0m   24s
+plan-people-store-v2          5/20  US$ 0.0385  4.6m   26s   10/20  US$ 0.0408  4.4m   24s
+h8: 25/40, US$ 1.52 (0.0380 a run), errors 0
+h8r: 30/40, US$ 1.60 (0.0400 a run), errors 0

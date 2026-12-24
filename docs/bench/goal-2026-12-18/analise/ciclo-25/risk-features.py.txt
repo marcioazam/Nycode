@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory, decides nothing): one line per stored Nycode TB 2.1 run that ended with
+a final answer, with what the harness knows at that point and the outcome. Input of risk-scan.py.
+Rounds: every stored one whose trials still exist, except the A/Bs in progress; the arms with a reminder after the final
+answer are left out (their last step is not the first answer).
+Usage: risk-features.py <out.jsonl>"""
+
+import importlib.util
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+STATE = Path.home() / ".local/state/bench"
+SKIP = ("g18-ab-hn6", "g18-ab-hn8", "iter", "pano")
+PATHS = re.compile(r"(?<![\w/])/(?:[\w.-]+/)*[\w.-]+")
+HEDGE = re.compile(r"\b(assum\w+|approximat\w+|likely|should (?:be|work|pass)|caveat|note that|limitation|unable|"
+                   r"could not|couldn['’]t|not verified|did not|didn['’]t|however|best[- ]effort|heuristic)\b", re.I)  # fmt: skip
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+egs, reach = load("egs", HERE.parent / "cycle22/evidence-gate-scan.py"), load("reach", HERE / "reach.py")
+
+
+def row_of(r: dict, trial: Path, source: str) -> dict | None:
+    msgs = egs.session_events(trial)
+    if not msgs or reach.ended(msgs) != "answer":
+        return None
+    f = egs.features(msgs)
+    prompt = next((egs.text_of(m.get("content")) for m in msgs if m.get("role") == "user"), "")
+    a = [m for m in msgs if m.get("role") == "assistant"]
+    use = [m.get("usage") or {} for m in a]
+    ctx = [sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "cacheWrite")) for u in use]
+    out = [int(u.get("output") or 0) for u in use]
+    res = [m for m in msgs if m.get("role") == "toolResult"]
+    errs = [bool(m.get("isError")) for m in res]
+    writes = [i for i, c, _ in f["cmds"] if egs.shell_writes(c)] + f["tool_writes"]
+    order = [i for i, _, _ in f["cmds"]] + f["tool_writes"]
+    return {
+        "src": source, "task": str(r["task_id"]).split("/")[-1], "ok": bool(r["passed"]), "cost": r["cost_usd"],
+        "n": f["n"], "calls": f["calls"], "last_cost": f["last_cost"], "ctx": ctx[-1], "out_last": out[-1],
+        "out_all": sum(out), "out_max": max(out), "wall": float(r.get("wall_s") or 0), "errs": sum(errs),
+        "err_last3": sum(errs[-3:]), "err_final": bool(errs and errs[-1]), "writes": len(writes),
+        "after_write": sum(i > max(writes) for i in order) if writes else len(order),
+        "prompt": len(prompt), "paths": len(set(PATHS.findall(prompt))), "digits": len(re.findall(r"\d+", prompt)),
+        "text": len(f["text"]), "hedges": len(HEDGE.findall(f["text"])), "decl": bool(egs.DECL.search(f["text"])),
+        "tail_out": statistics.mean(out[-3:]), "res_last": len(egs.text_of(res[-1].get("content"))) if res else 0,
+    }  # fmt: skip
+
+
+def main() -> None:
+    n = 0
+    with open(sys.argv[1], "w") as fh:
+        for p in sorted(STATE.glob("*/arms/nycode*/runs.jsonl")):
+            source, arm = p.parts[-4], p.parts[-2]
+            if source.startswith(SKIP) or "reminder" in arm:
+                continue
+            kept = 0
+            for line in p.open():
+                r = json.loads(line)
+                trial = Path(str(r.get("trial_dir") or "").replace("~", str(Path.home()), 1))
+                if not r.get("trial_dir") or not trial.exists() or r.get("cost_usd") is None:
+                    continue
+                x = row_of(r, trial, f"{source}/{arm}")
+                if x:
+                    fh.write(json.dumps(x) + "\n")
+                    kept += 1
+            print(f"{source}/{arm}: {kept}", flush=True)
+            n += kept
+    print("runs", n)
+
+
+if __name__ == "__main__":
+    main()

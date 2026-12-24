@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, exploratory, decides nothing): runs that end with code written and never run after
+the last write, per arm, over the round (i) TB trajectories. The completion gate only sees the `edit`/`write` tools, so
+code written through a bash heredoc or `sed -i` escapes it.
+
+A code write = `write`/`edit` tool on a code path, or a shell command that redirects/tees into a code path or edits it
+in place. "Run after" = any later shell segment (same command after the write, or a later call) that is not a read-only
+or bookkeeping command (LOOK). Usage: never-run.py <round (i) TB dir> [--list ARM]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+EXT = (
+    "py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs|go|rs|java|kt|kts|scala|rb|php|c|h|cc|cpp|hpp|cs|swift|dart|lua|sh|bash|zsh|"
+    "sql|tf|proto|vue|svelte|astro|zig|ex|exs|erl|hs|ml|r|jl|nim|v|scm|red|stan|pl"
+)
+PATHX = rf"[\w./~$\{{\}}-]+\.(?:{EXT})\b"
+CODE = re.compile(rf"\.(?:{EXT})$", re.I)
+WRITE = re.compile(rf"(?:>>?|\btee(?:\s+-a)?)\s*[\"']?({PATHX})", re.I)
+INPLACE = re.compile(rf"\bsed\s+(?:-\S+\s+)*-i|\bperl\s+-\S*i", re.I)
+HEREDOC = re.compile(r"<<-?\s*[\"'\\]?(\w+)[\"']?[^\n]*\n.*?\n[ \t]*\1[ \t]*(?=\n|$)", re.S)
+LOOK = re.compile(
+    r"^(cat|ls|echo|head|tail|wc|grep|rg|sed\s+-n|find|stat|file|pwd|cd|mkdir|chmod|chown|rm|cp|mv|touch|which|"
+    r"command|type|true|:|printf|diff|cmp|md5sum|sha256sum|set|export|git\s+(status|diff|log|add|show)|test|\[|sleep|"
+    r"du|df|id|env|tree|less|more|EOF|done|fi|then|else|for|while|if|do|\}|\{|\))\b|^$",
+    re.I,
+)
+
+
+def segments(cmd: str) -> list[tuple[str, set[str]]]:
+    """(segment without heredoc bodies, code paths it writes) in order"""
+    flat = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0] + "\n", cmd)
+    out = []
+    for seg in re.split(r"\n|&&|\|\||;", flat):
+        s = seg.strip()
+        paths = {p for p in WRITE.findall(s)}
+        if INPLACE.search(s):
+            paths |= set(re.findall(PATHX, s, re.I))
+        out.append((s, paths))
+    return out
+
+
+def scan(steps: list[dict]) -> tuple[bool, bool, bool, str]:
+    """(any code write, last write through the shell, something ran after the last write, last written path)"""
+    wrote, by_shell, ran, path = False, False, False, ""
+    for s in steps:
+        if s.get("source") != "agent":
+            continue
+        for c in s.get("tool_calls") or []:
+            name, args = str(c.get("function_name")).lower(), c.get("arguments") or {}
+            if name in ("write", "edit", "multiedit"):
+                p = str(args.get("path") or args.get("file_path") or "")
+                if CODE.search(p):
+                    wrote, by_shell, ran, path = True, False, False, p
+                continue
+            if name != "bash":
+                continue
+            for seg, paths in segments(str(args.get("command") or "")):
+                if paths:
+                    wrote, by_shell, ran, path = True, True, False, sorted(paths)[-1]
+                    body = re.split(r"\|\s*", seg)[0]
+                    if not LOOK.search(body) and not INPLACE.search(body):
+                        ran = False
+                elif wrote and seg and not LOOK.search(re.sub(r"^(\w+=\S*\s+)*(sudo|time|timeout\s+\S+)?\s*", "", seg)):
+                    ran = True
+    return wrote, by_shell, ran, path
+
+
+def main() -> None:
+    root = Path(sys.argv[1])
+    lst = sys.argv[sys.argv.index("--list") + 1] if "--list" in sys.argv else "nycode"
+    rows = []
+    for arm in ARMS:
+        n = defaultdict(lambda: [0, 0])
+        for line in open(root / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            ok = bool(r["passed"])
+            tj = Path(r["trial_dir"]) / "agent" / "trajectory.json"
+            wrote, shell, ran, path = scan(json.loads(tj.read_text())["steps"])
+            kind = "no code write" if not wrote else ("run after" if ran else ("never run (shell)" if shell else "never run (tool)"))
+            n[kind][0] += ok
+            n[kind][1] += 1
+            if wrote and shell:
+                n["last write through the shell"][0] += ok
+                n["last write through the shell"][1] += 1
+            if arm == lst and kind.startswith("never"):
+                rows.append((str(r["task_id"]).split("/")[-1], r["rep"], "pass" if ok else "FAIL", kind, path))
+        print(f"{arm:12} " + "  ".join(f"{k}: {v[0]}/{v[1]}" for k, v in sorted(n.items())))
+    print(f"\nnever-run runs of {lst}:")
+    for row in sorted(rows):
+        print("  ", *row)
+
+
+if __name__ == "__main__":
+    main()

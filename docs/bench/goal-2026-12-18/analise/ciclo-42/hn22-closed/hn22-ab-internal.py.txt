@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B (hn22-ab-prereg.md, "Desenho", part A): the internal suites, two arms interleaved.
+
+The 50 (group, task) pairs of round (i) (groups and commands of internal-interleaved.py, imported and not copied) go in
+one list shuffled with random.Random(SEED); for each pair the two arms (`nycode` = treatment, the PR default;
+`nycode-verify-after` = control, the sentence of H-N8) run in an order drawn by random.Random(SEED * 1000 + i). R =
+{s5/multi-timekit, s4/plan-people-store-v2} runs k = 20 per arm, the other 48 pairs k = 3 (guard and cost). One call per
+(pair, arm): `bench/run.py run --arm <arm> <group head> --model <MODEL> --budget-usd <B> --tasks <task> --k <k> --jobs 3
+--resume --out <out>/<arm>/<group>`, so the same task of both arms runs back to back, in the same time window.
+Infrastructure and limit rows follow round (i) (internal-interleaved.py): before a call, rows whose agent stdout ends on
+a rate or usage limit or a failed login move to <out>/resume-removed.jsonl (backed up), `run.py --resume` redoes infra
+rows; a call that leaves a limit (or, in the S1 group, adds no row) waits 30 min and runs again, at most 6 calls; after
+such a wait every call of the pair checks the stop time, and no wait starts that would end after it.
+Writes <out>/schedule.json before any run (a relaunch must find the same one; another design is refused, exit 2) and one
+line per call in <out>/calls.log. --stop-at leaves the token's last minutes free: no pair and no retry starts after
+stop-at minus 45 min. --remaining-h prints the hours Part A still needs (HOURS_TOTAL scaled by the runs left) and exits.
+Exit: 0 all pairs complete; 5 paused by --stop-at; 6 pair-arms still missing (listed); 2 usage error, another schedule,
+or a design assertion (50 pairs, both R pairs present) that fails.
+Usage: hn22-ab-internal.py --wt <checkout> --out <dir> [--jobs 3] [--budget-usd 100] [--stop-at ISO] [--dry-run | --remaining-h]
+"""
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parent
+SPEC = importlib.util.spec_from_file_location("ii", T18 / "internal-interleaved.py")
+assert SPEC and SPEC.loader
+ii = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ii)
+
+ARMS = ("nycode", "nycode-verify-after")
+R_PAIRS = {("s5", "multi-timekit"), ("s4", "plan-people-store-v2")}
+K_R, K_OTHER, N_PAIRS = 20, 3, 50
+SEED = 20261229
+JOBS = 3
+HOURS_TOTAL = 1.2  # the prereg's estimate for the whole of part A (368 runs); scaled by the runs still missing
+
+
+def pair_k(group: str, task: str) -> int:
+    return K_R if (group, task) in R_PAIRS else K_OTHER
+
+
+def schedule(wt: Path) -> list[dict]:
+    pairs = [(g, t) for g in ii.GROUPS for t in ii.cases(wt, g)]
+    if len(pairs) != N_PAIRS or not R_PAIRS <= set(pairs) or len(set(pairs)) != N_PAIRS:
+        raise SystemExit(f"the design needs {N_PAIRS} distinct (group, task) pairs with both R pairs: got {len(pairs)}")
+    random.Random(SEED).shuffle(pairs)
+    out = []
+    for i, (g, t) in enumerate(pairs):
+        arms = list(ARMS)
+        random.Random(SEED * 1000 + i).shuffle(arms)
+        out.append({"i": i, "group": g, "task": t, "k": pair_k(g, t), "arms": arms})
+    return out
+
+
+def runs_left(out: Path, sched: list[dict]) -> tuple[int, int]:
+    """(runs still missing, runs of the design) over every (pair, arm): reps 0..k-1 without a counted row."""
+    left = total = 0
+    for p in sched:
+        for arm in ARMS:
+            gdir = out / arm / p["group"]
+            have = {int(r["rep"]) for r in ii.rows_of(gdir) if r.get("task_id") == p["task"] and ii.counts(gdir, arm, r)}
+            left += p["k"] - len(have & set(range(p["k"])))
+            total += p["k"]
+    return left, total
+
+
+def missing(out: Path, sched: list[dict]) -> list[str]:
+    return [f"{p['i']}:{p['group']}/{p['task']}/{arm}" for p in sched for arm in p["arms"]
+            if not ii.done(out, arm, p["group"], p["task"], p["k"])]  # fmt: skip
+
+
+def run_pair_arm(a: argparse.Namespace, p: dict, arm: str, log, late, stop, waited: bool) -> tuple[int | None, bool]:
+    """The retry loop of one (pair, arm) call, as internal-interleaved.main(). (exit code or None, waited)."""
+    head, _ = ii.GROUPS[p["group"]]
+    out = a.out / arm / p["group"]
+    cmd = [sys.executable, "bench/run.py", "run", "--arm", arm, *head, "--model", ii.MODEL,
+           "--budget-usd", str(a.budget_usd), "--tasks", p["task"], "--k", str(p["k"]), "--jobs", str(a.jobs),
+           "--resume", "--out", str(out)]  # fmt: skip
+    for call in range(1, ii.MAX_CALLS + 1):
+        if waited and late():
+            print(f"paused in pair {p['i']} before {arm} call {call} at "
+                  f"{datetime.now().isoformat(timespec='seconds')} (stop-at {a.stop_at})")  # fmt: skip
+            return 5, waited
+        ii.prepare(a.out, arm, p["group"])
+        before = sum(1 for r in ii.rows_of(out) if r.get("task_id") == p["task"])
+        t0 = time.time()
+        rc = subprocess.run(cmd, cwd=a.wt, env=os.environ.copy(), check=False).returncode
+        ok = ii.done(a.out, arm, p["group"], p["task"], p["k"])
+        unrecorded = (not ok and p["group"] in ii.UNRECORDED_ON_LIMIT
+                      and sum(1 for r in ii.rows_of(out) if r.get("task_id") == p["task"]) <= before)  # fmt: skip
+        line = {"i": p["i"], "group": p["group"], "task": p["task"], "k": p["k"], "arm": arm, "call": call, "rc": rc,
+                "done": ok, "unrecorded": unrecorded,
+                "start": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(t0)),
+                "secs": round(time.time() - t0, 1)}  # fmt: skip
+        log.write(json.dumps(line) + "\n")
+        log.flush()
+        print(json.dumps(line), flush=True)
+        if ok or call == ii.MAX_CALLS or not (unrecorded or ii.rate_limited(a.out, arm, p["group"], p["task"])):
+            break
+        if stop is not None and datetime.now(stop.tzinfo) + timedelta(seconds=ii.RATE_WAIT_S) > stop:
+            print(f"paused in pair {p['i']}: the {ii.RATE_WAIT_S} s limit wait would end after the stop time")
+            return 5, waited
+        time.sleep(ii.RATE_WAIT_S)
+        waited = True
+    return None, waited
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wt", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--jobs", type=int, default=JOBS)
+    ap.add_argument("--budget-usd", type=float, default=100.0,
+                    help="cap per arm and group dir, cumulative over its calls (run.py counts the kept rows)")  # fmt: skip
+    ap.add_argument(
+        "--stop-at",
+        help="ISO time with offset; no pair or retry starts after stop-at minus 45 min",
+    )
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--remaining-h", action="store_true")
+    a = ap.parse_args(argv)
+    sched = schedule(a.wt)
+    payload = {"seed": SEED, "jobs": a.jobs, "model": ii.MODEL, "arms": list(ARMS), "k_r": K_R, "k_other": K_OTHER,
+               "pairs": sched}  # fmt: skip
+    sp = a.out / "schedule.json"
+    if a.remaining_h:
+        left, total = runs_left(a.out, sched)
+        print(f"{HOURS_TOTAL * left / total:.2f}")
+        return 0
+    a.out.mkdir(parents=True, exist_ok=True)
+    if sp.exists():
+        if json.loads(sp.read_text()) != payload:
+            print(
+                f"{sp} holds another schedule or jobs; refusing to mix two designs in one round",
+                file=sys.stderr,
+            )
+            return 2
+    else:
+        sp.write_text(json.dumps(payload, indent=1) + "\n")
+    print(f"{len(sched)} pairs x {len(ARMS)} arms; schedule {sp}")
+    if a.dry_run:
+        for p in sched[:10]:
+            print(p)
+        return 0
+    stop = datetime.fromisoformat(a.stop_at) - timedelta(minutes=45) if a.stop_at else None
+
+    def late() -> bool:
+        return stop is not None and datetime.now(stop.tzinfo) > stop
+
+    with (a.out / "calls.log").open("a") as log:
+        for p in sched:
+            if all(ii.done(a.out, arm, p["group"], p["task"], p["k"]) for arm in p["arms"]):
+                continue
+            if late():
+                print(f"paused before pair {p['i']} at {datetime.now().isoformat(timespec='seconds')} (stop-at {a.stop_at})")
+                return 5
+            waited = False  # a limit wait in this pair: from then on every call of the pair checks the stop time again
+            for arm in p["arms"]:
+                if ii.done(a.out, arm, p["group"], p["task"], p["k"]):
+                    continue
+                rc, waited = run_pair_arm(a, p, arm, log, late, stop, waited)
+                if rc is not None:
+                    return rc
+    left = missing(a.out, sched)
+    if left:
+        print(f"incomplete: {len(left)} pair-arms without k results: {', '.join(left[:20])}{' ...' if len(left) > 20 else ''}")
+        return 6
+    print(f"complete: {len(sched)} pairs x {len(ARMS)} arms (k {K_R} in R, {K_OTHER} elsewhere)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

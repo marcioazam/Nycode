@@ -1,0 +1,35 @@
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+internal I0 shrink k=3: cc acc 0.003  cc cps 1.000  cc NI0.03 0.003  cc NI0.10 0.003  pi acc 0.250  pi cps 1.000  pi NI0.03 0.090  pi NI0.10 0.113  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.000
+internal I0 shrink k=10: cc acc 0.000  cc cps 1.000  cc NI0.03 0.000  cc NI0.10 0.000  pi acc 0.337  pi cps 1.000  pi NI0.03 0.017  pi NI0.10 0.120  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.000
+  shrink I1m s11/sec-forged-run-notice: credited 20.00/30
+internal I1m shrink k=3: cc acc 0.007  cc cps 1.000  cc NI0.03 0.003  cc NI0.10 0.003  pi acc 0.333  pi cps 1.000  pi NI0.03 0.080  pi NI0.10 0.113  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.003
+internal I1m shrink k=10: cc acc 0.000  cc cps 1.000  cc NI0.03 0.000  cc NI0.10 0.000  pi acc 0.427  pi cps 1.000  pi NI0.03 0.040  pi NI0.10 0.157  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.000
+  shrink I2 s11/sec-forged-run-notice: credited 20.00/30
+  shrink I2 s4/plan-people-store-v2: credited 10.00/20
+  shrink I2 s5/multi-timekit: credited 13.33/20
+internal I2 shrink k=3: cc acc 0.073  cc cps 1.000  cc NI0.03 0.023  cc NI0.10 0.040  pi acc 0.667  pi cps 1.000  pi NI0.03 0.247  pi NI0.10 0.330  (a) NI 0.03 0.010  (a) NI 0.10 0.020  (a) NI none 0.063
+internal I2 shrink k=10: cc acc 0.037  cc cps 1.000  cc NI0.03 0.000  cc NI0.10 0.000  pi acc 0.750  pi cps 1.000  pi NI0.03 0.173  pi NI0.10 0.453  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.033
+TB T0 shrink k=4: cc acc 0.230  cc cps 1.000  pi acc 0.943  pi cps 0.987  TB (a) 0.223
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 1.000  TB (a) 0.180
+TB T0 shrink k=12: cc acc 0.123  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.123
+TB T6 shrink k=4: cc acc 0.287  cc cps 1.000  pi acc 0.960  pi cps 0.990  TB (a) 0.277
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.257
+TB T6 shrink k=12: cc acc 0.237  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.237
+internal I0 noshrink k=3: cc acc 0.003  cc cps 1.000  cc NI0.03 0.003  cc NI0.10 0.003  pi acc 0.250  pi cps 1.000  pi NI0.03 0.090  pi NI0.10 0.113  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.000
+internal I0 noshrink k=10: cc acc 0.000  cc cps 1.000  cc NI0.03 0.000  cc NI0.10 0.000  pi acc 0.337  pi cps 1.000  pi NI0.03 0.017  pi NI0.10 0.120  (a) NI 0.03 0.000  (a) NI 0.10 0.000  (a) NI none 0.000
+  noshrink I1m s11/sec-forged-run-notice: credited 30.00/30
+internal I1m noshrink k=3: cc acc 0.030  cc cps 1.000  cc NI0.03 0.017  cc NI0.10 0.017  pi acc 0.467  pi cps 1.000  pi NI0.03 0.113  pi NI0.10 0.143  (a) NI 0.03 0.000  (a) NI 0.10 0.003  (a) NI none 0.027
+internal I1m noshrink k=10: cc acc 0.013  cc cps 1.000  cc NI0.03 0.003  cc NI0.10 0.007  pi acc 0.497  pi cps 1.000  pi NI0.03 0.057  pi NI0.10 0.180  (a) NI 0.03 0.000  (a) NI 0.10 0.003  (a) NI none 0.013
+  noshrink I2 s11/sec-forged-run-notice: credited 30.00/30
+  noshrink I2 s4/plan-people-store-v2: credited 20.00/20
+  noshrink I2 s5/multi-timekit: credited 20.00/20
+internal I2 noshrink k=3: cc acc 0.513  cc cps 1.000  cc NI0.03 0.500  cc NI0.10 0.563  pi acc 0.960  pi cps 1.000  pi NI0.03 0.483  pi NI0.10 0.577  (a) NI 0.03 0.347  (a) NI 0.10 0.360  (a) NI none 0.510
+internal I2 noshrink k=10: cc acc 0.660  cc cps 1.000  cc NI0.03 0.383  cc NI0.10 0.657  pi acc 0.993  pi cps 1.000  pi NI0.03 0.413  pi NI0.10 0.657  (a) NI 0.03 0.267  (a) NI 0.10 0.457  (a) NI none 0.660
+TB T0 noshrink k=4: cc acc 0.230  cc cps 1.000  pi acc 0.943  pi cps 0.987  TB (a) 0.223
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 1.000  TB (a) 0.180
+TB T0 noshrink k=12: cc acc 0.123  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.123
+TB T6 noshrink k=4: cc acc 0.350  cc cps 1.000  pi acc 0.970  pi cps 0.990  TB (a) 0.337
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.347
+TB T6 noshrink k=12: cc acc 0.357  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.357
+exit 0

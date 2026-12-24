@@ -1,0 +1,106 @@
+# Pré-registro: A/B da H-N22 (a conferência com a regra citada, só onde o projeto não tem teste), goal de 2026-12-17/18, ciclo 42
+
+RASCUNHO de 2026-12-23 às 07:40, escrito antes de qualquer chamada paga do A/B e antes de o PR existir. Fecha quando a
+cabeça do PR entrar nas ferramentas. Análise, triagens e fontes: `research/cycle42/`. O sha256 deste arquivo e das
+ferramentas vai para o `lanes/status.md`; o texto vai para `docs/bench/goal-2026-12-18/prereg/` no PR dos dados.
+
+## O que muda
+
+- PR da H-N22 (branch `feat/headless-check-first`, cabeça `TBD`, em cima da branch do #662 e do `main`): a frase de
+  verificação da H-N8 vira uma de duas. O Nycode olha uma vez, antes do primeiro pedido, se o projeto da sessão tem um
+  arquivo de teste (até 2.000 entradas, sem dependências nem saída de build).
+  - Sem teste: "Write the check before the work, in a temporary file, from the request alone: for each rule and example
+    it states, a comment that copies it and one assertion under it, and for each list of accepted forms one input just
+    outside the list, which must be rejected. Run it before the final reply."
+  - Com teste: "Before the final reply, run the project's tests."
+- Hipóteses, ditas antes: (1) o modelo escreve código e asserção juntos, de memória, e a asserção repete a leitura
+  errada; copiar a regra acima dela o faz reler o pedido; (2) onde já há teste, a conferência própria custa e não muda o
+  resultado.
+- O que motivou (visto antes, não é evidência): no A/B da H-N8, as 7 falhas de `plan-people-store-v2` têm a asserção
+  errada do mesmo jeito que o código, e 71% do custo extra ficou nas 18 tarefas em repositórios com testes, sem ganho
+  nelas.
+- O que o emulador já mostrou (API real, contêiner, teste oculto da suíte): `plan-people-store-v2` 20 de 20 contra 17 de
+  30 da frase da H-N8; `multi-timekit` 10 de 10 nos dois; 36 tarefas internas, 2 vezes cada, 70 contra 70 de 72, com
+  custo 0,901 (0,854 nas 18 com testes, 1,062 nas 18 sem). Oito redações foram lidas por essa mesma tarefa-alvo antes
+  desta: por isso só as execuções novas deste A/B contam.
+
+## Desenho
+
+- É o da H-N8 (`hn8-ab-prereg.md`, com as emendas dele), com as mesmas tarefas, os mesmos k, vetos, guardas de NÃO
+  MEDIDO e regras de começo (`wait-host.sh` na parte A, `wait-bench.sh` na B). As ferramentas foram geradas das dele por
+  trocas contadas (`research/cycle42/hn22-mk-tools.py`). Muda o que segue.
+- Checkout de medida: a cabeça do PR (`PR_HEAD`) mais um commit local (`ab-hn22-checkout.sh`, branch `diag/ab-hn22`,
+  nunca enviado) com a suíte `ab_hn22_tb` e o **braço de controle**, que não existe no PR (`hn22-control-arm.py`):
+  `NYCODE_AB_OLD_VERIFY=1` faz as duas constantes do `prompt.ts` valerem a frase da H-N8. Sem a variável, o módulo é o
+  do PR, conferido no teste (`test_hn22_manip.py`).
+- Braços, no mesmo checkout, stage e bundle: `nycode` (tratamento) e `nycode-verify-after` (controle: a frase da H-N8 em
+  todo projeto).
+- Parte A, internas: as 50 tarefas da rodada (i); R = {`s5/multi-timekit`, `s4/plan-people-store-v2`} com k = 20 por
+  braço, as outras 48 com k = 3; ordem sorteada com a semente 20261229.
+- Parte B, TB 2.1: as 11 tarefas do D2, k = 8, `--jobs 6`. Nenhuma tem arquivo de teste na imagem
+  (`research/cycle42/tb-has-tests.out`), então todas recebem a frase longa. sha256 da suíte `ab_hn22_tb`:
+  `bb0944d00947cb4ce6a734d3d4b5e74db375402fe25707ef898adbe831322a08`.
+- Checagem de manipulação, antes de qualquer custo (`hn22-manip-check.sh`, sem tokens): o bundle contra o servidor
+  falso, quatro vezes: projeto sem teste e com teste, tratamento e controle. Em cada par, trocada uma frase pela outra,
+  os dois pedidos têm de ser iguais.
+- Guarda do mecanismo (`hn22-ab-guards.py`): o primeiro pedido do tratamento contra o do controle, pela contagem do
+  provedor feita antes (`count-text.py`): +23 tokens (de 15 a 31) nas 22 tarefas internas sem teste no repositório e nas
+  11 do TB; −42 (de −50 a −34) nas 20 internas com teste (`s8`, `s9` e `s11`). Uma tarefa fora disso é NÃO MEDIDO. As 8
+  de `s1` não gravam o tamanho.
+
+## Estatística
+
+- A da H-N8: P(Δ acerto interno > 0) em que só as 2 tarefas de R variam, sobre a base da rodada (i) (46,333 fora de R);
+  bootstrap de 20.000 reamostras, semente 20261229; IC90 pelos percentis 5 e 95; razão pontual de US$/acerto das
+  internas e do TB; razão de custo por execução do TB.
+- Veto interno: aprovações do tratamento nas 48 fora de R ≤ as do controle − 4 (de 144). Veto do TB: ≤ as do controle −
+  8 (de 88).
+
+## Regra de adoção
+
+- ADOTA quando P(Δ > 0) ≥ 0,80, as razões de US$/acerto das internas e do TB e a de custo por execução do TB são ≤ 1,25
+  e nenhum veto dispara. Senão, NÃO ADOTA (caminho A do goal, ADR-0060). A comparação é contra a frase da H-N8, já
+  adotada: NÃO ADOTA deixa a H-N8 como está.
+- ADOTA: o PR segue para a integração com as outras adotadas, no lugar do #662; a regra do custo somado e a do prefixo
+  valem para a soma das duas. No máximo 2 rodadas de correção com emenda antes dos dados; a do código (o Nycode decide,
+  e não o modelo) foi feita antes deste arquivo, no emulador, e conta como uma.
+
+## Poder (`hn22-power.py`, exato; só a condição de acerto)
+
+| Caso | `plan-people-store-v2` | `multi-timekit` | P(condição 1) |
+|---|---|---|---|
+| previsto | 0,65 → 0,98 | 0,95 → 0,98 | 0,975 |
+| metade do ganho | 0,65 → 0,82 | 0,95 → 0,95 | 0,549 |
+| ganho em uma, perda na outra | 0,65 → 0,98 | 0,95 → 0,75 | 0,437 |
+| sem efeito | 0,65 → 0,65 | 0,95 → 0,95 | 0,156 |
+| dano | 0,65 → 0,50 | 0,95 → 0,90 | 0,017 |
+
+Os vetos falsos são os da H-N8: 0,024 a 0,111 nas internas e 0,076 no TB. A guarda do TB é grossa: uma queda de 10 pp em
+todas as 11 tarefas dispara com 0,594. O efeito no TB inteiro só é medido na conferência da cabeça integrada e na rodada
+(ii). Tempo: ~3 h; custo ~US$ 28.
+
+## Desfechos
+
+- Primário: a decisão acima, com o Δ medido nas 50 tarefas e o IC90 dele ao lado.
+- Descritivos, não decidem: os da H-N8, mais o custo por execução separado por repositório com e sem testes (a hipótese
+  2) e quantas execuções deixam no projeto um arquivo de teste que ninguém pediu (lido nos diffs guardados).
+- Relato: as taxas de R (x de 20 por braço) com o IC90, e que ADOTA é decisão de gate sobre 2 tarefas de 50 mais
+  guardas, contra a frase da H-N8, escolhida depois de ver os dados dela. Se o IC90 do Δ das 50 tarefas tocar zero, o
+  texto diz "não mostrado".
+
+## Previsão (escrita antes dos dados)
+
+- `plan-people-store-v2`: controle 10 a 16 de 20, tratamento 18 a 20. `multi-timekit`: 18 a 20 nos dois.
+- Fora de R: Δ de −2 a +2 aprovações em 144. Custo por execução das internas 0,86 a 0,97 vez o do controle; 0,80 a 0,93
+  nas com testes e 0,98 a 1,15 nas sem.
+- TB: Δ de −5 a +5 em 88; custo por execução 0,97 a 1,12 vez.
+- Decisão prevista: ADOTA.
+- O que mostraria que a ideia está errada: a regra copiada e a asserção errada na mesma execução; ou perda nas tarefas
+  com testes, onde o tratamento deixa de pedir a conferência.
+
+## Desvios previstos
+
+- Os da H-N8: execução refeita por infraestrutura ou limite, suspensão ou troca de token no meio, carga alta. Tudo entra
+  no registro.
+
+## Emendas

@@ -1,0 +1,60 @@
+"""Sequences of nucleotides and amino acids."""
+
+_BASES = "TCAG"
+_CODONS = [a + b + c for a in _BASES for b in _BASES for c in _BASES]
+_TABLES = {
+    1: ("Standard", "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"),
+    2: ("Vertebrate Mitochondrial", "FFLLSSSSYY**CCWWLLLLPPPPHHQQRRRRIIMMTTTTNNKKSS**VVVVAAAADDEEGGGG"),
+    11: ("Bacterial", "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"),
+}
+
+
+class Seq:
+    """A read-only sequence."""
+
+    def __init__(self, data):
+        self._data = str(data)
+
+    def __str__(self):
+        return self._data
+
+    def __repr__(self):
+        return f"Seq({self._data!r})"
+
+    def __len__(self):
+        return len(self._data)
+
+    def __getitem__(self, index):
+        part = self._data[index]
+        return part if isinstance(index, int) else Seq(part)
+
+    def __eq__(self, other):
+        return str(self) == str(other)
+
+    def __hash__(self):
+        return hash(self._data)
+
+    def upper(self):
+        return Seq(self._data.upper())
+
+    def translate(self, *, protein_id, table=1, to_stop=False):
+        """Translate a coding sequence and return the protein as a new ``Seq``.
+
+        Arguments:
+         - protein_id - identifier for the protein, used in warnings.
+         - table - the genetic code, by NCBI number or name: 1 "Standard" (default), 2 "Vertebrate Mitochondrial" for genes of the
+           mitochondria of vertebrates, 11 "Bacterial" for bacteria, archaea and plant plastids.
+         - to_stop - stop at the first stop codon and leave it out. Without it a stop codon is written as "*".
+        """
+        amino = next((a for number, (name, a) in _TABLES.items() if table in (number, str(number), name)), None)
+        if amino is None:
+            raise ValueError(f"Unknown table: {table!r}")
+        code = dict(zip(_CODONS, amino))
+        text = self._data.upper().replace("U", "T")
+        out = []
+        for i in range(0, len(text) - len(text) % 3, 3):
+            letter = code.get(text[i : i + 3], "X")
+            if letter == "*" and to_stop:
+                break
+            out.append(letter)
+        return Seq("".join(out))

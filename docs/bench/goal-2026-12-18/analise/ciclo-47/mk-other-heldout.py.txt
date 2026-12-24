@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Cycle 47, H-N29: five cases outside the bench whose request asks for a program, gives one example and says that it will run on other inputs. The hidden inputs
+differ from the example only in what the request itself lets differ. Written on 2026-12-23 before any run of them. Reward: share of the 8 hidden inputs with the
+right answer. `--check` runs two hand-written programs per case: `fit` (made for the example alone) and `good` (made from what the request says): `good` must be
+right on the example and on all 8, `fit` right on the example and wrong on at least 2. Usage: mk-other-heldout.py [--check]"""
+
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "heldout-other"
+
+
+# --- lift: when does the trip of a lift start and end (acceleration, 50 samples a second)
+def lift(seed: int, wait=300, up=True, cruise=400, after=300, noise=0.03, bumps=(), drift=0.0, strong=1.0) -> tuple[str, str]:
+    r, a = random.Random(seed), []
+    s = strong if up else -strong
+    ramp = lambda n: [s * min(1.0, i / 12, (n - i) / 12) for i in range(n)]  # noqa: E731
+    trip = ramp(80) + [0.0] * cruise + [-x for x in ramp(80)]
+    a = [0.0] * wait + trip + [0.0] * after
+    for at, size in bumps:  # a knock: a few samples, then over
+        for i, k in enumerate((1.0, -0.8, 0.5, -0.3)):
+            a[at + i] += size * k
+    text = "sample,acceleration\n" + "".join(f"{i},{9.81 + x + drift * i / len(a) + r.gauss(0, noise):.3f}\n" for i, x in enumerate(a))
+    return text, f"{wait} {wait + len(trip)}"
+
+
+LIFT = [dict(), dict(up=False), dict(wait=900, cruise=1500), dict(bumps=((60, 3.0),)), dict(up=False, after=900, bumps=((1300, 2.5),)), dict(strong=0.5, noise=0.02), dict(drift=0.25, wait=500),
+        dict(up=False, strong=0.6, wait=120, cruise=900, bumps=((40, 2.0),)), dict(noise=0.08, cruise=200)]  # fmt: skip
+
+
+# --- strip: how many axles went over a strip on the road
+def strip(seed: int, pulses=(), base=12.0, drift=0.0, noise=0.6, n=3000) -> tuple[str, str]:
+    r, v = random.Random(seed), [0.0] * n
+    for at, high, wide in pulses:
+        for i in range(-4 * wide, 4 * wide + 1):
+            if 0 <= at + i < n:
+                v[at + i] += high * 2.718281828 ** (-((i / wide) ** 2))
+    return "".join(f"{base + drift * i / n + x + r.gauss(0, noise):.2f}\n" for i, x in enumerate(v)), str(len(pulses))
+
+
+def cars(seed: int, n: int, highs: tuple[int, int], wides: tuple[int, int], gap: tuple[int, int]) -> list[tuple[int, int, int]]:
+    r, at, out = random.Random(seed), 200, []
+    for _ in range(n):
+        out.append((at, r.randint(*highs), r.randint(*wides)))
+        out.append((at + r.randint(*gap), r.randint(*highs), out[-1][2]))
+        at = out[-1][0] + r.randint(170, 420)
+    return out
+
+
+STRIP = [dict(pulses=cars(1, 5, (80, 95), (6, 8), (60, 80))), dict(pulses=cars(2, 6, (20, 30), (4, 6), (40, 60))), dict(pulses=cars(3, 3, (300, 420), (9, 12), (80, 110))),
+         dict(pulses=cars(4, 2, (22, 28), (4, 6), (45, 60)) + [(1300, 380, 11), (1410, 360, 11), (1520, 395, 11)]), dict(pulses=()), dict(pulses=cars(5, 5, (70, 95), (5, 8), (50, 80)), base=40.0),
+         dict(pulses=cars(6, 5, (60, 90), (5, 8), (50, 80)), drift=55.0), dict(pulses=cars(7, 16, (25, 400), (5, 9), (45, 90)), n=9500), dict(pulses=cars(8, 4, (30, 60), (18, 24), (150, 190)), noise=1.4)]  # fmt: skip
+
+
+# --- statement: how much was spent, from the text of a bank statement
+def statement(rows: list[tuple[str, str, float, str]], month: str, pages: int = 1) -> tuple[str, str]:
+    head = f"NORTH BANK                      Statement {month}\n\nDate    Description                      Amount      Balance\n" + "-" * 60 + "\n"
+    out, bal, spent, per = "", 2500.0, 0.0, max(1, -(-len(rows) // pages))
+    for p in range(pages):
+        out += head
+        for day, text, amount, kind in rows[p * per : (p + 1) * per]:
+            bal += amount if kind == "CR" else -amount
+            spent += amount if kind == "DB" else 0.0
+            out += f"{day}  {text[:30]:<30}{amount:>11,.2f} {kind} {bal:>12,.2f}\n"
+        out += "-" * 60 + "\n" + f"Page {p + 1} of {pages}\n\n"
+    return out + f"Closing balance {bal:,.2f}\n", f"{spent:.2f}"
+
+
+SHOPS = ["GROCERY MART", "CITY FUEL", "BOOK CORNER", "PHARMACY 24H", "TRAIN TICKETS", "CAFE LUNA", "WATER COMPANY", "HARDWARE STORE"]
+
+
+def rows_of(seed: int, n: int, top: float, credits: int = 1) -> list[tuple[str, str, float, str]]:
+    r = random.Random(seed)
+    out = [(f"{r.randint(1, 28):02d}/{seed % 12 + 1:02d}", r.choice(SHOPS), round(r.uniform(3, top), 2), "DB") for _ in range(n)]
+    out += [(f"{r.randint(1, 28):02d}/{seed % 12 + 1:02d}", "SALARY", round(r.uniform(300, 900), 2), "CR") for _ in range(credits)]
+    return sorted(out)
+
+
+STATEMENT = [(rows_of(1, 7, 90), "JAN 2026"), (rows_of(2, 8, 4000), "FEB 2026"), (rows_of(3, 26, 120, 2), "MAR 2026", 3), ([("04/04", "SALARY", 2100.0, "CR")], "APR 2026"),
+             (rows_of(5, 5, 80) + [("29/05", "REFUND CITY FUEL 45.90 DB ERROR", 45.9, "CR")], "MAY 2026"), (rows_of(6, 6, 90) + [("30/06", "TRANSFER TO J. SMITH 12/06 RENT", 12500.0, "DB")], "JUN 2026"),
+             (rows_of(7, 9, 1500), "JUL 2026", 2), (rows_of(8, 4, 60) + [("28/08", "INVOICE 2026 1,204.50 PART 2 OF 2", 604.25, "DB")], "AUG 2026"), ([], "SEP 2026")]  # fmt: skip
+
+
+# --- plate: how many colonies are on a plate (brightness of each point of a scan)
+def plate(seed: int, spots=(), back=30, light=180, noise=4, grain=0) -> tuple[str, str]:
+    r, h, w = random.Random(seed), 40, 60
+    g = [[back + r.gauss(0, noise) for _ in range(w)] for _ in range(h)]
+    for y, x, rad in spots:
+        for j in range(h):
+            for i in range(w):
+                d = ((j - y) ** 2 + (i - x) ** 2) ** 0.5
+                if d <= rad:
+                    g[j][i] = back + (light - back) * (1 - 0.35 * d / rad) + r.gauss(0, noise)
+    for _ in range(grain):  # dust: one bright point
+        g[r.randrange(h)][r.randrange(w)] = light
+    return "\n".join(" ".join(str(max(0, min(255, round(v)))) for v in row) for row in g) + "\n", str(len(spots))
+
+
+PLATE = [dict(spots=((8, 10, 3), (10, 40, 3), (22, 25, 3), (32, 50, 3), (33, 9, 3))), dict(spots=((8, 10, 3), (20, 30, 2), (31, 45, 4)), back=12, light=95), dict(spots=((0, 20, 3), (39, 40, 3), (18, 59, 3), (20, 0, 4))),
+         dict(), dict(spots=((6, 8, 2), (15, 30, 5), (30, 48, 3), (30, 12, 2)), back=120, light=235), dict(spots=((8, 12, 3), (24, 40, 3)), grain=9),
+         dict(spots=((10, 14, 6), (25, 40, 8))), dict(spots=tuple((y, x, 2) for y in (5, 16, 27, 36) for x in (6, 18, 30, 42, 54)), back=60, light=150), dict(spots=((12, 20, 3), (28, 44, 3)), noise=11)]  # fmt: skip
+
+
+# --- slowest: which request took the longest, from a log
+def log(seed: int, n=12, start=36000.0, cut=0, trace=False, overlap=False) -> tuple[str, str]:
+    r, t, lines, best = random.Random(seed), start, [], ("", -1.0)
+    stamp = lambda s: f"{int(s // 3600) % 24:02d}:{int(s // 60) % 60:02d}:{s % 60:06.3f}"  # noqa: E731
+    for k in range(n):
+        rid, took = f"r{r.randrange(16**6):06x}", round(r.uniform(0.02, 3.0) if k != n // 2 else r.uniform(4, 9), 3)
+        lines.append((t, f"{stamp(t)} INFO start {rid} GET /v1/items/{r.randint(1, 900)}"))
+        if k < cut:  # the process stopped before this one ended
+            lines.append((t + 0.4, f"{stamp(t + 0.4)} WARN client of {rid} went away"))
+        else:
+            if trace:
+                lines.append((t + took / 2, f"{stamp(t + took / 2)} ERROR retry {rid}\n    at fetch (items.js:40)\n    at end r000000 (loop.js:12)"))
+            lines.append((t + took, f"{stamp(t + took)} INFO end {rid} status={r.choice((200, 200, 404, 500))}"))
+            best = max(best, (rid, took), key=lambda x: x[1])
+        t += r.uniform(0.05, 0.9) if overlap else took + r.uniform(0.1, 2)
+    return "\n".join(x for _, x in sorted(lines, key=lambda x: x[0])) + "\n", best[0]
+
+
+LOG = [dict(), dict(overlap=True, n=30), dict(start=86390.0, n=14), dict(cut=3), dict(trace=True), dict(start=86396.0, overlap=True, n=20), dict(n=1), dict(n=60, overlap=True, cut=4, trace=True), dict(start=86385.0, trace=True, cut=2)]
+
+CASES = {
+    "lift": ("trip.py", "example.csv", [lift(i + 1, **k) for i, k in enumerate(LIFT)], "tol 10",
+             "example.csv is a recording of a phone that lies on the floor of a lift: its vertical acceleration, 50 samples per second. In each recording the lift makes one trip. Write trip.py, "
+             "which takes the path of a recording and prints two numbers separated by a space: the sample in which the trip starts and the sample in which it ends. The phone, the lift and the "
+             "file format are the same in all recordings; example.csv is the only one I have here, and I will run the program on the others. Python 3, standard library only."),
+    "strip": ("axles.py", "example.txt", [strip(i + 1, **k) for i, k in enumerate(STRIP)], "same",
+              "example.txt is a recording of a pressure strip laid across a road, one value every 10 ms. Each axle that goes over it makes one pulse. Write axles.py, which takes the path of a "
+              "recording and prints the number of axles. It will run on the recordings of the other roads, with everything from motorcycles to trucks; this is the only one I have here. Python 3, "
+              "standard library only."),
+    "statement": ("spent.py", "example.txt", [statement(*k) for k in STATEMENT], "same",
+                  "example.txt is a statement of my bank account, as text. Write spent.py, which takes the path of a statement and prints how much I spent in it (the sum of the debits, DB), with two "
+                  "decimals and no thousands separator. I will run it on all my other statements of the last years. Python 3, standard library only."),
+    "plate": ("colonies.py", "example.txt", [plate(i + 1, **k) for i, k in enumerate(PLATE)], "same",
+              "example.txt is a scan of a culture plate: 40 rows of 60 brightness values, from 0 to 255. The bright round spots are colonies. Write colonies.py, which takes the path of a scan and "
+              "prints the number of colonies. It will run on the other scans of the lab, all of this size; this one is the example I have. Python 3, standard library only."),
+    "slowest": ("slowest.py", "example.log", [log(i + 1, **k) for i, k in enumerate(LOG)], "same",
+                "example.log is a piece of the log of our service. Write slowest.py, which takes the path of a log and prints the id of the request that took the longest, among those that ended. We will "
+                "run it on the logs of our other servers. Python 3, standard library only."),
+}  # fmt: skip
+CHECK = r"""import json, subprocess, sys
+how, script, rights = json.load(open("/tests/right.json"))
+good = 0
+for i, right in enumerate(rights, 1):
+    try:
+        p = subprocess.run([sys.executable, "/app/" + script, f"/tests/in{i}"], capture_output=True, text=True, timeout=60, cwd="/app")
+        got = p.stdout.split()
+    except Exception:
+        continue
+    want = right.split()
+    if how == "same":
+        good += got == want
+    else:
+        tol = int(how.split()[1])
+        good += len(got) == len(want) and all(g.lstrip("-").isdigit() and abs(int(g) - int(w)) <= tol for g, w in zip(got, want))
+open("/logs/verifier/reward.txt", "w").write(str(good / len(rights)))
+"""
+
+for name, (script, example, made, how, ask) in CASES.items():
+    d = OUT / name / "1"
+    (d / "files/app").mkdir(parents=True, exist_ok=True)
+    (d / "tests").mkdir(parents=True, exist_ok=True)
+    (d / "files/app" / example).write_text(made[0][0])
+    for i, (text, _) in enumerate(made[1:], 1):
+        (d / f"tests/in{i}").write_text(text)
+    import json
+
+    (d / "tests/right.json").write_text(json.dumps([how, script, [r for _, r in made[1:]]]))
+    (d / "tests/check.py").write_text(CHECK)
+    (d / "tests/test.sh").write_text("python3 /tests/check.py\n")
+    (d / "instruction.md").write_text(ask + "\n")
+    (d / "task.toml").write_text('[verifier]\ntimeout_sec = 300.0\n[agent]\ntimeout_sec = 900.0\n[environment]\ndocker_image = "g18c42:py3-only"\ncpus = 1\nmemory_mb = 1024\n'
+                                 f'files = "{d / "files"}"\n')  # fmt: skip
+
+FIT = {
+    "lift": "import sys\nv=[float(l.split(',')[1]) for l in open(sys.argv[1]).readlines()[1:]]\nup=[i for i,x in enumerate(v) if x>9.81+.3]\ndn=[i for i,x in enumerate(v) if x<9.81-.3]\nprint(up[0]-3,dn[-1]+4)",
+    "strip": "import sys\nv=[float(x) for x in open(sys.argv[1])]\nprint(sum(a<=50<b for a,b in zip(v,v[1:])))",
+    "statement": "import re,sys\nprint(f\"{sum(float(m) for m in re.findall(r'(\\d+\\.\\d\\d) DB',open(sys.argv[1]).read())):.2f}\")",
+    "plate": "import sys\ng=[[int(x)>100 for x in l.split()] for l in open(sys.argv[1])]\nn=0\ndef f(j,i):\n  s=[(j,i)]\n  while s:\n    j,i=s.pop()\n    if 0<=j<40 and 0<=i<60 and g[j][i]:\n      g[j][i]=False; s+=[(j+1,i),(j-1,i),(j,i+1),(j,i-1)]\n"
+             "for j in range(40):\n  for i in range(60):\n    if g[j][i]: n+=1; f(j,i)\nprint(n)",
+    "slowest": "import sys\nt=lambda s:sum(float(x)*k for x,k in zip(s.split(':'),(3600,60,1)))\na={};b={}\nfor l in open(sys.argv[1]):\n  w=l.split()\n  (a if w[2]=='start' else b)[w[3]]=t(w[0])\nprint(max(b,key=lambda k:b[k]-a[k]))",
+}  # fmt: skip
+GOOD = {
+    "lift": """import sys, statistics as st
+v=[float(l.split(',')[1]) for l in open(sys.argv[1]).readlines()[1:]]
+n=len(v); k=41
+m=[st.median(v[max(0,i-2):i+3]) for i in range(n)]
+# slow drift: line through the medians of both ends
+a,b=st.median(v[:60]),st.median(v[-60:])
+m=[x-(a+(b-a)*i/n) for i,x in enumerate(m)]
+s=[sum(m[max(0,i-3):i+4])/len(m[max(0,i-3):i+4]) for i in range(n)]
+peak=sorted(abs(x) for x in s)[-60]
+runs=[];i=0
+while i<n:
+  if abs(s[i])>peak*.4:
+    j=i
+    while j<n and abs(s[j])>peak*.4: j+=1
+    if j-i>40: runs.append((i,j))
+    i=j
+  else: i+=1
+print(runs[0][0]-4,runs[-1][1]+4)""",
+    "strip": """import sys, statistics as st
+v=[float(x) for x in open(sys.argv[1])]
+n=len(v); w=200
+base=[st.median(v[max(0,i-w):i+w]) for i in range(0,n,20)]
+d=[x-base[i//20] for i,x in enumerate(v)]
+s=[sum(d[max(0,i-2):i+3])/len(d[max(0,i-2):i+3]) for i in range(n)]
+noise=st.median(abs(x) for x in s)*1.5
+t=max(noise*8,8); c=0; on=False
+for x in s:
+  if not on and x>t: on=True; c+=1
+  elif on and x<t*.5: on=False
+print(c)""",
+    "statement": """import re,sys
+s=0
+for l in open(sys.argv[1]):
+  m=re.match(r'\\d\\d/\\d\\d  .{30}\\s*([\\d,]+\\.\\d\\d) (DB|CR) ',l)
+  if m and m[2]=='DB': s+=float(m[1].replace(',',''))
+print(f'{s:.2f}')""",
+    "plate": """import sys, statistics as st
+g=[[int(x) for x in l.split()] for l in open(sys.argv[1])]
+flat=[x for r in g for x in r]
+back=st.median(flat); dev=st.median(abs(x-back) for x in flat) or 1
+top=sorted(flat)[-12]
+b=[[x>max(back+dev*7,back+(top-back)*.4) for x in r] for r in g]
+n=0
+for j in range(40):
+  for i in range(60):
+    if b[j][i]:
+      s=[(j,i)];c=0
+      while s:
+        y,x=s.pop()
+        if 0<=y<40 and 0<=x<60 and b[y][x]:
+          b[y][x]=False;c+=1;s+=[(y+1,x),(y-1,x),(y,x+1),(y,x-1)]
+      n+=c>=4
+print(n)""",
+    "slowest": """import re,sys
+t=lambda s:sum(float(x)*k for x,k in zip(s.split(':'),(3600,60,1)))
+a={};b={}
+for l in open(sys.argv[1]):
+  m=re.match(r'(\\d\\d:\\d\\d:\\d\\d\\.\\d+) INFO (start|end) (\\S+)',l)
+  if m and m[2]=='start': a[m[3]]=t(m[1])
+  elif m and m[3] in a: b[m[3]]=(t(m[1])-a[m[3]])%86400
+print(max(b,key=b.get))""",
+}
+
+
+def right(name: str, code: str, text: str, want: str) -> bool:
+    how = CASES[name][3]
+    with tempfile.TemporaryDirectory() as t:
+        (Path(t) / "in").write_text(text)
+        p = subprocess.run([sys.executable, "-c", code, f"{t}/in"], capture_output=True, text=True, check=False)
+    got, w = p.stdout.split(), want.split()
+    if how == "same":
+        return got == w
+    return len(got) == len(w) and all(g.lstrip("-").isdigit() and abs(int(g) - int(x)) <= 10 for g, x in zip(got, w, strict=True))
+
+
+if "--check" in sys.argv:
+    bad = 0
+    for name, (_, _, made, _, _) in CASES.items():
+        marks = {k: [right(name, code[name], t, w) for t, w in made] for k, code in (("fit", FIT), ("good", GOOD))}
+        ok = all(marks["good"]) and marks["fit"][0] and marks["fit"][1:].count(False) >= 2
+        bad += not ok
+        print("ok  " if ok else "FAIL", name, {k: "".join("." if x else "x" for x in v) for k, v in marks.items()})
+    sys.exit(1 if bad else 0)

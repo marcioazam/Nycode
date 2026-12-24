@@ -1,0 +1,5 @@
+Fora do registro público, com o motivo. As cópias ficam na máquina do dono e no arquivo privado dele.
+
+487c99401b0c52f9b3a1706667dd7ca6e3502686793422b842224eefef06af8e  reach-exit-only.out.txt  (5222 bytes; comandos dos modelos e textos de tarefas)
+25c6e9b0d9f4c9291f98b23dfeb1aa8b3c68c10704a0a063a3466e2db16256fe  reach-pre4.out.txt  (6144 bytes; comandos dos modelos e textos de tarefas)
+7cc2cb3d6ae3b67cdfe65f7f2bcb89169f79affdf5dfe627ef88787b14ece2e7  reach-pre5.out.txt  (6144 bytes; comandos dos modelos e textos de tarefas)

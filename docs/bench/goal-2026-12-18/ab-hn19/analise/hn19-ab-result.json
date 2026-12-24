@@ -1,0 +1,200 @@
+{
+ "verdict": "ADOTA",
+ "conditions": {
+  "1_p_delta_acc_gt_0": {
+   "value": 1.0,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "2_point_cps_ratio": {
+   "value": 0.9895684518140108,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_no_guard_veto": {
+   "value": 1,
+   "rule": "treatment - control guard passes > -3",
+   "ok": true
+  }
+ },
+ "failing": [],
+ "arms": {
+  "nycode": {
+   "acc": 0.8666666666666667,
+   "cost_per_run": 0.08647423092592593,
+   "usd_per_solved": 0.09977795876068377
+  },
+  "nycode-typed-result-off": {
+   "acc": 0.8561728395061727,
+   "cost_per_run": 0.0863277099382716,
+   "usd_per_solved": 0.10082976935832734
+  }
+ },
+ "delta_acc": 0.010493827160493963,
+ "delta_acc_ic90": [
+  0.00864197530864197,
+  0.011728395061728403
+ ],
+ "p_delta_acc_gt_0": 1.0,
+ "cps_ratio": 0.9895684518140108,
+ "cps_ratio_ic90": [
+  0.9879906511844442,
+  0.9916054606045946
+ ],
+ "r_task_passes": {
+  "terminal-bench/chess-best-move": {
+   "nycode": 19,
+   "nycode-typed-result-off": 2
+  }
+ },
+ "r_rate_diff_ic90": {
+  "terminal-bench/chess-best-move": [
+   0.7,
+   0.95
+  ]
+ },
+ "r_cps": {
+  "nycode": 0.0330079,
+  "nycode-typed-result-off": 0.19489305
+ },
+ "r_cps_ratio": 0.16936417178549978,
+ "r_cps_ratio_ic90": [
+  0.08087632565347617,
+  0.37385162846184555
+ ],
+ "r_cps_ratio_undefined_draws": 2457,
+ "r_cost_factor_at_ratio_max": 96.19414654310262,
+ "guard_passes": {
+  "nycode": 39,
+  "nycode-typed-result-off": 38
+ },
+ "guard_veto": false,
+ "head": "d5861d03df6a5d701c4225bf6cfff967fe962835",
+ "seed": 20261225,
+ "boot": 20000,
+ "r_tasks": [
+  "terminal-bench/chess-best-move"
+ ],
+ "guard_tasks": [
+  "terminal-bench/constraints-scheduling",
+  "terminal-bench/torch-tensor-parallelism"
+ ],
+ "mechanism": {
+  "nycode": {
+   "runs_with_note": 17,
+   "runs_readable": 20,
+   "runs_without_pi_txt": 0
+  },
+  "nycode-typed-result-off": {
+   "runs_with_note": 0,
+   "runs_readable": 20,
+   "runs_without_pi_txt": 0
+  }
+ },
+ "base": {
+  "s_rate": 69.25,
+  "s_cost": 6.9730552,
+  "n_outside_r": 80,
+  "match_prereg": true
+ },
+ "guard_cost": {
+  "mean_cost_per_run": {
+   "nycode": 0.0351961575,
+   "nycode-typed-result-off": 0.023040785
+  },
+  "ratio": 1.527558956867138
+ },
+ "secondary": {
+  "nycode": {
+   "r_tasks": {
+    "terminal-bench/chess-best-move": {
+     "passes": 19,
+     "mean_cost": 0.031357505,
+     "runs_with_note": 17,
+     "passes_with_note": 17,
+     "rate": 0.95,
+     "median_wall_s": 27.985,
+     "agent_timeouts": 0,
+     "runs_other_way": 17,
+     "passes_other_way": 17,
+     "runs_no_other_way": 3,
+     "passes_no_other_way": 2
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {
+    "terminal-bench/constraints-scheduling": {
+     "passes": 20,
+     "mean_cost": 0.029161285000000002,
+     "runs_with_note": 20,
+     "passes_with_note": 20
+    },
+    "terminal-bench/torch-tensor-parallelism": {
+     "passes": 19,
+     "mean_cost": 0.04123103,
+     "runs_with_note": 9,
+     "passes_with_note": 9
+    }
+   },
+   "guard_passes": {
+    "terminal-bench/constraints-scheduling": 20,
+    "terminal-bench/torch-tensor-parallelism": 19
+   }
+  },
+  "nycode-typed-result-off": {
+   "r_tasks": {
+    "terminal-bench/chess-best-move": {
+     "passes": 2,
+     "mean_cost": 0.019489305000000002,
+     "runs_with_note": 0,
+     "passes_with_note": 0,
+     "rate": 0.1,
+     "median_wall_s": 18.005,
+     "agent_timeouts": 0,
+     "runs_other_way": 0,
+     "passes_other_way": 0,
+     "runs_no_other_way": 20,
+     "passes_no_other_way": 2
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {
+    "terminal-bench/constraints-scheduling": {
+     "passes": 20,
+     "mean_cost": 0.01857006,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/torch-tensor-parallelism": {
+     "passes": 18,
+     "mean_cost": 0.02751151,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    }
+   },
+   "guard_passes": {
+    "terminal-bench/constraints-scheduling": 20,
+    "terminal-bench/torch-tensor-parallelism": 18
+   }
+  }
+ },
+ "attempt_loads": [
+  "20261223T102115/attempt-1: start=2026-12-23T10:22:16-03:00 load=26.15 39.55 45.64",
+  "20261223T102115/attempt-1: end=2026-12-23T11:12:49-03:00 load=47.81 46.52 46.58",
+  "20261223T102115/attempt-2: start=2026-12-23T11:13:18-03:00 load=31.97 42.81 45.34",
+  "20261223T102115/attempt-2: end=2026-12-23T11:29:25-03:00 load=48.63 40.18 40.46"
+ ],
+ "inputs": {
+  "tool": "c1cf3a9206789ae248c4c513d5e846353348b471eab5b56f64e60604376dea7e",
+  "driver": "08348e0d016956a28e798dc51cdfcc29ec772e6e7726142638cc6f3b529e9217",
+  "round_i_analyze": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round_i_resume": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "ab59259c173cf5991ca3d77b6b9c748cb46b6d3e48198e6faceafa5c17b1f10d",
+  "ab_control_runs": "23f0b11208d619ff5f79b8d3a62c7ef251e13da17798a8cb7c7f0d6ca83f22bb",
+  "suite": "ff8be4ffaf1aa650d0e74809bf7071155d2846f4d7efb9816ef9e0349729ee6d",
+  "ab_audit": "15c2e5d4e261ef842c7b361e8364a0261b34dc8f660c83cf35dcd75f1c408bc2",
+  "hn19_tool": "c0ae0cbbbc3e630049951f538ca70254193ae1c776d1bfce7f9ac839939a67b1"
+ }
+}

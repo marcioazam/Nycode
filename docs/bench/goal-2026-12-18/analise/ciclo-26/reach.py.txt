@@ -1,0 +1,22 @@
+"""H-N10 reach: runs the distinct first commands of the stored custom-memory-heap-crash runs, with the prelude, in the task's
+own image (no network, two cores, no model) and prints what the model would have read. Usage: reach.py <prelude.sh>"""
+import json, subprocess, sys
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).parent
+PRE = Path(sys.argv[1]).read_text()
+IMAGE = "alexgshaw/custom-memory-heap-crash:20251031"
+runs = json.loads((HERE / "first-release.json").read_text())
+count = Counter(r["cmd"] for r in runs)
+reached = 0
+for cmd, n in count.most_common():
+    p = subprocess.run(["docker", "run", "--rm", "--network", "none", "--cpuset-cpus", "22,23", "--cpu-shares", "2",
+                        "-e", "NYCODE_BASH_PRELUDE", "--entrypoint", "bash", IMAGE, "-c", 'eval "$NYCODE_BASH_PRELUDE";' + cmd],
+                       env={"NYCODE_BASH_PRELUDE": PRE, "PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+    note = [x for x in p.stdout.splitlines() if x.startswith("[pipeline: ")]
+    reached += n if len(note) == 1 else 0
+    print(f"===== {n} runs | exit {p.returncode} | notes {len(note)} | …{cmd[-90:]!r}")
+    print("\n".join(p.stdout.splitlines()[:9]))
+print(f"reached: {reached} of {len(runs)} stored runs, {len(count)} distinct commands")

@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Cycle 42: what each arm of quote-emu.py writes, from the transcripts: characters of commands that hold a check (assert), of comments in them, of the other
+commands, of the replies, and the cost. Usage: cost-split.py <label> [arm ...]"""
+import collections, json, re, sys
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+label, arms = sys.argv[1], sys.argv[2:] or ["h8", "ft2"]
+d = HERE / "out" / label
+rows = {(r["task"], r["config"], r["i"]): r for r in map(json.loads, (d / "results.jsonl").read_text().splitlines()) if r.get("reward") is not None}
+t = collections.defaultdict(lambda: collections.defaultdict(list))
+for (task, arm, i), r in rows.items():
+    f = d / "transcripts" / f"{task}-{arm}-{i}.json"
+    if arm not in arms or not f.is_file(): continue
+    msgs = json.loads(f.read_text()); msgs = msgs if isinstance(msgs, list) else msgs["messages"]
+    x = collections.Counter()
+    for m in msgs:
+        if m["role"] != "assistant": continue
+        for b in m["content"]:
+            if b.get("type") == "tool_use":
+                c = str((b.get("input") or {}).get("command") or json.dumps(b.get("input")))
+                k = "check" if re.search(r"\bassert\b", c) else "other commands"
+                x[k] += len(c)
+                if k == "check": x["comments in check"] += sum(len(l) for l in c.splitlines() if re.match(r"\s*#", l))
+            elif b.get("type") == "text": x["reply"] += len(b["text"])
+            elif b.get("type") == "thinking": x["thinking"] += len(b.get("thinking") or "")
+    x["US$"], x["msgs"] = r["cost"], r["turns"]
+    for k, v in x.items(): t[task][arm, k].append(v)
+keys = ["US$", "msgs", "check", "comments in check", "other commands", "reply", "thinking"]
+mean = lambda v: sum(v) / len(v) if v else 0.0
+tot = collections.defaultdict(float); n = 0
+for task in sorted(t):
+    if not all(t[task][a, "US$"] for a in arms): continue
+    n += 1
+    print(f"{task:26}" + "  ".join(f"{k}: " + "/".join(f"{mean(t[task][a, k]):.4f}" if k == "US$" else f"{mean(t[task][a, k]):.0f}" for a in arms) for k in keys))
+    for a in arms:
+        for k in keys: tot[a, k] += mean(t[task][a, k])
+print(f"\nmean of {n} tasks: " + "  ".join(f"{k}: " + "/".join(f"{tot[a, k] / n:.4f}" if k == "US$" else f"{tot[a, k] / n:.0f}" for a in arms) for k in keys))
+print("cost ratio", " ".join(f"{tot[a, 'US$'] / tot[arms[0], 'US$']:.3f}" for a in arms[1:]))

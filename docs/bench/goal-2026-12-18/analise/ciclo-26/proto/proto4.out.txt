@@ -1,0 +1,29 @@
+BAD './crash' 
+   base (-11, 'line 1\ndone\n', '') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n') 
+   notes [] want False
+BAD 'echo one two | cat; echo $_' 
+   base (0, 'one two\n/usr/bin/nice\n', '') 
+   new  (0, 'one two\nunset NYCODE_BASH_PRELUDE; __nycode_n=0 __nycode_pipe() { local s i=0 n=$# [ $__nycode_n -ge 0 ] || return 0 while [ $((i += 1)) -lt $n ]; do s=$(kill -l "$1" 2>/dev/null) || s= case $1$s in 1[35]?ILL | 1[35]?TRAP | 1[35]?ABRT | 1[35]?BUS | 1[35]?FPE | 1[35]?KILL | 1[35]?SEGV | 1[35]?XCPU | 1[35]?XFSZ | 1[35]?SYS) __nycode_n=-9999999 echo "[pipeline: command $i of $n was killed by SIG$s (status $1); reported once per call]" >&2 return 0 ;; esac shift done } __nycode_t=\'case "${PIPESTATUS[*]-}" in *1[35][2-9]?*) __nycode_pipe "${PIPESTATUS[@]}";; esac\' trap "$__nycode_t" EXIT trap "$__nycode_t"\'; ((__nycode_n+=1,__nycode_n<5000))||trap - DEBUG\' DEBUG\n', '') 
+   notes [] want False
+BAD 'echo one two; ./crash | cat; echo "$_"' 
+   base (0, 'one two\nline 1\ndone\ntwo\n', '') 
+   new  (0, 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base (0, 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  (0, 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD 'timeout -s KILL 0.1 sleep 2 | cat; echo $?' 
+   base (0, '0\n', '') 
+   new  (0, '0\n', '') 
+   notes [] want True
+BAD './crash | cat; (echo a | cat); f() { ./crash | cat; }; f; echo end' 
+   base (0, 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   new  (0, 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   notes [] want True
+BAD 'exec 2>&1; ./crash | cat' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '') 
+   notes [] want False
+93 cases, 7 bad; GNU bash, version 5.3.9(1)-release (x86_64-pc-linux-gnu)

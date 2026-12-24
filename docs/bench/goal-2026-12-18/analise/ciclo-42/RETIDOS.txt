@@ -1,0 +1,3 @@
+Fora do registro público, com o motivo. As cópias ficam na máquina do dono e no arquivo privado dele.
+
+36cec41f72b946edc35323188a80e27bba86c2fe3bc006fd756b56d4bd826746  mk-daily.py.txt  (6774 bytes; casos de teste com frases de casos privados da S1)

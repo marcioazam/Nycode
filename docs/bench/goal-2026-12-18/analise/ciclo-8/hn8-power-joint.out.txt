@@ -1,0 +1,12 @@
+exploratory: decides nothing; independence assumed; the three cost conditions are not modelled
+P(no internal veto, null) q=0.01 0.976  q=0.03 0.889; P(no TB veto, null) 0.924
+tk .45->.93, pp .30->.30   k16 cond1 0.891 joint(q.01) 0.804 joint(q.03) 0.732 | k20 cond1 0.946 joint(q.01) 0.854 joint(q.03) 0.777 | k24 cond1 0.960 joint(q.01) 0.866 joint(q.03) 0.789
+tk .45->.93, pp .30->.45   k16 cond1 0.972 joint(q.01) 0.877 joint(q.03) 0.798 | k20 cond1 0.988 joint(q.01) 0.891 joint(q.03) 0.812 | k24 cond1 0.995 joint(q.01) 0.897 joint(q.03) 0.817
+tk .55->.90, pp .30->.30   k16 cond1 0.742 joint(q.01) 0.669 joint(q.03) 0.609 | k20 cond1 0.819 joint(q.01) 0.739 joint(q.03) 0.672 | k24 cond1 0.843 joint(q.01) 0.760 joint(q.03) 0.692
+tk .60->.85, pp .30->.30   k16 cond1 0.564 joint(q.01) 0.509 joint(q.03) 0.464 | k20 cond1 0.639 joint(q.01) 0.576 joint(q.03) 0.525 | k24 cond1 0.668 joint(q.01) 0.603 joint(q.03) 0.549
+null tk .45, pp .30        k16 cond1 0.193 joint(q.01) 0.174 joint(q.03) 0.159 | k20 cond1 0.180 joint(q.01) 0.163 joint(q.03) 0.148 | k24 cond1 0.161 joint(q.01) 0.146 joint(q.03) 0.133
+null tk .75, pp .50        k16 cond1 0.173 joint(q.01) 0.156 joint(q.03) 0.142 | k20 cond1 0.184 joint(q.01) 0.166 joint(q.03) 0.151 | k24 cond1 0.175 joint(q.01) 0.158 joint(q.03) 0.144
+
+real	0m24.068s
+user	0m24.023s
+sys	0m0.019s

@@ -1,0 +1,53 @@
+"""Hours of a TB round with the wave barrier, without the time the host was suspended (round (i): 2026-12-19 02:42 to 08:18, -03):
+the spans of the waves and the time per arm and phase, and what k waves would take. Usage: round-hours.py <round> <jobs> <start> <end>
+(start and end of the suspension, ISO with offset)"""
+
+import json
+import re
+import statistics as st
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+root, jobs = Path(sys.argv[1]), int(sys.argv[2])
+
+
+def ts(x: str) -> float:
+    return datetime.fromisoformat(x.replace("Z", "+00:00")).timestamp()
+
+
+S, E = ts(sys.argv[3]), ts(sys.argv[4])
+
+
+def awake(a: float, b: float) -> float:
+    return b - a - max(0.0, min(b, E) - max(a, S))
+
+
+waves: dict[int, list[tuple[float, float]]] = defaultdict(list)
+phases: dict[tuple[str, str], float] = defaultdict(float)
+hit = 0
+for f in root.glob("arms/*/harbor/wave-*/*/result.json"):
+    d = json.loads(f.read_text())
+    if not (d.get("started_at") and d.get("finished_at")) or "task_name" not in d:
+        continue
+    a, b = ts(d["started_at"]), ts(d["finished_at"])
+    hit += a < E and b > S
+    waves[int(re.match(r"wave-(\d+)-", f.parents[1].name)[1])].append((a, b))
+    for p in ("environment_setup", "agent_setup", "agent_execution", "verifier"):
+        x = d.get(p) or {}
+        if x.get("started_at") and x.get("finished_at"):
+            phases[f.parts[f.parts.index("arms") + 1], p] += awake(ts(x["started_at"]), ts(x["finished_at"]))
+spans = []
+for n in sorted(waves):
+    a, b = min(x for x, _ in waves[n]), max(y for _, y in waves[n])
+    work = sum(awake(x, y) for x, y in waves[n])
+    spans.append(awake(a, b))
+    print(f"wave {n}: {len(waves[n])} trials, span {awake(a, b) / 3600:.2f} h (raw {(b - a) / 3600:.2f}), work/jobs {work / jobs / 3600:.2f} h, "
+          f"slots used {work / jobs / awake(a, b):.2f}")  # fmt: skip
+print(f"trials running when the host slept: {hit}; mean span {st.fmean(spans) / 3600:.2f} h")
+for k in (8, 12, 16):
+    print(f"k {k}: {k * st.fmean(spans) / 3600:.0f} h ({k * min(spans) / 3600:.0f} to {k * max(spans) / 3600:.0f})")
+n = len(waves)
+for (arm, p), v in sorted(phases.items()):
+    print(f"{arm:11} {p:18} {v / 3600 / n:5.2f} slot hours per wave")

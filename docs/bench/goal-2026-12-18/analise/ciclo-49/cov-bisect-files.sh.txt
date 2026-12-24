@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# the example tests one by one, beside the own tests of the two files
+cd ~/source/nycode-h-n25/packages/coding-agent || exit 1
+run1() {
+  f=$1
+  n=$(tr '/.' '__' <<<"$f")
+  o=/tmp/goal18/c49/bis2/$n
+  mkdir -p "$o"
+  node ../../node_modules/vitest/dist/cli.js --run --maxWorkers=3 --coverage.enabled --coverage.provider=v8 --coverage.reporter=lcov --coverage.include='src/extensions/_shared/project/test-files.ts' --coverage.include='src/extensions/_shared/util/first-user-text.ts' --coverage.reportsDirectory="$o" test/extensions/headless-lean test/extensions/_shared/project "$f" >"$o.log" 2>&1
+  z=$(awk -F: '/^SF:/{f=$2} /^DA:/{split($2,a,","); if(a[2]==0) c[f]++} END{for(k in c){n=split(k,p,"/"); printf "%s %d; ",p[n],c[k]}}' "$o/lcov.info" 2>/dev/null)
+  echo "$f: ${z:-limpo}"
+}
+export -f run1
+find test/examples -name '*.test.ts' | sort | xargs -P 5 -I{} bash -c 'run1 {}'

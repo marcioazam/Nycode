@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Cycle 42 (2026-12-23; read-only, exploratory): internal suites, how many runs call a program that the host does not have (`python`), and what the run with
+such a miss costs against the runs of the same task and arm without one. Usage: python-miss.py <internal dir>:<arm> ..."""
+import collections, json, re, sys
+from pathlib import Path
+
+MISS = re.compile(r"(?:^|: )([\w.+/-]+): (?:command )?not found\s*$", re.M)
+for spec in sys.argv[1:]:
+    d, arm = spec.rsplit(":", 1)
+    names, by = collections.Counter(), collections.defaultdict(lambda: ([], []))
+    runs = resent = 0
+    for g in ("s1-sec", "s4", "s5", "s8", "s9", "s11"):
+        gd = Path(d).expanduser() / arm / g
+        for r in map(json.loads, (gd / "runs.jsonl").read_text().splitlines()):
+            f = next(iter((gd / "artifacts").glob(f"*-{r['task_id']}-{r['rep']}.agent.out")), None)
+            if f is None or r.get("cost_usd") is None:
+                continue
+            runs += 1
+            missed, cmds, bad = set(), {}, 0
+            for line in open(f, errors="replace"):
+                if line.startswith('{"type":"tool_execution_start"'):
+                    e = json.loads(line); cmds[e["toolCallId"]] = str((e.get("args") or {}).get("command") or "")
+                elif line.startswith('{"type":"tool_execution_end"'):
+                    e = json.loads(line)
+                    out = "".join(b.get("text", "") for b in ((e.get("result") or {}).get("content") or []) if isinstance(b, dict))
+                    got = {m.split("/")[-1] for m in MISS.findall(out)}
+                    if got:
+                        missed |= got; bad += len(cmds.get(e["toolCallId"], ""))
+            names.update(missed)
+            hit = bool(missed & {"python"})
+            by[f"{g}/{r['task_id']}"][0 if hit else 1].append(r["cost_usd"])
+    hits = sum(len(a) for a, _ in by.values())
+    both = {t: (a, b) for t, (a, b) in by.items() if a and b}
+    m = lambda v: sum(v) / len(v)
+    num, den = sum(m(a) * len(a) for a, b in both.values()), sum(m(b) * len(a) for a, b in both.values())
+    print(f"{arm}: {runs} runs, {hits} with `python` missing ({hits / runs:.0%}); missing names {dict(names.most_common(6))}")
+    print(f"   inside the {len(both)} tasks that have both: a run with the miss costs {num / den:.3f} times a run without it")

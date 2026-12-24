@@ -1,0 +1,70 @@
+"""Cycle 27 (2026-12-22, read-only, exploratory, decides nothing): one row per tool call of every stored Nycode TB 2.1 run, so
+that the scans of this cycle read the session logs once.
+Usage: calls-cache.py <cycle 26 tokens.jsonl> <out.jsonl>
+Row: r (run number), src, task, ok, end, trial, i (call number in the run), name, args, err (isError), ms (durationMs),
+out (text of the result, middle cut at 6,000 characters), t (timestamp of the assistant message, ms), pending (no result)."""
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+CAP = 6000
+
+
+def text_of(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    parts = []
+    for block in content or []:
+        if isinstance(block, dict):
+            parts.append(block.get("text") or f"[{block.get('type')}]")
+    return "\n".join(parts)
+
+
+def cut(text: str) -> str:
+    return text if len(text) <= CAP else text[: CAP // 2] + "\n…CUT…\n" + text[-CAP // 2 :]
+
+
+rows = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
+n_calls = 0
+with open(sys.argv[2], "w", encoding="utf-8") as out:
+    for r, row in enumerate(rows):
+        msgs = messages(Path(row["trial"]))
+        results = {m.get("toolCallId"): m for m in msgs if m.get("role") == "toolResult"}
+        i = 0
+        for m in msgs:
+            if m.get("role") != "assistant":
+                continue
+            for block in m.get("content") or []:
+                if not isinstance(block, dict) or block.get("type") != "toolCall":
+                    continue
+                res = results.get(block.get("id"))
+                out.write(
+                    json.dumps(
+                        {
+                            "r": r,
+                            "src": row["src"],
+                            "task": row["task"],
+                            "ok": row["ok"],
+                            "end": row["end"],
+                            "trial": row["trial"],
+                            "i": i,
+                            "name": block.get("name"),
+                            "args": block.get("arguments"),
+                            "err": bool(res and res.get("isError")),
+                            "ms": res.get("durationMs") if res else None,
+                            "out": cut(text_of(res.get("content"))) if res else None,
+                            "t": m.get("timestamp"),
+                            "pending": res is None,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+                i += 1
+                n_calls += 1
+print(len(rows), "runs", n_calls, "calls")

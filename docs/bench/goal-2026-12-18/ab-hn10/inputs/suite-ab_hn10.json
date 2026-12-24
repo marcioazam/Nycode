@@ -1,0 +1,32 @@
+{
+  "suite": "ab_hn10",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 6,
+  "tasks": [
+    "terminal-bench/custom-memory-heap-crash",
+    "terminal-bench/extract-elf",
+    "terminal-bench/gpt2-codegolf",
+    "terminal-bench/pypi-server",
+    "terminal-bench/vulnerable-secret",
+    "terminal-bench/write-compressor"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/custom-memory-heap-crash": "custom",
+    "terminal-bench/extract-elf": "extract",
+    "terminal-bench/gpt2-codegolf": "gpt2",
+    "terminal-bench/pypi-server": "pypi",
+    "terminal-bench/vulnerable-secret": "vulnerable",
+    "terminal-bench/write-compressor": "write"
+  },
+  "image_digests": {
+    "terminal-bench/custom-memory-heap-crash": "alexgshaw/custom-memory-heap-crash@sha256:1895d7d6240d5fb2ec774d6bfdd1057d170f8d199c15c582e4585d3c63802557",
+    "terminal-bench/extract-elf": "alexgshaw/extract-elf@sha256:6932e4cb318464307eacd497ef8dc617eaf551b6a90231f815ec0b911895cfed",
+    "terminal-bench/gpt2-codegolf": "alexgshaw/gpt2-codegolf@sha256:537e7bd26b02db5c761230515fa09dc05f89403c6737fbdae4b5793ebc2c7066",
+    "terminal-bench/pypi-server": "alexgshaw/pypi-server@sha256:d18bb30f47c7dcaa3acdbc31ac7413c98eadca2ea16540bbd380f2f063b95276",
+    "terminal-bench/vulnerable-secret": "alexgshaw/vulnerable-secret@sha256:61ebb40454dd103aa2f7e71ad6dafd91cf2b301e6bb07e69d5b472412d1ee15b",
+    "terminal-bench/write-compressor": "alexgshaw/write-compressor@sha256:3618e1f8a997b437c09cd3dbaac736705809c05f6f12f584b65722175970ebe1"
+  }
+}

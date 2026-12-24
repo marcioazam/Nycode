@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: hours that the Terminal-Bench A/Bs of the queue and the final round take with J containers at a time, by list packing of the stored durations of whole trials
+(round (i); longest first), one after the other and all together. Usage: pack-ab.py"""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+T18 = Path(__file__).resolve().parents[2]
+sys.argv = ["x"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).with_name("alloc-power.py"))
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+
+
+def pack(runs: list[float], jobs: int) -> float:
+    slots = np.zeros(jobs)
+    for x in sorted(runs, reverse=True):
+        slots[slots.argmin()] += x
+    return float(slots.max())
+
+
+AB = {}
+for name, k in (("hn9", None), ("hn15", None), ("hn28", None)):
+    suite = json.loads((T18 / f"ab-{name}-suite.json").read_text())
+    tasks = [t.split("/")[-1] for t in suite["tasks"]]
+    text = (T18 / f"ab-{name}-run.sh").read_text()
+    kk = int(next(x for x in text.splitlines() if x.startswith("K=")).split("=")[1].strip('${}K:-"') or 0) if any(x.startswith("K=") for x in text.splitlines()) else 20
+    AB[name] = [ap.hours[0, ap.T.index(t)] for t in tasks if t in ap.T for _ in range(kk * 2)]
+    print(f"{name}: {len(tasks)} tasks, k {kk}, {len(AB[name])} runs, {sum(AB[name]):.1f} h of runs; 6 at a time {pack(AB[name], 6):.1f} h, 12: {pack(AB[name], 12):.1f} h")
+both = [x for v in AB.values() for x in v]
+print(f"the three together, 12 at a time: {pack(both, 12):.1f} h; 6: {pack(both, 6):.1f} h; one after the other, 6: {sum(pack(v, 6) for v in AB.values()):.1f} h")
+for k in (4, 8, 10, 12, 16):
+    runs = [ap.hours[a, i] for a in range(3) for i in range(len(ap.T)) for _ in range(k)]
+    print(f"final round, k {k:2}: 6 at a time {pack(runs, 6):.1f} h, 10: {pack(runs, 10):.1f}, 12: {pack(runs, 12):.1f}, 14: {pack(runs, 14):.1f}")

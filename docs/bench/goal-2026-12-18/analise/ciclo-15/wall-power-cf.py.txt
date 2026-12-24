@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Cycle 15 (read-only, exploratory): wall-power.py on the counterfactual wall of cycle 5's wall-cf.py: each run's
+wall_s minus the duration of its apt/pip install calls naming gcc, g++, make, build-essential, clang or cmake (the
+toolchain the Harbor CC install already brings). Same simulation and limits as wall-power.py.
+Usage: wall-power-cf.py <round (i) TB dir> [sims]"""
+
+import json
+import math
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+REFUSAL = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+MARGIN = math.log(1.10)
+SIMS = int(sys.argv[2]) if len(sys.argv) > 2 else 400
+INSTALL = re.compile(r"\b(apt-get|apt|apk|dnf|yum)\s+(-\S+\s+)*install\b|\bpip3?\s+install\b|\buv\s+pip\s+install\b")
+TOOLCHAIN = re.compile(r"\b(gcc|g\+\+|make|build-essential|clang|cmake)\b")
+
+
+def ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def trial_info(trial_dir: Path, cc: bool) -> tuple[bool, float]:
+    """(suspended, seconds of toolchain-install tool calls); the logic of cycle 5's wall-cf.py, non-strict reading."""
+    sub = "agent/sessions/projects" if cc else "agent/pi/sessions"
+    times, calls, tc = [], {}, 0.0
+    for f in sorted((trial_dir / sub).glob("*/*.jsonl" if cc else "*.jsonl")):
+        for line in open(f, errors="replace"):
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(d, dict) or not isinstance(d.get("timestamp"), str):
+                continue
+            t = ts(d["timestamp"])
+            times.append(t)
+            m = d.get("message") if isinstance(d.get("message"), dict) else None
+            if not m:
+                continue
+            done = []
+            for b in m.get("content") if isinstance(m.get("content"), list) else []:
+                if isinstance(b, dict) and b.get("type") in ("toolCall", "tool_use"):
+                    a = b.get("arguments") or b.get("input") or {}
+                    calls[b.get("id")] = (t, str(a.get("command") or ""))
+                elif isinstance(b, dict) and b.get("type") == "tool_result":
+                    done.append(b.get("tool_use_id"))
+            if m.get("role") == "toolResult":
+                done.append(m.get("toolCallId"))
+            for i in done:
+                if i in calls:
+                    t0, cmd = calls.pop(i)
+                    if INSTALL.search(cmd) and TOOLCHAIN.search(cmd):
+                        tc += t - t0
+    times.sort()
+    return any(b - a > 1200 for a, b in zip(times, times[1:])), tc
+
+
+def load(tb: Path) -> dict[str, dict[str, list[float]]]:
+    out: dict[str, dict[str, list[float]]] = {}
+    for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+        per: dict[str, list[float]] = defaultdict(list)
+        dropped = 0
+        for line in open(tb / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            if r.get("wall_s") is None or not r.get("trial_dir"):
+                continue
+            susp, tc = trial_info(Path(r["trial_dir"]), arm == "cc-vanilla")
+            if susp:
+                dropped += 1
+                continue
+            per[str(r["task_id"]).split("/")[-1]].append(max(float(r["wall_s"]) - tc, 1.0))
+        out[arm] = dict(per)
+        print(f"{arm}: {sum(map(len, per.values()))} runs, {len(per)} tasks, {dropped} suspended dropped")
+    return out
+
+
+def p_rule(logr: np.ndarray, rng: np.random.Generator, n_boot: int = 2000) -> float:
+    shifted = logr - MARGIN
+    idx = rng.integers(0, len(shifted), size=(n_boot, len(shifted)))
+    return float((shifted[idx].mean(axis=1) < -1e-12).mean())
+
+
+def main() -> None:
+    data = load(Path(sys.argv[1]))
+    ny = data["nycode"]
+    for ref in ("cc-vanilla", "pi-vanilla"):
+        rd = data[ref]
+        for scope in ("all", "no refusal"):
+            tasks = sorted(t for t in ny if t in rd and (scope == "all" or t not in REFUSAL))
+            obs = np.array([math.log(np.mean(ny[t]) / np.mean(rd[t])) for t in tasks])
+            p_obs = p_rule(obs, np.random.default_rng(1))
+            print(f"\nnycode/{ref} {scope}: {len(tasks)} tasks, observed geo ratio {math.exp(obs.mean()):.3f}, "
+                  f"P {p_obs:.3f}")  # fmt: skip
+            for k in (4, 8):
+                for f in (1.00, 1.03, 1.06):
+                    rng = np.random.default_rng(20261221)
+                    ps = []
+                    for _ in range(SIMS):
+                        a = np.array([rng.choice(ny[t], size=k).mean() * f for t in tasks])
+                        b = np.array([rng.choice(rd[t], size=k).mean() for t in tasks])
+                        ps.append(p_rule(np.log(a / b), rng))
+                    arr = np.array(ps)
+                    print(f"  k{k} f {f:.2f}: P(pass) {np.mean(arr >= 0.80):.3f}  median P {np.median(arr):.3f}")
+
+
+if __name__ == "__main__":
+    main()

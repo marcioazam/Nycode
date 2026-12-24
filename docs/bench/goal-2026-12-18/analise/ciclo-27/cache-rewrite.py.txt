@@ -1,0 +1,69 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): prompt tokens already sent in the previous request that the next request
+did not read from the cache (rewritten), per arm of round (i) TB (Nycode and Pi sessions). Split by the time between the two
+assistant messages, to see what the 5-minute lifetime costs and what a refresh under US$ 0.05 would save.
+Usage: cache-rewrite.py <round (i) TB dir> [--arm nycode] [--top N]"""
+
+import argparse
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--top", type=int, default=12)
+a = ap.parse_args()
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+total = 0.0
+rows = 0
+by = defaultdict(lambda: [0, 0.0, 0.0])
+runs_hit: dict[str, int] = defaultdict(int)
+worst: list[tuple[float, str, float, int, str]] = []
+warm = [0, 0.0]
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    rows += 1
+    task = r["task_id"].split("/")[-1]
+    total += float(r.get("cost_usd") or 0)
+    prev = None
+    hit = False
+    for m in messages(Path(r["trial_dir"])):
+        if m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        prompt = u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+        if not prompt:
+            continue
+        model = m.get("model") or ""
+        ts = float(m.get("timestamp") or 0) / 1000
+        if prev and prev[2] == model:
+            lost = max(0, min(prev[0], prompt) - u.get("cacheRead", 0))
+            gap = ts - prev[1]
+            extra = lost * (CW - CR) / 1e6
+            k = "gap > 300 s" if gap > 300 else "gap 240-300 s" if gap > 240 else "gap <= 240 s"
+            if lost > 200:
+                by[k][0] += 1
+                by[k][1] += extra
+                by[k][2] += lost
+                if gap > 300:
+                    hit = True
+                    worst.append((extra, task, gap, lost, model))
+        elif prev:
+            by["other model"][0] += 1
+            by["other model"][1] += u.get("cacheWrite", 0) * (CW - CR) / 1e6
+        prev = (prompt, ts, model)
+    runs_hit["ttl"] += hit
+print(f"arm {a.arm}: {rows} runs, US$ {total:.2f}")
+for k, (n, usd, tok) in sorted(by.items()):
+    print(f"  {k:16} {n:4d} requests  rewritten {tok/1000:9.0f}k tokens  US$ {usd:.3f}  {100*usd/total:.2f}% of the cost")
+print("runs with a rewrite after a gap > 300 s:", runs_hit["ttl"])
+t = defaultdict(lambda: [0, 0.0])
+for extra, task, *_ in worst:
+    t[task][0] += 1
+    t[task][1] += extra
+for task, (n, usd) in sorted(t.items(), key=lambda x: -x[1][1])[: a.top]:
+    print(f"    {task:34} {n:3d}  US$ {usd:.3f}")

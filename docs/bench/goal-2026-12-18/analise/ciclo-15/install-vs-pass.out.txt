@@ -1,0 +1,12 @@
+build-pmars                        install runs 4/4 secs     94 pass ny 4 cc 4 pi 4 fail-errs []
+build-pov-ray                      install runs 4/4 secs    180 pass ny 4 cc 4 pi 4 fail-errs []
+compile-compcert                   install runs 4/4 secs    492 pass ny 4 cc 4 pi 4 fail-errs []
+install-windows-3.11               install runs 1/4 secs     41 pass ny 1 cc 4 pi 1 fail-errs []
+largest-eigenval                   install runs 1/4 secs     31 pass ny 4 cc 4 pi 4 fail-errs []
+make-doom-for-mips                 install runs 4/4 secs     36 pass ny 0 cc 4 pi 2 fail-errs ["{'exception_type': 'AgentTimeoutError', "]
+pytorch-model-cli                  install runs 1/4 secs    152 pass ny 4 cc 4 pi 4 fail-errs []
+rstan-to-pystan                    install runs 4/4 secs    245 pass ny 4 cc 4 pi 4 fail-errs []
+sqlite-with-gcov                   install runs 4/4 secs    214 pass ny 4 cc 4 pi 4 fail-errs []
+train-fasttext                     install runs 4/4 secs     57 pass ny 0 cc 0 pi 3 fail-errs []
+
+in these tasks: Nycode runs with install 23/31 pass, without 6/9

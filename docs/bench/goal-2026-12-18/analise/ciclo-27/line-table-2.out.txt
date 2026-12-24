@@ -1,0 +1,85 @@
+no data for mteb-leaderboard docker: Error response from daemon: No such image: alexgshaw/mteb-leaderboard@sh
+no data for mteb-retrieve docker: Error response from daemon: No such image: alexgshaw/mteb-retrieve@sha25
+names never seen present in any image (check that image-programs.py asked for them): []
+79 images; missing: bc 77, xxd 76, sqlite3 76, file 73, make 67, git 65, gcc 57, strings 55, ps 39, pgrep 39, pkill 39, python 38, pip 32, python3 25
+length: max 101, median 88, min 39; tasks without a line 0
+tokens (upper estimate): max 46, median 40; net prefix change -22 (longest) .. -68 (no line)
+   101 build-pmars                        Not on PATH at start: python, pip, git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    92 torch-tensor-parallelism           Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 torch-pipeline-parallelism         Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 sqlite-with-gcov                   Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 sparql-university                  Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 regex-log                          Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 overfull-hbox                      Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 merge-diff-arc-agi-task            Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 financial-document-processor       Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 extract-moves-from-video           Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 dna-insert                         Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 dna-assembly                       Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 configure-git-webserver            Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 compile-compcert                   Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    92 adaptive-rejection-sampler         Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3
+    88 video-processing                   Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 tune-mjcf                          Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 train-fasttext                     Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 sqlite-db-truncate                 Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 schemelike-metacircular-eval       Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 reshard-c4-data                    Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 regex-chess                        Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 raman-fitting                      Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 pytorch-model-recovery             Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 pytorch-model-cli                  Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 openssl-selfsigned-cert            Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 nginx-request-logging              Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 multi-source-data-merger           Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 model-extraction-relu-logits       Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 log-summary-date-ranges            Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 llm-inference-batching-scheduler   Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 largest-eigenval                   Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 kv-store-grpc                      Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 hf-model-inference                 Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 headless-terminal                  Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 gcode-to-text                      Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 feal-differential-cryptanalysis    Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 distribution-search                Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 count-dataset-tokens               Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 code-from-image                    Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    88 cancel-async-tasks                 Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    87 git-leak-recovery                  Not on PATH at start: python3, python, pip, gcc, make, file, xxd, strings, bc, sqlite3
+    87 build-pov-ray                      Not on PATH at start: python3, python, pip, gcc, make, file, xxd, strings, bc, sqlite3
+    83 sanitize-git-repo                  Not on PATH at start: gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    83 query-optimize                     Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc
+    83 pypi-server                        Not on PATH at start: git, gcc, make, file, strings, ps, pgrep, pkill, bc, sqlite3
+    83 large-scale-text-editing           Not on PATH at start: git, gcc, make, file, strings, ps, pgrep, pkill, bc, sqlite3
+    83 fix-git                            Not on PATH at start: gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    83 fix-code-vulnerability             Not on PATH at start: gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    78 rstan-to-pystan                    Not on PATH at start: python, git, gcc, make, file, xxd, strings, bc, sqlite3
+    78 polyglot-rust-c                    Not on PATH at start: python3, python, pip, git, make, file, xxd, bc, sqlite3
+    78 polyglot-c-py                      Not on PATH at start: python3, python, pip, git, make, file, xxd, bc, sqlite3
+    78 path-tracing-reverse               Not on PATH at start: python3, python, pip, git, make, file, xxd, bc, sqlite3
+    78 gpt2-codegolf                      Not on PATH at start: python3, python, pip, git, make, file, xxd, bc, sqlite3
+    78 constraints-scheduling             Not on PATH at start: python, git, gcc, make, file, xxd, strings, bc, sqlite3
+    77 password-recovery                  Not on PATH at start: python3, python, pip, git, gcc, make, xxd, bc, sqlite3
+    77 make-doom-for-mips                 Not on PATH at start: gcc, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3
+    74 write-compressor                   Not on PATH at start: python3, python, pip, git, make, file, xxd, sqlite3
+    74 vulnerable-secret                  Not on PATH at start: git, make, file, xxd, ps, pgrep, pkill, bc, sqlite3
+    74 mailman                            Not on PATH at start: python, pip, git, gcc, make, file, xxd, strings, bc
+    74 feal-linear-cryptanalysis          Not on PATH at start: git, make, file, xxd, ps, pgrep, pkill, bc, sqlite3
+    74 cobol-modernization                Not on PATH at start: git, make, file, xxd, ps, pgrep, pkill, bc, sqlite3
+    74 circuit-fibsqrt                    Not on PATH at start: git, make, file, xxd, ps, pgrep, pkill, bc, sqlite3
+    70 filter-js-from-html                Not on PATH at start: git, gcc, make, file, xxd, strings, bc, sqlite3
+    70 break-filter-js-from-html          Not on PATH at start: git, gcc, make, file, xxd, strings, bc, sqlite3
+    69 path-tracing                       Not on PATH at start: python, pip, git, make, file, xxd, bc, sqlite3
+    69 modernize-scientific-stack         Not on PATH at start: make, file, xxd, ps, pgrep, pkill, bc, sqlite3
+    68 make-mips-interpreter              Not on PATH at start: gcc, file, xxd, ps, pgrep, pkill, bc, sqlite3
+    67 fix-ocaml-gc                       Not on PATH at start: python3, python, pip, file, xxd, bc, sqlite3
+    67 crack-7z-hash                      Not on PATH at start: python3, python, pip, file, xxd, bc, sqlite3
+    63 prove-plus-comm                    Not on PATH at start: python, pip, git, make, xxd, bc, sqlite3
+    58 extract-elf                        Not on PATH at start: python, pip, file, xxd, bc, sqlite3
+    58 chess-best-move                    Not on PATH at start: python, git, file, xxd, bc, sqlite3
+    58 bn-fit-modify                      Not on PATH at start: python, git, file, xxd, bc, sqlite3
+    53 install-windows-3.11               Not on PATH at start: python, pip, git, xxd, sqlite3
+    52 winning-avg-corewars               Not on PATH at start: python, pip, xxd, bc, sqlite3
+    47 custom-memory-heap-crash           Not on PATH at start: python, xxd, bc, sqlite3
+    44 db-wal-recovery                    Not on PATH at start: python, git, file, bc
+    39 sam-cell-seg                       Not on PATH at start: xxd, bc, sqlite3

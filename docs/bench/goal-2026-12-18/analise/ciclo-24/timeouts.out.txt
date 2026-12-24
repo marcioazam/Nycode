@@ -1,0 +1,31 @@
+== nycode: 10 agent timeouts, 1 of them passed
+  extract-moves-from-video         r0 cpus   1 limit  1800.0 FAIL bash   1608 s in  24 calls, top [900, 251, 162], never returned 1
+  extract-moves-from-video         r1 cpus   1 limit  1800.0 FAIL bash   1572 s in  24 calls, top [900, 248, 206], never returned 1
+  extract-moves-from-video         r3 cpus   1 limit  1800.0 FAIL bash   1258 s in  14 calls, top [900, 213, 65], never returned 1
+  feal-linear-cryptanalysis        r0 cpus   1 limit  1800.0 FAIL bash      0 s in   3 calls, top [0, 0, 0], never returned 1
+  feal-linear-cryptanalysis        r3 cpus   1 limit  1800.0 FAIL bash   2006 s in   7 calls, top [600, 502, 502], never returned 1
+  make-doom-for-mips               r0 cpus   1 limit   900.0 FAIL bash    187 s in  27 calls, top [166, 10, 4], never returned 1
+  make-doom-for-mips               r1 cpus   1 limit   900.0 FAIL bash    216 s in  33 calls, top [163, 7, 7], never returned 1
+  make-doom-for-mips               r2 cpus   1 limit   900.0 FAIL bash    347 s in  32 calls, top [157, 156, 9], never returned 1
+  make-doom-for-mips               r3 cpus   1 limit   900.0 FAIL bash    286 s in  39 calls, top [224, 9, 7], never returned 1
+  schemelike-metacircular-eval     r0 cpus   1 limit  2400.0 pass bash   1129 s in   7 calls, top [694, 412, 23], never returned 1
+== cc-vanilla: 5 agent timeouts, 1 of them passed
+  extract-moves-from-video         r0 cpus   1 limit  1800.0 FAIL bash      0 s in   0 calls, top [], never returned 0
+  extract-moves-from-video         r2 cpus   1 limit  1800.0 FAIL bash      0 s in   0 calls, top [], never returned 0
+  feal-linear-cryptanalysis        r0 cpus   1 limit  1800.0 FAIL bash      0 s in   0 calls, top [], never returned 0
+  feal-linear-cryptanalysis        r2 cpus   1 limit  1800.0 FAIL bash      0 s in   0 calls, top [], never returned 0
+  schemelike-metacircular-eval     r1 cpus   1 limit  2400.0 pass bash      0 s in   0 calls, top [], never returned 0
+== pi-vanilla: 13 agent timeouts, 4 of them passed
+  extract-moves-from-video         r0 cpus   1 limit  1800.0 FAIL bash   1436 s in  13 calls, top [900, 232, 165], never returned 1
+  extract-moves-from-video         r1 cpus   1 limit  1800.0 FAIL bash   1727 s in  12 calls, top [1200, 198, 167], never returned 1
+  extract-moves-from-video         r2 cpus   1 limit  1800.0 FAIL bash   1123 s in  12 calls, top [900, 152, 61], never returned 1
+  extract-moves-from-video         r3 cpus   1 limit  1800.0 FAIL bash   1190 s in  17 calls, top [517, 400, 180], never returned 1
+  feal-linear-cryptanalysis        r0 cpus   1 limit  1800.0 FAIL bash   2164 s in   7 calls, top [901, 601, 601], never returned 1
+  feal-linear-cryptanalysis        r1 cpus   1 limit  1800.0 FAIL bash      0 s in   3 calls, top [0, 0, 0], never returned 1
+  install-windows-3.11             r0 cpus   2 limit  3600.0 FAIL bash   3006 s in  93 calls, top [251, 188, 183], never returned 1
+  make-doom-for-mips               r0 cpus   1 limit   900.0 FAIL bash    531 s in  42 calls, top [287, 173, 10], never returned 1
+  make-doom-for-mips               r1 cpus   1 limit   900.0 FAIL bash    387 s in  35 calls, top [184, 179, 6], never returned 1
+  make-doom-for-mips               r3 cpus   1 limit   900.0 pass bash    355 s in  39 calls, top [220, 66, 11], never returned 1
+  schemelike-metacircular-eval     r1 cpus   1 limit  2400.0 pass bash    535 s in   8 calls, top [497, 29, 8], never returned 1
+  schemelike-metacircular-eval     r2 cpus   1 limit  2400.0 pass bash   1927 s in  11 calls, top [786, 720, 418], never returned 1
+  schemelike-metacircular-eval     r3 cpus   1 limit  2400.0 pass bash   2167 s in   7 calls, top [1800, 349, 18], never returned 1

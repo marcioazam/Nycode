@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Cycle 38 (H-N17): the candidate texts of the block that goes right after the request, in the first user message, and their size in tokens.
+Texts, prediction and rule: 2026-12-22-ciclo-38-bloco-junto-do-pedido.md. Usage: blocks.py --count  (one 1-token request per text)"""
+
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+DEFECT = "If a file you were given has a defect in your way, fix it there instead of working around it, and say so, unless the request forbids it."
+SETTING = "If a library has a setting for your kind of input, use it even if the request does not mention it."
+PATHS = "Start a program that you leave running with full paths, as the request writes them."
+TEST = ("Before you finish, test what you deliver as its user will: from its final place, on the given data as it is, one check per rule of the "
+        "request, one input just outside each list of accepted forms.")  # fmt: skip
+
+
+# HEADLESS_VERIFY of H-N8 (#662)
+VERIFY = ("Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for "
+          "each list of accepted forms one input just outside the list, which must be rejected.")  # fmt: skip
+CLEAN = ("Then delete what your own runs left behind (output files, test data, processes), unless the request asks for it: the user's first run must "
+         "start clean.")  # fmt: skip
+
+
+# third wording (20:56): h8d deleted a directory that held the user's files in 1 of 6 runs of `user-files`
+CLEAN_NAMED = ("Then delete, by name, the output files, test data and processes that your own runs created, unless the request asks for them; never a whole "
+               "directory, nor anything that was there before you. The user's first run must start clean.")  # fmt: skip
+
+
+# VERIFY with what TEST adds: the check runs on what is delivered, as its user will use it (20:59)
+VERIFY_AS_USER = VERIFY.replace("check the result against the request line by line", "check the result as its user will use it, from its final place and on the "
+                                "given data as it is, against the request line by line")  # fmt: skip
+assert VERIFY_AS_USER != VERIFY
+
+
+def wrap(lines: list[str]) -> str:
+    return "<system-reminder>\n" + "\n".join(f"- {x}" for x in lines) + "\n</system-reminder>"
+
+
+# second wording of SETTING (cycle 38, 19:50): tied to the moment, as the note of H-N13, since the first one had no effect inside the block
+ARGUMENT = ("When a library call needs an argument you did not expect, read what it does before you choose a value, and set whatever describes your "
+            "kind of input, even if the request does not mention it.")  # fmt: skip
+BLOCKS = {
+    "none": "",
+    "k1": wrap([DEFECT, SETTING, PATHS, TEST]),
+    "k2": wrap([DEFECT, PATHS, TEST]),
+    "k3": wrap([DEFECT, ARGUMENT, PATHS, TEST]),
+    "t1": wrap([TEST]),
+    "h8": wrap([VERIFY]),
+    "h8c": wrap([f"{VERIFY} {CLEAN}"]),
+    "t1c": wrap([f"{TEST} {CLEAN}"]),
+    "h8d": wrap([f"{VERIFY} {CLEAN.replace('Then delete', 'End the last check by deleting')}"]),
+    "clean": wrap([CLEAN.replace("Then delete", "Before the final reply, delete")]),
+    "h8e": wrap([f"{VERIFY} {CLEAN_NAMED}"]),
+    "v2e": wrap([f"{VERIFY_AS_USER} {CLEAN_NAMED}"]),
+    # the text of ../cycle37/start-emu.py that passed mteb-retrieve in 10 of 10 next to the request
+    "s3": wrap(["When a call fails because it needs an argument you did not expect, read what that argument does before you choose its value: a placeholder "
+                "can give a wrong result without an error. If the library has a setting for your kind of input, use it even when the task does not "
+                "mention it."]),  # fmt: skip
+}
+
+
+def block(name: str) -> list[dict]:
+    """The block after the request; nothing for an arm `<name>-sys`, whose sentences go in the system prompt."""
+    return [{"type": "text", "text": BLOCKS[name]}] if BLOCKS.get(name) else []
+
+
+def in_rules(system: list[dict], name: str) -> list[dict]:
+    """The system prompt of an arm `<name>-sys`: the same sentences as the last lines of <rules>."""
+    if not name.endswith("-sys"):
+        return system
+    lines = BLOCKS[name.removesuffix("-sys")].removeprefix("<system-reminder>\n").removesuffix("\n</system-reminder>")
+    assert lines.startswith("- ") and sum(b["text"].count("\n</rules>") for b in system) == 1
+    return [{**b, "text": b["text"].replace("\n</rules>", f"\n{lines}\n</rules>")} for b in system]
+
+
+def count() -> int:
+    sys.path.insert(0, str(T18 / "emu"))
+    import emu  # noqa: PLC0415 -- only this command talks to the API
+
+    params, headers, system, tools = emu.template(emu.parse_config("nycode"))
+    tok, base = emu.token(), 0
+    texts = {**BLOCKS, "k2-sys": "", "defect": wrap([DEFECT]), "setting": wrap([SETTING]), "paths": wrap([PATHS]), "test": wrap([TEST])}
+    for name, text in texts.items():
+        content = [{"type": "text", "text": "Write the word ok to /app/a.txt."}] + ([{"type": "text", "text": text}] if text else [])
+        body = {**params, "system": in_rules(system, name), "tools": tools, "messages": [{"role": "user", "content": content}, emu.MARKER], "max_tokens": 1}
+        body.pop("thinking", None)
+        _b, _s, u = emu.call_api(body, headers, tok)
+        size = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+        base = base or size
+        print(f"{name:8} {len(text):4} characters, {size - base:+4d} tokens (request of {size})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(count() if sys.argv[1:] == ["--count"] else print(__doc__))

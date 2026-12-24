@@ -1,0 +1,9 @@
+[
+ {"id": "cc-39945", "url": "https://github.com/anthropics/claude-code/issues/39945", "quote": "only showed the last 3 lines"},
+ {"id": "cc-104504", "url": "https://github.com/anthropics/claude-code/issues/104504", "quote": "1,514 of 2,084 test runs (73%) were piped through"},
+ {"id": "agent-trace-790", "url": "https://github.com/Siddhant-K-code/agent-trace/issues/790", "quote": "216 of 220 full-suite runs were piped into"},
+ {"id": "codex-cookbook", "url": "https://developers.openai.com/cookbook/examples/codex/secure_quality_gitlab", "quote": "CODEX_RC=${PIPESTATUS[0]}"},
+ {"id": "bash-pipelines", "url": "https://www.gnu.org/software/bash/manual/html_node/Pipelines.html", "quote": "The exit status of a pipeline is the exit status of the last command in the pipeline, unless the pipefail option is enabled"},
+ {"id": "bash-exit-status", "url": "https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html", "quote": "When a command terminates on a fatal signal whose number is N, Bash uses the value 128+N as the exit status"},
+ {"id": "bash-debug-trap", "url": "https://www.gnu.org/software/bash/manual/html_node/Bourne-Shell-Builtins.html", "quote": "is executed before every simple command"}
+]

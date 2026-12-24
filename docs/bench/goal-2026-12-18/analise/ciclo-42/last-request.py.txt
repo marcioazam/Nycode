@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Cycle 42 (2026-12-23; read-only, exploratory): what the last model request of a Nycode run costs besides the reply it returns: its input side (cache read,
+cache write, input), as a share of the cost of the run, when the message before it was a tool call. Round (i), internal suites and TB 2.1; `ok` = the last
+command ended with exit code 0. Usage: last-request.py"""
+import collections, json, statistics
+from pathlib import Path
+
+B = Path.home() / ".local/state/bench"
+P = {"input": 2e-6, "cacheWrite": 2.5e-6, "cacheRead": 0.1e-6, "output": 10e-6}
+
+
+def side(u: dict) -> float:
+    return sum(u.get(k, 0) * P[k] for k in ("input", "cacheWrite", "cacheRead"))
+
+
+def run(lines) -> dict | None:
+    msgs, results = [], {}
+    for line in lines:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        m = e.get("message") if e.get("type") in ("message", "message_end") else None
+        if not isinstance(m, dict):
+            continue
+        if m.get("role") == "assistant" and (m.get("usage") or {}).get("output"):
+            msgs.append(m)
+        elif m.get("role") == "toolResult":
+            results[m.get("toolCallId")] = bool(m.get("isError"))
+    if len(msgs) < 2:
+        return None
+    last, prev = msgs[-1], msgs[-2]
+    calls = [b for b in prev["content"] if b.get("type") == "toolCall"]
+    if any(b.get("type") == "toolCall" for b in last["content"]) or not calls:
+        return None
+    total = sum(side(m["usage"]) + m["usage"].get("output", 0) * P["output"] for m in msgs)
+    return {"n": len(msgs), "total": total, "last_in": side(last["usage"]), "last_out": last["usage"].get("output", 0) * P["output"],
+            "ok": not any(results.get(c.get("id"), False) for c in calls), "write": last["usage"].get("cacheWrite", 0)}
+
+
+def show(name: str, rows: list[dict]) -> None:
+    s = lambda k: sum(r[k] for r in rows)  # noqa: E731
+    ok = [r for r in rows if r["ok"]]
+    print(f"{name:10} runs {len(rows):4}  US$/run {s('total') / len(rows):.4f}  requests {statistics.median(r['n'] for r in rows):.0f} (median)  "
+          f"input side of the last request US$ {s('last_in') / len(rows):.4f} = {s('last_in') / s('total'):.1%} of the cost (median run {statistics.median(r['last_in'] / r['total'] for r in rows):.1%}), "
+          f"its reply {s('last_out') / s('total'):.1%}; last command ok in {len(ok)}")
+
+
+INT = B / "g18-round-i-int-7423f7fe2fa2/nycode"
+allint = []
+for g in ("s1-sec", "s4", "s5", "s8", "s9", "s11"):
+    rows = [x for f in sorted((INT / g / "artifacts").glob("*.agent.out")) if "resume-backups" not in f.parts for x in [run(open(f, errors="replace"))] if x]
+    if rows:
+        show(g, rows)
+    allint += rows
+show("internals", allint)
+tb = []
+for r in map(json.loads, (B / "g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl").read_text().splitlines()):
+    fs = sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl"))
+    if fs and (x := run(open(fs[-1], errors="replace"))):
+        tb.append(x)
+show("TB 2.1", tb)

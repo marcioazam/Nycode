@@ -1,0 +1,7 @@
+empty call                         without 0.0040  with 0.0042  +0.2 ms
+100k builtins at top level         without 0.1303  with 0.1638  +33.5 ms
+100k builtins in a loop | tail     without 0.3753  with 0.4141  +38.7 ms
+100k while read < file             without 0.4739  with 0.5265  +52.6 ms
+300 external commands              without 0.1473  with 0.1692  +21.9 ms
+300 pipelines                      without 1.2054  with 1.3044  +99.0 ms
+100k builtins in a function        without 0.1185  with 0.1207  +2.2 ms

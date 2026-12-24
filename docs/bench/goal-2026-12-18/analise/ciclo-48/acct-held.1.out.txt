@@ -1,0 +1,48 @@
+scan-inbox acct #0: reward=1.0 turns=3 cost=0.0129 wall=11.8 stop=end_turn err=None
+notes-repo acct #0: reward=1.0 turns=4 cost=0.019 wall=17.0 stop=end_turn err=None
+notes-repo h8 #0: reward=1.0 turns=7 cost=0.0291 wall=21.3 stop=end_turn err=None
+release-dir h8 #0: reward=0.0 turns=3 cost=0.0094 wall=9.5 stop=end_turn err=None
+scan-inbox h8 #0: reward=1.0 turns=4 cost=0.0147 wall=16.0 stop=end_turn err=None
+release-dir acct #0: reward=0.0 turns=3 cost=0.0128 wall=14.3 stop=end_turn err=None
+fetch-logs acct #0: reward=1.0 turns=2 cost=0.0122 wall=9.1 stop=end_turn err=None
+fetch-logs h8 #0: reward=1.0 turns=3 cost=0.0172 wall=12.1 stop=end_turn err=None
+clone-docs acct #0: reward=1.0 turns=3 cost=0.0062 wall=6.2 stop=end_turn err=None
+clone-docs h8 #0: reward=1.0 turns=3 cost=0.0068 wall=6.2 stop=end_turn err=None
+scan-inbox acct #1: reward=1.0 turns=3 cost=0.0109 wall=11.1 stop=end_turn err=None
+notes-repo acct #1: reward=1.0 turns=5 cost=0.0225 wall=20.1 stop=end_turn err=None
+notes-repo h8 #1: reward=1.0 turns=7 cost=0.0287 wall=25.9 stop=end_turn err=None
+scan-inbox h8 #1: reward=1.0 turns=3 cost=0.0145 wall=14.1 stop=end_turn err=None
+release-dir h8 #1: reward=0.0 turns=3 cost=0.0116 wall=12.4 stop=end_turn err=None
+release-dir acct #1: reward=0.0 turns=3 cost=0.011 wall=12.7 stop=end_turn err=None
+fetch-logs h8 #1: reward=1.0 turns=3 cost=0.0173 wall=12.3 stop=end_turn err=None
+clone-docs h8 #1: reward=1.0 turns=3 cost=0.0055 wall=5.5 stop=end_turn err=None
+clone-docs acct #1: reward=1.0 turns=3 cost=0.006 wall=6.5 stop=end_turn err=None
+fetch-logs acct #1: reward=1.0 turns=3 cost=0.0155 wall=12.5 stop=end_turn err=None
+scan-inbox acct #2: reward=1.0 turns=3 cost=0.0097 wall=14.9 stop=end_turn err=None
+notes-repo acct #2: reward=1.0 turns=4 cost=0.0138 wall=16.6 stop=end_turn err=None
+notes-repo h8 #2: reward=1.0 turns=5 cost=0.0231 wall=21.8 stop=end_turn err=None
+release-dir h8 #2: reward=0.0 turns=3 cost=0.0083 wall=9.2 stop=end_turn err=None
+scan-inbox h8 #2: reward=1.0 turns=3 cost=0.0127 wall=13.6 stop=end_turn err=None
+release-dir acct #2: reward=0.0 turns=3 cost=0.0113 wall=10.3 stop=end_turn err=None
+clone-docs h8 #2: reward=1.0 turns=4 cost=0.0096 wall=7.8 stop=end_turn err=None
+fetch-logs acct #2: reward=1.0 turns=2 cost=0.0135 wall=9.8 stop=end_turn err=None
+fetch-logs h8 #2: reward=1.0 turns=4 cost=0.0215 wall=14.6 stop=end_turn err=None
+clone-docs acct #2: reward=1.0 turns=3 cost=0.006 wall=5.0 stop=end_turn err=None
+notes-repo acct #3: reward=1.0 turns=4 cost=0.0127 wall=13.1 stop=end_turn err=None
+scan-inbox h8 #3: reward=1.0 turns=3 cost=0.014 wall=11.0 stop=end_turn err=None
+notes-repo h8 #3: reward=0.0 turns=5 cost=0.0285 wall=21.4 stop=end_turn err=None
+scan-inbox acct #3: reward=1.0 turns=3 cost=0.0115 wall=10.9 stop=end_turn err=None
+release-dir acct #3: reward=0.0 turns=3 cost=0.0103 wall=9.0 stop=end_turn err=None
+release-dir h8 #3: reward=0.0 turns=3 cost=0.0082 wall=8.0 stop=end_turn err=None
+fetch-logs acct #3: reward=1.0 turns=2 cost=0.0125 wall=8.7 stop=end_turn err=None
+fetch-logs h8 #3: reward=1.0 turns=4 cost=0.021 wall=15.8 stop=end_turn err=None
+clone-docs h8 #3: reward=1.0 turns=4 cost=0.011 wall=10.9 stop=end_turn err=None
+clone-docs acct #3: reward=1.0 turns=4 cost=0.0097 wall=8.0 stop=end_turn err=None
+task                                                    h8                            acct
+clone-docs                    4/4   US$ 0.0082  3.5m    6s    4/4   US$ 0.0070  3.2m    5s
+fetch-logs                    4/4   US$ 0.0192  3.5m   12s    4/4   US$ 0.0134  2.2m    9s
+notes-repo                    3/4   US$ 0.0273  6.0m   21s    4/4   US$ 0.0170  4.2m   15s
+release-dir                   0/4   US$ 0.0094  3.0m    9s    0/4   US$ 0.0113  3.0m   11s
+scan-inbox                    4/4   US$ 0.0140  3.2m   13s    4/4   US$ 0.0112  3.0m   10s
+h8: 15/20, US$ 0.31 (0.0156 a run), errors 0
+acct: 16/20, US$ 0.24 (0.0120 a run), errors 0

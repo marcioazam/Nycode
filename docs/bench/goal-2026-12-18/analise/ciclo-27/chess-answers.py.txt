@@ -1,0 +1,20 @@
+"""chess-best-move: the last text written to move.txt and pass; count."""
+import json, re
+from collections import defaultdict, Counter
+runs = defaultdict(list)
+for line in open("/tmp/goal18/c27/calls.jsonl"):
+    c = json.loads(line)
+    if c["task"] == "chess-best-move":
+        runs[c["r"]].append(c)
+ans = Counter()
+for r, cs in runs.items():
+    cs.sort(key=lambda c: c["i"])
+    last = None
+    for c in cs:
+        a = c["args"] or {}
+        s = str(a.get("command") or "") if c["name"] == "bash" else str(a.get("content") or "") if "move.txt" in str(a.get("path") or "") else ""
+        if "move.txt" in s or (c["name"] != "bash" and s):
+            m = re.findall(r"\b[a-h][1-8][a-h][1-8][qrbn]?\b", s)
+            if m: last = tuple(sorted(set(m)))
+    ans[(int(cs[0]["ok"]), last)] += 1
+for k, v in ans.most_common(): print(v, k)

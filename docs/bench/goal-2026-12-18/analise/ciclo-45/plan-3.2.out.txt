@@ -1,0 +1,4 @@
+task                                                   ft2                             ft4
+plan-people-store-v2         19/20  US$ 0.0411  3.9m   24s   20/20  US$ 0.0412  3.9m   26s
+ft2: 19/20, US$ 0.82 (0.0411 a run), errors 0
+ft4: 20/20, US$ 0.82 (0.0412 a run), errors 0

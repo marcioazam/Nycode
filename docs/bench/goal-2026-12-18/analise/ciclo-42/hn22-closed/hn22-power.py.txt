@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B: probability of the accuracy condition (P(delta > 0) >= 0.80 in the bootstrap of the two R tasks, k = 20 runs per
+arm and task), exact, for a few pairs of rates. The vetoes are the ones of H-N8 (hn8-ab-prereg.md, "Poder"). Usage: hn22-power.py"""
+
+import numpy as np
+from math import comb
+
+K = 20
+
+
+def pmf(k: int, p: float) -> np.ndarray:
+    return np.array([comb(k, i) * p**i * (1 - p) ** (k - i) for i in range(k + 1)])
+
+
+# the bootstrap distribution of the sum of passes, for every pair of counts of the two tasks
+BOOT = np.array([np.convolve(pmf(K, a / K), pmf(K, b / K)) for a in range(K + 1) for b in range(K + 1)])
+LESS = np.concatenate([np.zeros((len(BOOT), 1)), np.cumsum(BOOT, axis=1)[:, :-1]], axis=1)  # P(sum* < x)
+ADOPT = (BOOT @ LESS.T) >= 0.80  # [treatment, control]
+CASES = [("prevista", (0.65, 0.98), (0.95, 0.98)), ("metade do ganho", (0.65, 0.82), (0.95, 0.95)), ("ganho em uma, perda na outra", (0.65, 0.98), (0.95, 0.75)),
+         ("sem efeito", (0.65, 0.65), (0.95, 0.95)), ("dano", (0.65, 0.50), (0.95, 0.90))]  # fmt: skip
+print("| caso | `plan-people-store-v2` | `multi-timekit` | P(condição 1) |\n|---|---|---|---|")
+for name, (c1, t1), (c2, t2) in CASES:
+    c = np.outer(pmf(K, c1), pmf(K, c2)).ravel()
+    t = np.outer(pmf(K, t1), pmf(K, t2)).ravel()
+    print(f"| {name} | {c1:.2f} → {t1:.2f} | {c2:.2f} → {t2:.2f} | {t @ ADOPT @ c:.3f} |".replace(".", ","))

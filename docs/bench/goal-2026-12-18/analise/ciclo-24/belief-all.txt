@@ -1,0 +1,8 @@
+task, arm kind: trials (pass) | says 24 cores (pass, timeouts) | finds the quota (pass)
+  feal-linear-cryptanalysis          nycode   42 (26) |  14 (3, 11) |   2 (1)
+  train-fasttext                     nycode   42 (4) |   5 (0, 2) |   0 (0)
+  install-windows-3.11               nycode   42 (9) |   3 (1, 0) |   0 (0)
+  extract-moves-from-video           nycode   42 (8) |   2 (1, 1) |   0 (0)
+  feal-linear-cryptanalysis          pi        4 (2) |   2 (0, 2) |   0 (0)
+  crack-7z-hash                      nycode   42 (42) |   1 (1, 0) |   0 (0)
+  install-windows-3.11               pi        4 (1) |   1 (0, 0) |   0 (0)

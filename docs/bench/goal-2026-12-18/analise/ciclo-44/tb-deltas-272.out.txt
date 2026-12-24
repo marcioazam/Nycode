@@ -1,0 +1,12 @@
+TB T+0.0272 shrink k=8: cc acc 0.445  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.445
+TB T+0.0272 shrink k=12: cc acc 0.535  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.535
+TB T+0.0272 shrink k=16: cc acc 0.588  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.588
+TB T+0.045 shrink k=8: cc acc 0.660  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.660
+TB T+0.045 shrink k=12: cc acc 0.760  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.760
+TB T+0.045 shrink k=16: cc acc 0.860  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.860
+TB T+0.0272 noshrink k=8: cc acc 0.777  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.777
+TB T+0.0272 noshrink k=12: cc acc 0.875  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.875
+TB T+0.0272 noshrink k=16: cc acc 0.925  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.925
+TB T+0.045 noshrink k=8: cc acc 0.993  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.993
+TB T+0.045 noshrink k=12: cc acc 0.995  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.995
+TB T+0.045 noshrink k=16: cc acc 1.000  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 1.000

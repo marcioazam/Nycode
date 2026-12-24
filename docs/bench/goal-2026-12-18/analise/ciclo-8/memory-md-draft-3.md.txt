@@ -1,0 +1,12 @@
+Draft (record PR): new entry for docs/MEMORY.md, in its format (area ci/tests, 2026-12-22). Lines <= 120 chars; check the entry limit.
+
+- Teste que passa na máquina calma e cai no gate com a máquina cheia: quase sempre um limite curto (até 10 s) ou uma
+  medida de parede em volta de um processo de verdade. A partida da CLI pelo fonte leva mais de 10 s com carga 80. Não
+  repita o gate: rode os arquivos suspeitos com ~17% de um processador por worker
+  (`systemd-run --user --scope -p CPUQuota=400% -- node node_modules/vitest/dist/cli.js --run --maxWorkers=24 …`), que
+  reproduz a queda em minutos. Conserto: o limite vira só guarda contra travamento (25 s), "voltou antes de terminar" se
+  prova com um arquivo que só o teste cria, e "é rápido" se mede em tempo de CPU (`process.cpuUsage()`). Em 2026-12-22,
+  391 arquivos da `coding-agent` e os pacotes vitest inteiros passaram assim, depois de quatro consertos (#PR_HN13).
+- `timeout N cmd` põe o filho noutro grupo de processos: um sinal ao grupo do shell não chega nele. Interromper o `-p`
+  com um desses em primeiro plano deixa o programa vivo até o limite dele. Para parar tudo, a lista de pids da árvore
+  (`bash-timeout.ts`, `To stop it: kill …`).

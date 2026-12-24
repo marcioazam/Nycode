@@ -1,0 +1,20 @@
+fee-table date #1: reward=1.0 turns=4 cost=0.013 wall=12.0 stop=end_turn err=None
+fee-table h8 #0: reward=0.0 turns=4 cost=0.0097 wall=12.1 stop=end_turn err=None
+fee-table date #0: reward=1.0 turns=4 cost=0.013 wall=12.3 stop=end_turn err=None
+fee-table h8 #1: reward=0.0 turns=4 cost=0.0099 wall=10.6 stop=end_turn err=None
+fee-table h8 #2: reward=0.0 turns=4 cost=0.0101 wall=10.3 stop=end_turn err=None
+fee-table date #2: reward=1.0 turns=4 cost=0.0129 wall=11.3 stop=end_turn err=None
+fee-table date #3: reward=1.0 turns=4 cost=0.0118 wall=13.4 stop=end_turn err=None
+fee-table h8 #4: reward=1.0 turns=5 cost=0.0139 wall=12.7 stop=end_turn err=None
+fee-table h8 #3: reward=1.0 turns=5 cost=0.0138 wall=13.5 stop=end_turn err=None
+maintainers h8 #5: reward=1.0 turns=4 cost=0.0105 wall=7.6 stop=end_turn err=None
+maintainers date #5: reward=1.0 turns=4 cost=0.0104 wall=9.0 stop=end_turn err=None
+fee-table date #4: reward=1.0 turns=4 cost=0.0132 wall=10.8 stop=end_turn err=None
+best-tool h8 #5: reward=0.0 turns=4 cost=0.0059 wall=7.3 stop=end_turn err=None
+best-tool date #5: reward=1.0 turns=4 cost=0.0108 wall=8.8 stop=end_turn err=None
+task                                                    h8                            date
+best-tool                     0/7   US$ 0.0063  4.0m    6s    7/7   US$ 0.0108  4.3m    9s
+fee-table                     2/6   US$ 0.0113  4.3m    9s    6/6   US$ 0.0126  4.0m   10s
+maintainers                   7/7   US$ 0.0108  4.3m    8s    7/7   US$ 0.0099  4.0m    8s
+h8: 9/20, US$ 0.19 (0.0094 a run), errors 0
+date: 20/20, US$ 0.22 (0.0110 a run), errors 0

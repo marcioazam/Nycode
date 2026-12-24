@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Cycle 39 (H-N18): the end of the stored make-doom-for-mips runs of cycle 36 (13 kept containers whose run ended with an answer), continued with
+the reminder of H-N1' as it is (`current`) or with the list of the files that did not exist before the run (`facts`), then the official
+verifier. The list: absolute paths written in the request or in the run's own bash commands that exist now and not in the image of the task
+(Nycode would look at each path before the first command that names it). Both arms have the wait piece of ../cycle38/doom-emu.py (wait2), 1
+CPU, and the time that the run had left of the limit of the task. Texts, prediction and rule: 2026-12-22-ciclo-39-o-que-a-execucao-criou.md.
+Usage: tail-emu.py --label <name> [--arms current,facts] [--jobs 4] [--dry]   |   tail-emu.py --read <label>"""
+
+import argparse
+import copy
+import importlib.util
+import json
+import random
+import re
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+R = HERE.parent
+TASK, IMAGE, LIMIT = "make-doom-for-mips", "alexgshaw/make-doom-for-mips:20251031", 900.0
+SEED, CAP = 20270121, 12
+
+
+def load(name: str, file: Path):
+    spec = importlib.util.spec_from_file_location(name, file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+doom = load("doom_emu", R / "cycle38/doom-emu.py")
+br = load("branch_emu", R / "cycle35/branch-emu.py")
+emu = br.emu = doom.emu  # the emulator with the wait piece, in the loop of branch-emu.py
+CURRENT = br.fp.TEXTS["current"]
+FACTS = (" These files did not exist before your run: {files}. When your checks are done, delete by name the ones that only they needed, so that the "
+         "first real use starts clean; keep what the task asks for.")  # fmt: skip
+ANCHOR = " This does not override a safety decision you made."
+assert CURRENT.count(ANCHOR) == 1
+PATH = re.compile(r"(?<![\w./~$*-])/(?:[\w.+@-]+/)*[\w.+@-]*[\w+@-]")
+LOCK = threading.Lock()
+
+
+# kept image -> run: the order of the commits, and the files that only one run created (checked on 2026-12-22 21:45)
+KEPT = {
+    "control-1": "f8e397fc62", "wait-0": "52a002d79a", "wait-2": "fb3ed73417", "both-1": "42cb4799d6", "wait-1": "ad077fb9b0", "both-2": "fd723d225f",
+    "control-3": "834f1554f4", "wait-3": "365280f9b8", "both-3": "533a465d50", "both-4": "13925f6e35", "wait-4": "556d575219", "both-5": "2103dfe9c6",
+    "wait-5": "6a44fd23e9",
+}  # fmt: skip
+
+
+def states() -> list[dict]:
+    d, out = R / "cycle36/out/doom-2", []
+    for r in map(json.loads, (d / "results.jsonl").read_text().splitlines()):
+        run = f"{r['config']}-{r['i']}"
+        if run in KEPT:
+            assert r["stop"] == "end_turn"
+            messages = json.loads((d / "transcripts" / f"{TASK}-{run}.json").read_text())
+            out.append({"run": run, "image": f"g18c36:g18emu-{KEPT[run]}", "used": r["agent_s"], "before": r["reward"], "messages": messages})
+    assert len(out) == len(KEPT)
+    return out
+
+
+def new_paths(state: dict) -> list[str]:
+    texts = [b["text"] for b in state["messages"][0]["content"]]
+    texts += [str(b["input"].get("command") or "") for m in state["messages"] if m["role"] == "assistant" for b in m["content"] if b.get("type") == "tool_use"]
+    named = sorted({p for t in texts for p in PATH.findall(t)})
+    test = 'while read -r p; do [ -f "$p" ] && echo "$p"; [ -d "$p" ] && echo "$p/"; done; true'
+
+    def there(image: str) -> set[str]:
+        run = ["docker", "run", "--rm", "-i", "--entrypoint", "", image, "bash", "-c", test]
+        return set(subprocess.run(run, input="\n".join(named) + "\n", check=True, capture_output=True, text=True, timeout=120).stdout.split())
+
+    new = there(state["image"]) - there(IMAGE)
+    top = sorted(p for p in new if "/nycode-bg-" not in p and not any(p != q and q.endswith("/") and p.startswith(q) for q in new))
+    return top[:CAP] + ([f"and {len(top) - CAP} more"] if len(top) > CAP else [])
+
+
+def text(arm: str, files: list[str]) -> str:
+    return CURRENT if arm == "current" or not files else CURRENT.replace(ANCHOR, FACTS.format(files=", ".join(files)) + ANCHOR)
+
+
+def one(state: dict, arm: str, tok: str, out: Path) -> None:
+    tdir = next((emu.TASKS / TASK).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    task["environment"]["docker_image"] = state["image"]
+    cfg = {**emu.parse_config("nycode"), "name": arm, **doom.ARMS["wait2-h8c"], "rules": "none"}
+    files = new_paths(state)
+    rec = {"run": state["run"], "arm": arm, "before": state["before"], "files": files, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "_tok": tok}
+    box = br.new_box(task)
+    try:
+        box.sh("rm -rf /tests /logs/verifier", 60)
+        branch = [*copy.deepcopy(state["messages"]), {"role": "user", "content": [{"type": "text", "text": text(arm, files)}]}]
+        br.drive(box, branch, cfg, rec, max(30.0, LIMIT - state["used"]))
+        rec["frame_left"] = box.sh("test -e /tmp/frame.bmp", 30)[0] == 0
+        rec["works"] = box.sh("test -s /app/doomgeneric_mips", 30)[0] == 0
+        br.verify(box, tdir, task, rec)
+    finally:
+        box.close()
+    rec.pop("_tok")
+    with LOCK:
+        (out / "transcripts").mkdir(exist_ok=True)
+        (out / "transcripts" / f"{state['run']}-{arm}.json").write_text(json.dumps(branch[len(state["messages"]) :], ensure_ascii=False))
+        with (out / "results.jsonl").open("a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        print(f"{state['run']} {arm}: reward={rec['reward']} frame_left={rec['frame_left']} stop={rec['stop']} turns={rec['turns']} s={rec['agent_s']} US$ {rec['cost']:.3f}", flush=True)
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for arm in sorted({r["arm"] for r in rows}):
+        rs = [r for r in rows if r["arm"] == arm]
+        n = len(rs)
+        print(f"{arm:8} pass {sum(r['reward'] >= 1 for r in rs)}/{n} (before the reminder {sum(r['before'] >= 1 for r in rs)}), frame left {sum(r['frame_left'] for r in rs)}, "
+              f"out of time {sum(r['stop'] == 'agent_timeout' for r in rs)}, {sum(r['turns'] for r in rs) / n:.1f} messages, {sum(r['agent_s'] for r in rs) / n:.0f} s, "
+              f"US$ {sum(r['cost'] for r in rs) / n:.3f}")  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--arms", default="current,facts")
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--dry", action="store_true")
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    sts = states()
+    if a.dry:
+        for s in sts:
+            print(s["run"], s["image"], f"{s['used']:.0f} s used, before {s['before']}", new_paths(s))
+        print("\n" + text("facts", new_paths(sts[0])))
+        return 0
+    f = out / "results.jsonl"
+    done = {(r["run"], r["arm"]) for r in map(json.loads, f.read_text().splitlines())} if f.is_file() else set()
+    rng, tok = random.Random(SEED), emu.token()
+    plan = [(s, arm) for s in sts for arm in rng.sample(a.arms.split(","), len(a.arms.split(","))) if (s["run"], arm) not in done]
+
+    def job(item) -> None:
+        while subprocess.run(["bash", str(br.MEASURING)], capture_output=True, check=False).returncode == 0:
+            time.sleep(60)
+        one(item[0], item[1], tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        bad = [str(x.exception())[:300] for x in [ex.submit(job, p) for p in plan] if x.exception()]
+    print(len(bad), "failed", *bad[:3], sep="\n")
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

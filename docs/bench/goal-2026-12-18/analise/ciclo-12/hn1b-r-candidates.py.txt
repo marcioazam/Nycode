@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Cycle 12 (read-only, exploratory): candidate R for the H-N1' A/B. Round (i) Nycode TB per task: passes of 4,
+median agent steps, share of runs with >= T steps (the gate fires), mean cost; lists the tasks with room to gain
+(passes < 4) where the gate fires in at least half of the runs, and the count of failures they hold.
+Usage: hn1b-r-candidates.py <round (i) TB dir> [T]"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T = int(sys.argv[2]) if len(sys.argv) > 2 else 6
+D2 = {"chess-best-move", "configure-git-webserver", "custom-memory-heap-crash", "dna-insert",
+      "large-scale-text-editing", "largest-eigenval", "overfull-hbox", "polyglot-c-py", "query-optimize",
+      "raman-fitting", "video-processing"}  # fmt: skip
+per = defaultdict(list)
+for line in (Path(sys.argv[1]) / "arms" / "nycode" / "runs.jsonl").open():
+    r = json.loads(line)
+    try:
+        st = json.loads((Path(r["trial_dir"]) / "agent" / "trajectory.json").read_text())["steps"]
+    except (OSError, ValueError, KeyError):
+        continue
+    n = sum(1 for s in st if s.get("source") == "agent")
+    per[str(r["task_id"]).split("/")[-1]].append(
+        (n, bool(r.get("passed")), float(r.get("cost_usd") or 0.0), not r.get("passed") and r.get("error") is None)
+    )
+sel, fails_sel, fails_all, answered_sel = [], 0, 0, 0
+print(f"{'task':34} pass  med_steps fire  cost   answered_fails D2")
+for t in sorted(per):
+    v = per[t]
+    p = sum(x[1] for x in v)
+    fails_all += len(v) - p
+    fire = sum(x[0] >= T for x in v) / len(v)
+    if p < len(v) and fire >= 0.5:
+        sel.append(t)
+        fails_sel += len(v) - p
+        answered_sel += sum(x[3] for x in v)
+        print(f"{t:34} {p}/{len(v)}  {statistics.median(x[0] for x in v):6.1f}  {fire:4.2f} "
+              f"{statistics.mean(x[2] for x in v):6.3f}  {sum(x[3] for x in v):14} {'D2' if t in D2 else ''}")  # fmt: skip
+print(f"T {T}: {len(sel)} tasks with room and the gate firing in >= half the runs; failures {fails_sel}/{fails_all} "
+      f"({answered_sel} with a final answer, no error); D2 overlap {len(set(sel) & D2)}")  # fmt: skip

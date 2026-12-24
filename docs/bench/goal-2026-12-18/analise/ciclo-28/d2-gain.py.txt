@@ -1,0 +1,43 @@
+"""Cycle 28 (read-only): where the gain of the D2 screen came from, by task and by the number of model messages before the first final
+answer (both arms: in the control that is the whole run). Counts only. Usage: d2-gain.py <D2 dir>"""
+
+import importlib.util
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("g1b", T18 / "hn1b-ab-guards.py")
+assert spec and spec.loader
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+root = Path(sys.argv[1])
+
+
+def first_answer(entries: list[dict]) -> int | None:
+    n = 0
+    for e in entries:
+        m = e.get("message") or {}
+        if m.get("role") == "assistant":
+            n += 1
+            if m.get("stopReason") == "stop" and not any(b.get("type") == "toolCall" for b in m["content"] if isinstance(b, dict)):
+                return n
+    return None
+
+
+by: dict[str, dict[str, list[tuple[int, bool]]]] = defaultdict(lambda: defaultdict(list))
+for arm in ("nycode", "nycode-verify-reminder"):
+    for line in (root / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        by[r["task_id"].split("/")[-1]][arm].append((first_answer(g.entries_of(Path(r["trial_dir"])) or []) or 0, bool(r["passed"])))
+print("messages before the first answer, P pass F fail; control | reminder")
+for t, v in sorted(by.items()):
+    cells = [" ".join(f"{n}{'P' if ok else 'F'}" for n, ok in sorted(v[a])) for a in ("nycode", "nycode-verify-reminder")]
+    print(f"  {t:28} {cells[0]:20} | {cells[1]}")
+for lo, hi in ((0, 6), (6, 8), (8, 99)):
+    out = []
+    for a in ("nycode", "nycode-verify-reminder"):
+        x = [ok for v in by.values() for n, ok in v[a] if lo <= n < hi]
+        out.append(f"{sum(x)}/{len(x)}")
+    print(f"{lo}-{hi - 1} messages: control {out[0]}, reminder {out[1]}")

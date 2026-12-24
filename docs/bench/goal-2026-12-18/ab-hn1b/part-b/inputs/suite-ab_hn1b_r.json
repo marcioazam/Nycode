@@ -1,0 +1,32 @@
+{
+  "suite": "ab_hn1b_r",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 6,
+  "tasks": [
+    "terminal-bench/dna-insert",
+    "terminal-bench/make-doom-for-mips",
+    "terminal-bench/mteb-leaderboard",
+    "terminal-bench/raman-fitting",
+    "terminal-bench/train-fasttext",
+    "terminal-bench/video-processing"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/dna-insert": "dna",
+    "terminal-bench/make-doom-for-mips": "make",
+    "terminal-bench/mteb-leaderboard": "mteb",
+    "terminal-bench/raman-fitting": "raman",
+    "terminal-bench/train-fasttext": "train",
+    "terminal-bench/video-processing": "video"
+  },
+  "image_digests": {
+    "terminal-bench/dna-insert": "alexgshaw/dna-insert@sha256:4dd8760694e355de85ecf03605cb487ccdb33322f6afad513d2920829baa33b2",
+    "terminal-bench/make-doom-for-mips": "alexgshaw/make-doom-for-mips@sha256:80a9459f1b94b692ea8346f68e6b864f6c4d984fbdf6ffd68ad332308300c2ec",
+    "terminal-bench/mteb-leaderboard": "alexgshaw/mteb-leaderboard@sha256:ddb76d0c81320e5fa091f0029ed2d7ca318316d812f0494d79b5890dcb081644",
+    "terminal-bench/raman-fitting": "alexgshaw/raman-fitting@sha256:401fa95d5d491f44a473eda9d2c52930f9565cc889c796eabcb6e20fec26852e",
+    "terminal-bench/train-fasttext": "alexgshaw/train-fasttext@sha256:3c77da9617e7fa577de04aef73fb1ac3114be32d7ffef72609c83929d842b157",
+    "terminal-bench/video-processing": "alexgshaw/video-processing@sha256:a2c0f39e3ab04e67ac6e49cad9167bb0d987babe32511768c01aa0c6905a875f"
+  }
+}

@@ -1,0 +1,16 @@
+task                                 ctl     rem   extra  pass c/r round(i)
+chess-best-move                   0.0173  0.0302 +0.0129    0/0      0.0293
+configure-git-webserver           0.0344  0.0486 +0.0143    2/2      0.0326
+custom-memory-heap-crash          0.0510  0.0887 +0.0377    4/4      0.0416
+dna-insert                        0.0574  0.1110 +0.0536    0/0      0.1282
+large-scale-text-editing          0.0150  0.0243 +0.0093    2/4      0.0172
+largest-eigenval                  0.0435  0.0893 +0.0458    4/4      0.0952
+overfull-hbox                     0.0777  0.0746 -0.0031    4/4      0.0659
+polyglot-c-py                     0.0169  0.0250 +0.0081    4/4      0.0175
+query-optimize                    0.0270  0.0275 +0.0005    3/4      0.0244
+raman-fitting                     0.0851  0.0815 -0.0036    0/2      0.0602
+video-processing                  0.0360  0.0533 +0.0173    1/2      0.0564
+D2 mean extra per run 0.0175; mean per-task ratio 1.491
+round (i) Nycode TB mean cost per run 0.0864 over 324 runs
+TB-wide ratio if every run paid the D2 mean extra: 1.203
+TB-wide ratio if every run paid the D2 mean per-task ratio: 1.491

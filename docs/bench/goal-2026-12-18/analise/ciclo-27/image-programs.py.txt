@@ -1,0 +1,33 @@
+"""Cycle 27 (read-only, exploratory): which programs each TB 2.1 task image has before any agent is installed.
+One short container per image, no network, on cores 22 and 23. Output: one JSON line per task.
+Usage: image-programs.py <round (i) meta.json> <out.jsonl>"""
+
+import json
+import subprocess
+import sys
+
+NAMES = (
+    "python3 python pip3 gcc g++ cc make git node npm ps pgrep pkill curl wget perl file xxd strings gdb sqlite3 bc nc unzip"
+).split()
+PROBE = (
+    ". /etc/os-release 2>/dev/null; echo \"os=$ID $VERSION_ID\"; "
+    "for p in " + " ".join(NAMES) + '; do command -v "$p" >/dev/null 2>&1 && echo "$p"; done; '
+    'command -v python3 >/dev/null 2>&1 && python3 --version 2>&1 | sed "s/^/pyver=/"; true'
+)
+digests: dict[str, str] = json.load(open(sys.argv[1], encoding="utf-8"))["image_digests"]
+with open(sys.argv[2], "w", encoding="utf-8") as out:
+    for task, image in sorted(digests.items()):
+        cmd = ["docker", "run", "--rm", "--network", "none", "--cpuset-cpus", "22,23", "--cpu-shares", "2"]
+        cmd += ["--pull", "never", "--entrypoint", "/bin/sh", image, "-c", PROBE]
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+        lines = p.stdout.split("\n")
+        row = {
+            "task": task.split("/")[-1],
+            "rc": p.returncode,
+            "os": next((x[3:] for x in lines if x.startswith("os=")), ""),
+            "py": next((x[6:] for x in lines if x.startswith("pyver=")), ""),
+            "has": [x for x in lines if x in NAMES],
+            "err": p.stderr.strip()[-200:],
+        }
+        out.write(json.dumps(row) + "\n")
+        out.flush()

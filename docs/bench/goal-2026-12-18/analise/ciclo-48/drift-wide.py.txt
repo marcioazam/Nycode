@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Cycle 48: did the model change since the references were measured, over several tasks? For each task, the first answer of the stored real runs of the product (round (i) of
+2026-12-19 and 20, `main`) against N fresh first answers to the same first request (no container): output tokens of the answer, how many calls it has and the first word of its
+first command. Security and biology tasks are left out. Usage: drift-wide.py <N> [--jobs J]"""
+
+import collections
+import importlib.util
+import json
+import random
+import re
+import statistics as st
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+n = int(sys.argv[1])
+sys.argv = ["x"]
+spec = importlib.util.spec_from_file_location("e48", HERE / "emu.py")
+assert spec and spec.loader
+e48 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(e48)
+qe = e48.qe
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|vulnerable|model-extraction|password|sanitize|crack|^dna|git-leak|protein")
+ROUND = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl"
+old = collections.defaultdict(list)
+for r in map(json.loads, ROUND.read_text().splitlines()):
+    task = r["task_id"].split("/")[-1]
+    if SEC.search(task):
+        continue
+    for f in sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl")):
+        m = next((e["message"] for e in map(json.loads, filter(str.strip, f.read_text(encoding="utf-8", errors="replace").splitlines())) if (e.get("message") or {}).get("role") == "assistant"), None)
+        if m and m.get("usage"):
+            calls = [b for b in m["content"] if b.get("type") == "toolCall"]
+            cmd = str((calls[0].get("arguments") or {}).get("command") or calls[0]["name"]) if calls else "(text)"
+            old[task].append((m["usage"]["output"], len(calls), cmd))
+            break
+tasks = sorted(t for t, v in old.items() if len(v) >= 3)
+tok, p = qe.emu.token(), qe.emu.PRICE
+cost = 0.0
+
+
+def fresh(job: tuple[str, int]) -> tuple[str, tuple[int, int, str]]:
+    global cost
+    task = job[0]
+    params, headers, system, tools = qe.emu.template({**qe.emu.parse_config("nycode"), "name": "none", "arm": "none", "task": task})
+    request = next((qe.emu.TASKS / task).glob("*/instruction.md")).read_text()
+    body = {**params, "system": system, "tools": tools, "messages": [{"role": "user", "content": [{"type": "text", "text": request, "cache_control": {"type": "ephemeral"}}]}, qe.emu.MARKER]}
+    blocks, _stop, u = qe.emu.call_api(body, headers, tok)
+    cost += u.get("input_tokens", 0) * p["in"] + u.get("cache_creation_input_tokens", 0) * p["cw"] + u.get("cache_read_input_tokens", 0) * p["cr"] + u.get("output_tokens", 0) * p["out"]
+    calls = [b for b in blocks if b.get("type") == "tool_use"]
+    return task, (u.get("output_tokens", 0), len(calls), str((calls[0].get("input") or {}).get("command") or calls[0]["name"]) if calls else "(text)")
+
+
+new = collections.defaultdict(list)
+with ThreadPoolExecutor(8) as ex:
+    for t, x in ex.map(fresh, [(t, i) for i in range(n) for t in tasks]):
+        new[t].append(x)
+(HERE / "drift-wide.json").write_text(json.dumps({"old": old, "new": new}, indent=1))
+ratio = lambda a, b: st.fmean(st.fmean(x[0] for x in b[t]) for t in tasks) / st.fmean(st.fmean(x[0] for x in a[t]) for t in tasks)  # noqa: E731
+rng = random.Random(48)
+draw = lambda g: {t: rng.choices(v, k=len(v)) for t, v in g.items()}  # noqa: E731
+b = sorted(ratio(draw(old), draw(new)) for _ in range(4000))
+print(f"{len(tasks)} tasks, {sum(map(len, old.values()))} stored first answers and {sum(map(len, new.values()))} fresh ones, US$ {cost:.2f}")
+print(f"output tokens of the first answer, fresh / stored: {ratio(old, new):.3f} (5th to 95th percentile {b[200]:.3f} to {b[3800]:.3f})")
+word = lambda c: re.split(r"[\s;&|]+", c.strip())[0] if c.strip() else ""  # noqa: E731
+same = lambda a, c: st.fmean(st.fmean(word(x[2]) == word(y[2]) for x in a[t] for y in c[t]) for t in tasks)  # noqa: E731
+within = st.fmean(st.fmean(word(x[2]) == word(y[2]) for i, x in enumerate(old[t]) for j, y in enumerate(old[t]) if i != j) for t in tasks)
+within_new = st.fmean(st.fmean(word(x[2]) == word(y[2]) for i, x in enumerate(new[t]) for j, y in enumerate(new[t]) if i != j) for t in tasks)
+print(f"two first answers start with the same word: stored and stored {within:.3f}, fresh and fresh {within_new:.3f}, stored and fresh {same(old, new):.3f}")
+print(f"calls in the first answer: stored {st.fmean(x[1] for v in old.values() for x in v):.2f}, fresh {st.fmean(x[1] for v in new.values() for x in v):.2f}")

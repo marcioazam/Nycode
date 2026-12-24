@@ -1,0 +1,13 @@
+324 runs, pass 0.864, mean US$ 0.0864, median wall 40 s; failures that ended with an answer 35
+
+reviewed: at least 0 messages: 314 runs, 35 of them failures
+  Haiku rates, repair 42%      accuracy +1.75 pp   cost x1.138   wall x1.894
+  Haiku rates, repair 20%      accuracy +0.54 pp   cost x1.138   wall x1.894
+  Luna rates                   accuracy +2.54 pp   cost x1.167   wall x1.926
+  Haiku rates, probe of 100 s  accuracy +1.75 pp   cost x1.138   wall x3.284
+
+reviewed: at least 8 messages: 104 runs, 14 of them failures
+  Haiku rates, repair 42%      accuracy +0.75 pp   cost x1.046   wall x1.110
+  Haiku rates, repair 20%      accuracy +0.26 pp   cost x1.046   wall x1.110
+  Luna rates                   accuracy +1.09 pp   cost x1.056   wall x1.114
+  Haiku rates, probe of 100 s  accuracy +0.75 pp   cost x1.046   wall x1.262

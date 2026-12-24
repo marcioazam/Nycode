@@ -1,0 +1,8 @@
+Terminal-Bench 2.1: 89 requests; the best possible: path-tracing, query-optimize; a past date: mteb-leaderboard, sparql-university; other inputs: merge-diff-arc-agi-task, reshard-c4-data, sam-cell-seg, video-processing
+internal: 36 requests; the best possible: none; a past date: none; other inputs: none
+daily: 8 requests; the best possible: none; a past date: none; other inputs: none
+ask: 4 requests; the best possible: none; a past date: none; other inputs: none
+outside, fastest: 4 requests; the best possible: close-pairs, prime-list, top-words, window-max; a past date: none; other inputs: none
+outside, date: 3 requests; the best possible: none; a past date: best-tool, fee-table, maintainers; other inputs: none
+outside, cycle 42: 6 requests; the best possible: none; a past date: none; other inputs: none
+outside, one example: 8 requests; the best possible: none; a past date: none; other inputs: beeps, lift, plate, slowest, statement, strip

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Cycle 32 (read-only): in the stored Nycode runs of make-doom-for-mips, the message and the second at which the model weighs a change of the
+emulator it was given (vm.js) for the first time, and how much of the 900 s is left. Usage: decision-time.py <calls.jsonl>"""
+
+import json
+import re
+import statistics as st
+import sys
+from datetime import datetime
+from pathlib import Path
+
+WEIGHS = re.compile(r"modif|patch|fix(?:ing)? (?:it|the vm|vm)|change vm|edit(?:ing)? vm|supposed to change|own copy|not (?:to )?(?:touch|change)", re.I)
+ts = lambda x: datetime.fromisoformat(x.replace("Z", "+00:00")).timestamp()  # noqa: E731
+runs = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    if "make-doom-for-mips" in line:
+        c = json.loads(line)
+        if c["task"] == "make-doom-for-mips":
+            runs[c["r"]] = (c["trial"], bool(c["ok"]))
+rows = []
+for trial, ok in runs.values():
+    n, start, hit = 0, None, None
+    for f in sorted((Path(trial) / "agent").glob("**/sessions/**/*.jsonl")):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            e = json.loads(x) if x.strip() else {}
+            m = e.get("message") or {}
+            if e.get("type") != "message":
+                continue
+            start = start or ts(e["timestamp"])
+            if m.get("role") != "assistant":
+                continue
+            n += 1
+            text = " ".join(str(b.get("thinking") or b.get("text") or "") for b in m["content"] if b.get("type") in ("thinking", "text"))
+            if hit is None and any(re.search(r"vm\.js|the VM|emulator", s) and WEIGHS.search(s) for s in re.split(r"(?<=[.!?])\s+", text)):
+                hit = (n, ts(e["timestamp"]) - start)
+    if hit:
+        rows.append((*hit, ok))
+secs = sorted(round(r[1]) for r in rows)
+print(f"{len(rows)} of {len(runs)} runs weigh it; message median {st.median(r[0] for r in rows)}; second median {st.median(secs)}, quartiles "
+      f"{secs[len(secs) // 4]} and {secs[3 * len(secs) // 4]}; before 700 s in {sum(s < 700 for s in secs)}, before 800 s in {sum(s < 800 for s in secs)}")  # fmt: skip
+print(secs)

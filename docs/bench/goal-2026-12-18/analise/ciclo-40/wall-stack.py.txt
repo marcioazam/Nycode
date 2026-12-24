@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Cycle 40 (2026-12-23; descriptive, decides nothing): the wall time measure of criterion (b) if the A/Bs named here enter Nycode. Round (i) gives
+the wall time of the three arms per TB task; each A/B multiplies Nycode's by its own ratio treatment / control of the mean wall time, in the tasks
+it ran. A task that no A/B ran keeps the factor 1, or, with --outside, the geometric mean of the tasks that the A/B ran as a guard (for a text
+that acts everywhere). Reads the measure as g18-verdict-owner.py does, for each set of the owner's options.
+Usage: wall-stack.py <name>=<A/B TB dir>:<treatment>:<control>[:outside] ..."""
+
+import argparse
+import importlib.util
+import json
+import math
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+S = T18.parent
+spec = importlib.util.spec_from_file_location("owner", T18 / "g18-verdict-owner.py")
+ow = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ow)
+
+
+def walls(d: Path, arm: str) -> dict[str, float]:
+    by = defaultdict(list)
+    for line in (d / "arms" / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        if r.get("wall_s"):
+            by[r["task_id"].split("/")[-1]].append(float(r["wall_s"]))
+    return {t: statistics.mean(v) for t, v in by.items()}
+
+
+ap = argparse.ArgumentParser()
+ap.add_argument("ab", nargs="*")
+factors: dict[str, float] = defaultdict(lambda: 1.0)
+outside = 1.0
+for item in ap.parse_args().ab:
+    name, rest = item.split("=", 1)
+    parts = rest.split(":")
+    treat, ctrl = walls(Path(parts[0]), parts[1]), walls(Path(parts[0]), parts[2])
+    ratio = {t: treat[t] / ctrl[t] for t in treat if t in ctrl}
+    geo = math.exp(statistics.mean(math.log(x) for x in ratio.values()))
+    print(f"{name}: {len(ratio)} tasks, geometric mean of the wall ratio {geo:.3f}: " + ", ".join(f"{t} {x:.2f}" for t, x in sorted(ratio.items())))
+    for t, x in ratio.items():
+        factors[t] *= x
+    if len(parts) > 3:
+        outside *= geo
+sys.path.insert(0, str(Path.home() / "source/nycode-bench-g18"))
+from bench.dimensions import rule  # noqa: E402
+
+m = next(x for _, _, ms in rule.DIMENSIONS for x in ms if x.key == "wall")
+R = S / "g18-round-i-tb21-7423f7fe2fa2"
+recs = {}
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    recs[arm] = []
+    for line in (R / "arms" / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        t, w = r["task_id"].split("/")[-1], r.get("wall_s")
+        if arm == "nycode" and w is not None:
+            w *= factors[t] if t in factors else outside
+        recs[arm].append({"task": ("tb", t), "excluded": False, "passed": True, "vals": {"wall": w}, "trial_dir": r.get("trial_dir")})
+cache: dict = {}
+plain = ow.read_trial
+ow.read_trial = lambda d: cache[d] if d in cache else cache.setdefault(d, plain(d))
+for choice in ((), ("B1", "B3b"), ("B1", "B3b", "C1")):
+    ow.CHOICES = choice
+    adj = ow.wall_records(recs)
+    for ref in ("cc-vanilla", "pi-vanilla"):
+        x = rule.compare(adj["nycode"], adj[ref], m)
+        a, b = (rule._task_values(adj[k], m) for k in ("nycode", ref))
+        back = ow.WALL_MARGIN / rule.RATIO_MARGIN if "C1" in choice else 1.0
+        geo = math.exp(statistics.mean(math.log(a[t] / b[t]) for t in a if t in b)) * back
+        print(f"{'+'.join(choice) or 'registered':10} {ref:11} n {x['n']} ratio {geo:.3f} P {x['p']:.3f} {x['verdict']}")

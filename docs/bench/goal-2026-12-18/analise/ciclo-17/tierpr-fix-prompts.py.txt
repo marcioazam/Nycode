@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Cycle 17 (2026-12-21, read-only, US$ 0): which tier-pr case prompts (s4 plan, s5 multi) look like a bug-fix request,
+where the H-N3r rule ("When the task asks you to fix a failing test or a reported bug ... also add a new test") would
+fire and add turns and cost; the official bench-pr reads the median of per-task ratios over these tasks.
+Usage: tierpr-fix-prompts.py <repo root>. Prints, per case: suite, id, split, keyword hits, the prompt head."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+KEYS = re.compile(
+    r"\b(bug|erro|errad\w*|falh\w*|conserte|corrij\w*|quebr\w*|regress\w*|teste? (que )?falh\w*|fix\w*|broken|"
+    r"failing)\b",
+    re.IGNORECASE,
+)
+
+
+def main() -> None:
+    root = Path(sys.argv[1]) / "bench" / "suites"
+    hits = 0
+    total = 0
+    for suite in ("plan", "multi"):
+        for case in sorted((root / suite).glob("*/case.json")):
+            c = json.loads(case.read_text())
+            words = sorted({m.group(0).lower() for m in KEYS.finditer(c["prompt"])})
+            total += 1
+            hits += bool(words)
+            print(f"{suite:5} {c['id']:32} {c.get('split', '?'):8} {','.join(words) or '-':28} {c['prompt'][:150]!r}")
+    print(f"cases {total}; with a bug-fix keyword {hits}")
+
+
+if __name__ == "__main__":
+    main()

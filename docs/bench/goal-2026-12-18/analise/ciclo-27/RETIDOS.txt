@@ -1,0 +1,5 @@
+Fora do registro público, com o motivo. As cópias ficam na máquina do dono e no arquivo privado dele.
+
+fe16e24c4f7ab04bde3e1d283ec4725a61f2b295438674196f12f50027f0802b  chess-answers.out.txt  (99 bytes; respostas dos modelos a uma tarefa do Terminal-Bench)
+2628249c91e20f59804dc13bc8a54a1b18963215f39983581b24f86230b0e4b2  lost-output.out.txt  (5529 bytes; comandos dos modelos em execuções guardadas)
+62843dfd5a060fa9c250f6fbfe88c4cb1c844a91a60b74a5e44524883844fc8e  stop-reasons.out.txt  (530 bytes; comandos dos modelos em execuções guardadas)

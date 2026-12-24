@@ -1,0 +1,8 @@
+Terminal-Bench 2.1: 89 requests; name tests by the first pattern 60, by the second 60; changed: none
+internal: 36 requests; name tests by the first pattern 28, by the second 28; changed: none
+daily: 8 requests; name tests by the first pattern 2, by the second 2; changed: none
+ask: 4 requests; name tests by the first pattern 1, by the second 1; changed: none
+outside, fastest: 4 requests; name tests by the first pattern 0, by the second 0; changed: none
+outside, date: 3 requests; name tests by the first pattern 3, by the second 3; changed: none
+outside, cycle 42: 6 requests; name tests by the first pattern 1, by the second 1; changed: none
+outside, cycle 47: 8 requests; name tests by the first pattern 3, by the second 3; changed: none

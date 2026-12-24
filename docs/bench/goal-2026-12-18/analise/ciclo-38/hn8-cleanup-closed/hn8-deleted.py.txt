@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""H-N8 A/B, part A: repository files that a run deleted (hn8-ab-prereg.md, amendment of 2026-12-22). Reads the final diff that the internal
+runner keeps for each run (`<dir>/<arm>/<group>/artifacts/<suite>-<task>-<rep>.diff`). A file that the treatment deleted, and that no run of
+another arm or of round (i) deleted in the same task, is printed as `ONLY`: the request of that task is then read by hand, and a deletion that
+it did not ask for closes the hypothesis. Usage: hn8-deleted.py <ab>/internal [treatment arm] [round (i) internal dir] | --self-test"""
+
+import collections
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+ROUND_I = Path.home() / ".local/state/bench/g18-round-i-int-7423f7fe2fa2"
+DELETED = re.compile(r"^diff --git a/(\S+) b/\S+\ndeleted file mode", re.MULTILINE)
+
+
+def deletions(root: Path) -> dict[tuple[str, str], collections.Counter]:
+    """(arm, task) -> file -> runs that deleted it."""
+    out: dict[tuple[str, str], collections.Counter] = collections.defaultdict(collections.Counter)
+    for f in sorted(root.glob("*/*/artifacts/*.diff")):
+        arm, task = f.relative_to(root).parts[0], re.sub(r"-\d+$", "", f.stem)
+        out[arm, task].update(DELETED.findall(f.read_text(errors="replace")))
+    return out
+
+
+def report(ab: Path, treatment: str, round_i: Path) -> int:
+    here, before = deletions(ab), deletions(round_i)
+    only = 0
+    for (arm, task), files in sorted(here.items()):
+        if arm != treatment:
+            continue
+        for name, n in sorted(files.items()):
+            others = sum(c[name] for (a, t), c in here.items() if t == task and a != treatment) + sum(c[name] for (_a, t), c in before.items() if t == task)
+            only += not others
+            print(f"{'ONLY' if not others else 'also'} {task}: {name} deleted in {n} runs of {treatment}, {others} elsewhere")
+    runs = len(list((ab / treatment).glob("*/artifacts/*.diff")))
+    print(f"{runs} diffs of {treatment}, {only} files deleted only there")
+    return 0 if runs else 2
+
+
+def self_test() -> None:
+    gone = "diff --git a/{0} b/{0}\ndeleted file mode 100644\nindex 1..0\n--- a/{0}\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
+    with tempfile.TemporaryDirectory() as d:
+        for arm, rep, text in (("nycode", 0, gone.format("data/a.csv")), ("nycode", 1, gone.format("old.py")), ("off", 0, gone.format("old.py"))):
+            f = Path(d) / "ab" / arm / "s4" / "artifacts" / f"s4-plan-x-{rep}.diff"
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text + "diff --git a/k.py b/k.py\nindex 1..2 100644\n--- a/k.py\n+++ b/k.py\n+deleted file mode\n")
+        got = deletions(Path(d) / "ab")
+        assert got["nycode", "s4-plan-x"] == {"data/a.csv": 1, "old.py": 1} and got["off", "s4-plan-x"] == {"old.py": 1}, got
+        assert report(Path(d) / "ab", "nycode", Path(d) / "none") == 0 and report(Path(d) / "ab", "other", Path(d) / "none") == 2
+    print("self-test ok")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+        sys.exit(0)
+    a = sys.argv[1:]
+    sys.exit(report(Path(a[0]), a[1] if len(a) > 1 else "nycode", Path(a[2]) if len(a) > 2 else ROUND_I))

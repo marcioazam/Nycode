@@ -1,0 +1,97 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): does the container of each arm offer the same programs? For each TB 2.1
+task and arm of round (i): runs in which a program is reported missing (bash "command not found", "No module named") and runs
+in which the same program is called and is not reported missing before any install command.
+Names and counts only, no trajectory text.
+Usage: env-diff.py <round (i) TB dir> [--program python3] [--all]"""
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--program", default="python3")
+ap.add_argument("--all", action="store_true")
+a = ap.parse_args()
+P = re.escape(a.program)
+MISS = re.compile(rf"(?:^|: |/){P}: (?:command )?not found\s*$", re.M)
+USE = re.compile(rf"(?:^|[;&|\n(]\s*|\b(?:timeout \S+|time|nohup|xargs|env)\s+){P}(?=\s|$)")
+INST = re.compile(r"\b(?:apt-get|apt|apk|dnf|yum|conda|uv)\s+(?:-\S+\s+)*(?:install|add|python)\b")
+
+
+def blocks_text(c: object) -> str:
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(x.get("text") or "") for x in c or [] if isinstance(x, dict))  # type: ignore[union-attr]
+
+
+def calls(trial: Path, cc: bool) -> list[tuple[str, str]]:
+    out: list[tuple[str, str]] = []
+    if cc:
+        names: dict[str, str] = {}
+        for line in (trial / "agent/claude-code.txt").open(encoding="utf-8", errors="replace"):
+            if '"tool_use"' not in line and '"tool_result"' not in line:
+                continue
+            try:
+                m = json.loads(line).get("message") or {}
+            except ValueError:
+                continue
+            for b in m.get("content") or []:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use" and b.get("name") == "Bash":
+                    names[b["id"]] = str((b.get("input") or {}).get("command") or "")
+                elif b.get("type") == "tool_result" and b.get("tool_use_id") in names:
+                    out.append((names.pop(b["tool_use_id"]), blocks_text(b.get("content"))))
+        return out
+    msgs = messages(trial)
+    res = {m.get("toolCallId"): m for m in msgs if m.get("role") == "toolResult"}
+    for m in msgs:
+        if m.get("role") != "assistant":
+            continue
+        for b in m.get("content") or []:
+            if isinstance(b, dict) and b.get("type") == "toolCall" and str(b.get("name")).lower() == "bash":
+                r = res.get(b.get("id")) or {}
+                out.append((str((b.get("arguments") or {}).get("command") or ""), blocks_text(r.get("content"))))
+    return out
+
+
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+state: dict[str, dict[str, Counter[str]]] = defaultdict(lambda: defaultdict(Counter))
+passed: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+for arm in ARMS:
+    for line in (Path(a.root) / "arms" / arm / "runs.jsonl").open(encoding="utf-8"):
+        r = json.loads(line)
+        t = r["task_id"].split("/")[-1]
+        passed[t][arm] += int(bool(r.get("passed")))
+        s = "not used"
+        for cmd, text in calls(Path(r["trial_dir"]), arm.startswith("cc")):
+            if MISS.search(text):
+                s = "missing"
+                break
+            if USE.search(cmd):
+                s = "there"
+                break
+            if INST.search(cmd):
+                s = "installs first"
+                break
+        state[t][arm][s] += 1
+tot: dict[str, Counter[str]] = defaultdict(Counter)
+print(f"program {a.program}: first evidence per run")
+for t in sorted(state):
+    for arm in ARMS:
+        tot[arm].update(state[t][arm])
+    differ = bool(state[t]["cc-vanilla"]["there"] and state[t]["nycode"]["missing"]) or bool(
+        state[t]["pi-vanilla"]["there"] and state[t]["nycode"]["missing"]
+    )
+    if a.all or differ:
+        cells = " | ".join(f"{arm.split('-')[0]:6} {passed[t][arm]}/4 {dict(state[t][arm])}" for arm in ARMS)
+        print(f"{t:34} {cells}")
+for arm in ARMS:
+    print(arm, dict(tot[arm]))

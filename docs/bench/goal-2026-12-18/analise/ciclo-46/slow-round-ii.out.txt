@@ -1,0 +1,9 @@
+f 1.0: nycode      324 runs with calls, 280 passes, 2 lost (0.6 points); calls without a duration 1%; {'make-mips-interpreter': 1, 'schemelike-metacircular-eval': 1}
+f 1.0: cc-vanilla  0 runs with calls, 0 passes, 0 lost (0.0 points); calls without a duration 0%; {}
+f 1.0: pi-vanilla  0 runs with calls, 0 passes, 0 lost (0.0 points); calls without a duration 0%; {}
+f 1.5: nycode      324 runs with calls, 280 passes, 5 lost (1.5 points); calls without a duration 1%; {'schemelike-metacircular-eval': 2, 'make-mips-interpreter': 1, 'rstan-to-pystan': 1, 'extract-moves-from-video': 1}
+f 1.5: cc-vanilla  0 runs with calls, 0 passes, 0 lost (0.0 points); calls without a duration 0%; {}
+f 1.5: pi-vanilla  0 runs with calls, 0 passes, 0 lost (0.0 points); calls without a duration 0%; {}
+f 2.14: nycode      324 runs with calls, 280 passes, 6 lost (1.9 points); calls without a duration 1%; {'schemelike-metacircular-eval': 2, 'make-mips-interpreter': 1, 'rstan-to-pystan': 1, 'extract-moves-from-video': 1, 'compile-compcert': 1}
+f 2.14: cc-vanilla  0 runs with calls, 0 passes, 0 lost (0.0 points); calls without a duration 0%; {}
+f 2.14: pi-vanilla  0 runs with calls, 0 passes, 0 lost (0.0 points); calls without a duration 0%; {}

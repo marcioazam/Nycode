@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Cycle 47, H-N29: ../cycle46/tb-emu.py with the sentences for a request whose program will run on inputs that the agent does not have. Same options.
+Usage: emu.py --label L --n N --tasks a,b --arms h8,oth1 --jobs J [--image g18c42:py3-only --dir "$PWD/heldout-other"]   |   emu.py --read L"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("tb_emu", HERE.parent / "cycle46/tb-emu.py")
+assert spec and spec.loader
+te = importlib.util.module_from_spec(spec)
+sys.modules["tb_emu"] = te
+spec.loader.exec_module(te)
+qe = te.qe
+OTHER = {
+    # names the kinds of difference (Luu, "How well do agents use test/verification techniques?": naming a technique alone does not give its value)
+    "oth1": "Your program will also run on inputs that you do not have. Before you finish, make changed copies of the example, one for each way in which the request lets them differ (longer, shorter, "
+    "moved, weaker, stronger, reversed, parts missing or repeated, other values), run the program on each, and correct every rule that only fits the example.",
+    # the same without the list
+    "oth2": "Your program will also run on inputs that you do not have: before you finish, make copies of the example that differ from it in each way the request allows, run the program on all of "
+    "them, and correct every rule that only fits the example.",
+    # says also what a rule that only fits the example is made of: in the calibration `h8` lost its points on limits tuned on one recording (15:33)
+    "oth3": "Your program will also run on inputs that you do not have, and a number tuned on the example is a guess there: take each limit from the input itself. Before you finish, make changed copies of "
+    "the example, one for each way in which the request lets them differ (longer, shorter, moved, weaker, stronger, reversed, parts missing or repeated, other values), and run the program on each.",
+}
+for k, v in OTHER.items():
+    qe.TEXTS[k] = qe.H8 + " " + v
+qe.TEXTS["ft4o"] = qe.TEXTS["ft4"] + " " + OTHER["oth2"]  # what a repository without tests would get, with H-N25 (15:56)
+qe.HERE = HERE
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--read"]:
+        sys.exit(qe.read(HERE / "out" / sys.argv[2]))
+    if not te.CASES:
+        sys.argv.append("--tb")
+    sys.exit(qe.main())

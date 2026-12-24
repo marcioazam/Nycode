@@ -1,0 +1,12 @@
+skipped 3 trials overlapping 2026-12-19 02:42..08:18 -03:00 (nycode 1, cc-vanilla 1, pi-vanilla 1)
+nycode      agent time 17.4 h, tools 11.6 h (67%)
+cc-vanilla  agent time 17.3 h, tools 10.1 h (58%)
+pi-vanilla  agent time 19.3 h, tools 13.8 h (71%)
+f 1.0: nycode 0 of 278 (0.0 pp) {}; cc-vanilla 0 of 276 (0.0 pp) {}; pi-vanilla 0 of 256 (0.0 pp) {}
+f 1.5: nycode 3 of 278 (0.9 pp) {'rstan-to-pystan': 1, 'extract-moves-from-video': 1, 'schemelike-metacircular-eval': 1}; cc-vanilla 1 of 276 (0.3 pp) {'(security)': 1}; pi-vanilla 2 of 256 (0.6 pp) {'compile-compcert': 1, 'gpt2-codegolf': 1}
+f 1.9: nycode 3 of 278 (0.9 pp) {'rstan-to-pystan': 1, 'extract-moves-from-video': 1, 'schemelike-metacircular-eval': 1}; cc-vanilla 4 of 276 (1.2 pp) {'install-windows-3.11': 1, '(security)': 1, 'compile-compcert': 1, 'extract-moves-from-video': 1}; pi-vanilla 5 of 256 (1.5 pp) {'regex-chess': 3, 'compile-compcert': 1, 'gpt2-codegolf': 1}
+f 2.14: nycode 4 of 278 (1.2 pp) {'rstan-to-pystan': 1, 'extract-moves-from-video': 1, 'compile-compcert': 1, 'schemelike-metacircular-eval': 1}; cc-vanilla 4 of 276 (1.2 pp) {'install-windows-3.11': 1, '(security)': 1, 'compile-compcert': 1, 'extract-moves-from-video': 1}; pi-vanilla 6 of 256 (1.9 pp) {'regex-chess': 3, 'compile-compcert': 1, 'install-windows-3.11': 1, 'gpt2-codegolf': 1}
+f 1.0: wall, geometric mean of the tasks: nycode / cc-vanilla 1.059, nycode / pi-vanilla 1.149
+f 1.5: wall, geometric mean of the tasks: nycode / cc-vanilla 1.061, nycode / pi-vanilla 1.154
+f 1.9: wall, geometric mean of the tasks: nycode / cc-vanilla 1.061, nycode / pi-vanilla 1.158
+f 2.14: wall, geometric mean of the tasks: nycode / cc-vanilla 1.061, nycode / pi-vanilla 1.161

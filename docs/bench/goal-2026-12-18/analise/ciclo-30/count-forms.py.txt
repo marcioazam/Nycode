@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Cycle 30: input tokens of the five request forms of lat-probe.py, by the provider's own count (free, nothing is billed), with the same
+instruction in each. Token: the bench's own (emu.token()), in memory, never printed. Usage: count-forms.py"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+probe = load("c30_probe", HERE / "lat-probe.py")
+hn11 = load("c30_count", HERE.parents[1] / "hn11-count.py")
+bodies, headers = probe.bodies()
+tok = probe.emu.token()
+got = {arm: hn11.count(probe.request(bodies[arm], "Write hello to /app/out.txt."), headers[arm], tok) for arm in probe.ARMS}
+for arm, n in got.items():
+    print(f"{arm:12} {n:5d} tokens  {n - got['ny']:+d}")

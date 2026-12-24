@@ -1,0 +1,5 @@
+task                                                  ft2r                            ft4r                             h8r
+plan-people-store-v2         20/20  US$ 0.0428  4.3m   27s   18/20  US$ 0.0399  4.3m   25s    5/20  US$ 0.0417  4.4m   25s
+ft2r: 20/20, US$ 0.86 (0.0428 a run), errors 0
+ft4r: 18/20, US$ 0.80 (0.0399 a run), errors 0
+h8r: 5/20, US$ 0.83 (0.0417 a run), errors 0

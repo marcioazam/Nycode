@@ -1,0 +1,10 @@
+arm nycode: 2582 turns; missing (first bash turn) 63, missing (later) 89, probe (first bash turn) 1, probe (later) 19
+  later probe turns ask: which 14, ls system dirs 8, os/cpu/mem 4, pip list 4, python modules 3, version 2, package list 2
+  missing  per-task geometric mean: cost x0.9511 (upper) x0.9760 (lower); wall x0.9593 x0.9810
+  probe    per-task geometric mean: cost x0.9935 (upper) x0.9948 (lower); wall x0.9973 x0.9977
+  both     per-task geometric mean: cost x0.9433 (upper) x0.9707 (lower); wall x0.9563 x0.9787
+arm pi-vanilla: 2413 turns; missing (first bash turn) 60, missing (later) 90, probe (first bash turn) 2, probe (later) 10
+  later probe turns ask: which 6, os/cpu/mem 3, version 3, ls system dirs 2, python modules 2
+  missing  per-task geometric mean: cost x0.9546 (upper) x0.9770 (lower); wall x0.9582 x0.9815
+  probe    per-task geometric mean: cost x0.9939 (upper) x0.9946 (lower); wall x0.9983 x0.9983
+  both     per-task geometric mean: cost x0.9486 (upper) x0.9715 (lower); wall x0.9565 x0.9798

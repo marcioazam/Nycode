@@ -1,0 +1,35 @@
+multi-timekit q1 #0: reward=1.0 turns=3 cost=0.0336 wall=25.8 stop=end_turn err=None
+multi-timekit q1 #1: reward=1.0 turns=3 cost=0.0348 wall=26.8 stop=end_turn err=None
+multi-timekit q2 #0: reward=1.0 turns=3 cost=0.0354 wall=26.8 stop=end_turn err=None
+multi-timekit h8 #0: reward=1.0 turns=3 cost=0.0378 wall=28.0 stop=end_turn err=None
+multi-timekit q2 #2: reward=1.0 turns=3 cost=0.0338 wall=21.1 stop=end_turn err=None
+multi-timekit h8 #1: reward=1.0 turns=3 cost=0.0347 wall=22.3 stop=end_turn err=None
+multi-timekit q1 #2: reward=1.0 turns=3 cost=0.0338 wall=20.1 stop=end_turn err=None
+multi-timekit q2 #1: reward=1.0 turns=3 cost=0.0333 wall=21.3 stop=end_turn err=None
+multi-timekit h8 #2: reward=1.0 turns=3 cost=0.0323 wall=21.9 stop=end_turn err=None
+multi-timekit h8 #3: reward=1.0 turns=3 cost=0.0339 wall=22.6 stop=end_turn err=None
+multi-timekit q2 #3: reward=1.0 turns=3 cost=0.0352 wall=24.5 stop=end_turn err=None
+multi-timekit q1 #3: reward=1.0 turns=3 cost=0.036 wall=24.7 stop=end_turn err=None
+multi-timekit q1 #4: reward=1.0 turns=3 cost=0.0337 wall=23.9 stop=end_turn err=None
+multi-timekit q2 #4: reward=1.0 turns=3 cost=0.0353 wall=28.2 stop=end_turn err=None
+multi-timekit h8 #5: reward=1.0 turns=3 cost=0.0354 wall=26.2 stop=end_turn err=None
+multi-timekit h8 #4: reward=1.0 turns=3 cost=0.0366 wall=26.5 stop=end_turn err=None
+multi-timekit q1 #5: reward=1.0 turns=3 cost=0.0345 wall=37.4 stop=end_turn err=None
+multi-timekit h8 #6: reward=1.0 turns=3 cost=0.0333 wall=39.6 stop=end_turn err=None
+multi-timekit q1 #6: reward=1.0 turns=3 cost=0.0348 wall=39.9 stop=end_turn err=None
+multi-timekit q2 #5: reward=1.0 turns=3 cost=0.0332 wall=40.1 stop=end_turn err=None
+multi-timekit h8 #7: reward=1.0 turns=3 cost=0.0342 wall=26.6 stop=end_turn err=None
+multi-timekit q1 #7: reward=1.0 turns=3 cost=0.0369 wall=26.7 stop=end_turn err=None
+multi-timekit q2 #6: reward=1.0 turns=3 cost=0.0339 wall=34.0 stop=end_turn err=None
+multi-timekit q2 #7: reward=1.0 turns=3 cost=0.0356 wall=27.1 stop=end_turn err=None
+multi-timekit q1 #9: reward=1.0 turns=3 cost=0.0328 wall=32.3 stop=end_turn err=None
+multi-timekit h8 #8: reward=1.0 turns=3 cost=0.0341 wall=32.4 stop=end_turn err=None
+multi-timekit q2 #8: reward=1.0 turns=3 cost=0.034 wall=32.4 stop=end_turn err=None
+multi-timekit q1 #8: reward=1.0 turns=3 cost=0.0348 wall=32.6 stop=end_turn err=None
+multi-timekit h8 #9: reward=1.0 turns=3 cost=0.0356 wall=22.2 stop=end_turn err=None
+multi-timekit q2 #9: reward=1.0 turns=3 cost=0.0352 wall=22.5 stop=end_turn err=None
+task                                                    h8                              q1                              q2
+multi-timekit                10/10  US$ 0.0348  3.0m   22s   10/10  US$ 0.0346  3.0m   23s   10/10  US$ 0.0345  3.0m   23s
+h8: 10/10, US$ 0.35 (0.0348 a run), errors 0
+q1: 10/10, US$ 0.35 (0.0346 a run), errors 0
+q2: 10/10, US$ 0.34 (0.0345 a run), errors 0

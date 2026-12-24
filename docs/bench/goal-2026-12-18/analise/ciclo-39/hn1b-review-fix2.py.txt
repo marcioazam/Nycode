@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Second part of hn1b-review-fix.py: the manipulation check of the H-N1' A/B (finding 7 of lanes/review-hn1c-tools.md). It now refuses a build
+that lists a path that was there before, one that stops the command it gives back, and one that gives back a command without a bound of its own.
+Counted replacements; the files as they were are in before-review-hn1c/. Usage: hn1b-review-fix2.py"""
+
+import os
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+
+
+def edit(name: str, *pairs: tuple[str, str]) -> None:
+    p = T18 / name
+    t = p.read_text()
+    for a, b in pairs:
+        assert t.count(a) == 1, f"{name}: {t.count(a)} matches of {a[:90]!r}"
+        t = t.replace(a, b)
+    q = p.with_name(p.name + ".new")
+    q.write_text(t)
+    q.chmod(p.stat().st_mode)
+    os.replace(q, p)
+
+
+edit(
+    "hn1b-manip-check.sh",
+    (
+        """# calls (7 assistant messages) and WAIT = one call that waits 124 s, each as the treatment (arm env of `nycode`: none) and as the
+# control (NYCODE_VERIFY_REMINDER=0, NYCODE_HEADLESS_LONG_RUN=0). Labels hn1b-manip-{long,short,wait}-{treat,ctrl}.
+# hn1b-manip-diff.py then checks the request counts, the equality of the shared requests, where the reminder text (parsed from
+# the checkout's completion-gate/index.ts) shows up, and in which arm the turn comes back after 120 s. About 5 minutes.
+""",
+        """# calls (7 assistant messages) and WAIT = three calls: a program of 124 s with its own bound (`timeout 125`) that leaves a mark when it
+# ends, a program of 122 s without a bound, and the reading of the mark. Each as the treatment (arm env of `nycode`: none) and as the
+# control (NYCODE_VERIFY_REMINDER=0, NYCODE_HEADLESS_LONG_RUN=0). Labels hn1b-manip-{long,short,wait}-{treat,ctrl}.
+# hn1b-manip-diff.py then checks the request counts, the equality of the shared requests, where the reminder text (parsed from
+# the checkout's completion-gate/index.ts) shows up and what it lists, and in which arm and for which command the turn comes back after
+# 120 s. About 9 minutes.
+""",
+    ),
+    (
+        """scripts["long"][2] = f"echo x > {sys.argv[1]}/created.txt"  # a path that is not there before: the reminder lists it
+scripts["wait"] = ["echo START; timeout 125 sleep 124; echo END"]
+""",
+        """scripts["long"][2] = f"echo x > {sys.argv[1]}/created.txt"  # a path that is not there before: the reminder lists it
+scripts["long"][3] = f"cat {sys.argv[1]}/before.txt"  # one that is: the reminder does not
+mark = f"{sys.argv[1]}/mark.txt"
+scripts["wait"] = [
+    f"echo START; : > {mark}; timeout 125 sleep 124 && echo WENT-ON > {mark}; echo END",
+    "echo NO-BOUND; sleep 122; echo LATE",
+    f"cat {mark}",
+]
+""",
+    ),
+    (
+        """python3 - "$work" <<'PY'
+""",
+        """echo here >"$work/before.txt"
+python3 - "$work" <<'PY'
+""",
+    ),
+    (
+        """# run-probe2.sh stops the agent after 120 s and other A/Bs, already launched, use it as it is: the waiting script runs a copy with 300 s
+""",
+        """# run-probe2.sh stops the agent after 120 s and other A/Bs, already launched, use it as it is: the waiting script (246 s) runs a copy with 600 s
+""",
+    ),
+    (
+        """sed 's/timeout 120 node /timeout 300 node /' "$HERE/probe/run-probe2.sh" >"$work/probe/run-probe2.sh"
+[ "$(grep -c 'timeout 300 node ' "$work/probe/run-probe2.sh")" = 2 ] || {
+""",
+        """sed 's/timeout 120 node /timeout 600 node /' "$HERE/probe/run-probe2.sh" >"$work/probe/run-probe2.sh"
+[ "$(grep -c 'timeout 600 node ' "$work/probe/run-probe2.sh")" = 2 ] || {
+""",
+    ),
+)
+edit(
+    "hn1b-manip-diff.py",
+    (
+        """PR default) and with NYCODE_VERIFY_REMINDER=0 and NYCODE_HEADLESS_LONG_RUN=0 (control). The third call of the long script creates
+a file, which the reminder must list. Required:
+""",
+        """PR default) and with NYCODE_VERIFY_REMINDER=0 and NYCODE_HEADLESS_LONG_RUN=0 (control). The third call of the long script creates
+a file, which the reminder must list; the fourth reads one that was there before, which it must not. Required:
+""",
+    ),
+    (
+        """  WAIT   one call, `echo START; timeout 125 sleep 124; echo END`: two requests per arm; the result holds START in both, the notice of
+         a command left in the background after 120 s only in the treatment, END only in the control.
+""",
+        """  WAIT   three calls, four requests per arm. (1) `echo START; : > MARK; timeout 125 sleep 124 && echo WENT-ON > MARK; echo END`: START in
+         both, the notice of a command left in the background after 120 s only in the treatment, END only in the control. (2) `echo
+         NO-BOUND; sleep 122; echo LATE`: LATE and no notice in both. (3) `cat MARK`: WENT-ON in both, so the program that was left
+         running in the treatment went on to its end.
+""",
+    ),
+    (
+        """def check_wait(treat: list[dict], ctrl: list[dict]) -> str | None:
+    \"\"\"None when the turn came back after 120 s in the treatment and only there.\"\"\"
+    for name, reqs, held in (("treatment", treat, True), ("control", ctrl, False)):
+        if len(reqs) != 2:
+            return f"waiting script: {name} sent {len(reqs)} requests (want 2)"
+        out = [str(b.get("content")) for m in reqs[1]["messages"] if isinstance(m.get("content"), list) for b in m["content"]
+               if isinstance(b, dict) and b.get("type") == "tool_result"]  # fmt: skip
+        if len(out) != 1 or "START" not in out[0] or (HELD in out[0]) != held or ("END" in out[0]) == held:
+            return f"waiting script: {name} result {out!r:.300}"
+    return None
+""",
+        """def check_wait(treat: list[dict], ctrl: list[dict]) -> str | None:
+    \"\"\"None when the turn came back after 120 s in the treatment and only there, only for the command with its own bound, and that command
+    went on to its end.\"\"\"
+    for name, reqs, held in (("treatment", treat, True), ("control", ctrl, False)):
+        if len(reqs) != 4:
+            return f"waiting script: {name} sent {len(reqs)} requests (want 4)"
+        out = [str(b.get("content")) for m in reqs[3]["messages"] if isinstance(m.get("content"), list) for b in m["content"]
+               if isinstance(b, dict) and b.get("type") == "tool_result"]  # fmt: skip
+        if len(out) != 3:
+            return f"waiting script: {name} has {len(out)} results (want 3)"
+        if "START" not in out[0] or (HELD in out[0]) != held or ("END" in out[0]) == held:
+            return f"waiting script: {name} result {out[0]!r:.300}"
+        if "LATE" not in out[1] or HELD in out[1]:
+            return f"waiting script: {name}, the command without a bound: {out[1]!r:.300}"
+        if "WENT-ON" not in out[2]:
+            return f"waiting script: {name}, the first program did not go on to its end: {out[2]!r:.300}"
+    return None
+""",
+    ),
+)
+edit(
+    "test_hn1b_manip.py",
+    (
+        '''def waited(text: str) -> list[dict]:
+    """The two requests of the waiting script; the second has the tool result."""
+    first = {"role": "user", "content": [{"type": "text", "text": "go"}]}
+    result = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": text}]}
+    return [{"messages": [first]}, {"messages": [first, {"role": "assistant", "content": []}, result]}]
+
+
+BACK, WHOLE = f"START\\n\\n{md.HELD}: left running in the background (pid 7)", "START\\nEND\\n"
+''',
+        '''def waited(text: str, unbounded: str = "NO-BOUND\\nLATE\\n", mark: str = "WENT-ON\\n") -> list[dict]:
+    """The four requests of the waiting script; each has one tool result more."""
+    messages: list[dict] = [{"role": "user", "content": [{"type": "text", "text": "go"}]}]
+    reqs = [{"messages": list(messages)}]
+    for content in (text, unbounded, mark):
+        messages += [{"role": "assistant", "content": []}, {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": content}]}]
+        reqs.append({"messages": list(messages)})
+    return reqs
+
+
+BACK, WHOLE = f"START\\n\\n{md.HELD}: left running in the background (pid 7)", "START\\nEND\\n"
+''',
+    ),
+    (
+        '''    assert "treatment sent 1 requests" in md.check_wait(waited(BACK)[:1], waited(WHOLE))
+''',
+        '''    assert "treatment sent 3 requests" in md.check_wait(waited(BACK)[:3], waited(WHOLE))
+    two = [*waited(BACK)[:3], waited(BACK)[2]]
+    assert "treatment has 2 results" in md.check_wait(two, waited(WHOLE))
+    cut = f"NO-BOUND\\n\\n{md.HELD}: left running in the background (pid 8)"
+    for arms, why in (((waited(BACK, cut), waited(WHOLE)), "treatment, the command without a bound"),  # it gives back every long command
+                      ((waited(BACK), waited(WHOLE, "NO-BOUND\\n")), "control, the command without a bound"),
+                      ((waited(BACK, mark=""), waited(WHOLE)), "treatment, the first program did not go on"),  # it stopped the command
+                      ((waited(BACK), waited(WHOLE, mark="")), "control, the first program did not go on")):  # fmt: skip
+        assert why in md.check_wait(*arms), why
+
+
+def test_the_scripts_of_the_check_are_the_ones_the_comparison_reads():
+    text = (HERE / "hn1b-manip-check.sh").read_text()
+    for line in ('scripts["long"][2] = f"echo x > {sys.argv[1]}/created.txt"', 'scripts["long"][3] = f"cat {sys.argv[1]}/before.txt"',
+                 'echo here >"$work/before.txt"', '    f"echo START; : > {mark}; timeout 125 sleep 124 && echo WENT-ON > {mark}; echo END",',
+                 '    "echo NO-BOUND; sleep 122; echo LATE",', '    f"cat {mark}",', "timeout 600 node "):  # fmt: skip
+        assert line in text, line
+    assert text.index('>"$work/before.txt"') < text.index("probe long hn1b-manip-long-treat")  # it is there before the run
+''',
+    ),
+    (
+        """        rc, out = run(str(ts), *names, *outs, made, tail[2], tail[1])
+""",
+        """        listed_both = reminded(L, "/tmp/goal18-probe.AAAA", md.with_files(md.parse_reminder(TS), TS, f"/tmp/w/before.txt, {made}"))
+        both = write_set(root, "both", [*lt[: L + 1], listed_both])  # it lists a path that was there before too
+        rc, out = run(str(ts), both, *names[1:], *outs, *tail)
+        assert rc == 1 and "holds the reminder text 0 times" in out, out
+        rc, out = run(str(ts), *names, *outs, made, tail[2], tail[1])
+""",
+    ),
+)
+print("ok")

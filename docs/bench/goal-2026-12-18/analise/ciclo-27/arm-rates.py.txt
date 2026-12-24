@@ -1,0 +1,56 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): pass rate per TB 2.1 task of Claude Code and Pi (2026-12-08 panorama plus
+round (i)) next to every stored Nycode run, sorted by the gap to Claude Code. Numbers only, no trajectory text.
+Usage: arm-rates.py <repo> <calls.jsonl> [--all]"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+repo, calls = Path(sys.argv[1]), sys.argv[2]
+bench = repo / "docs/bench"
+SRC = {
+    "cc": ["panorama-2026-12-08/tb21-cc336/arms/cc-vanilla/runs.jsonl", "goal-2026-12-18/round-i/tb21/arms/cc-vanilla/runs.jsonl"],
+    "pi": ["panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl", "goal-2026-12-18/round-i/tb21/arms/pi-vanilla/runs.jsonl"],
+}  # fmt: skip
+rate: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+wall: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+for arm, files in SRC.items():
+    seen: set[str] = set()
+    for f in files:
+        for line in (bench / f).open(encoding="utf-8"):
+            r = json.loads(line)
+            key = str(r.get("trial_dir") or "")
+            if key in seen:
+                continue
+            seen.add(key)
+            t = r["task_id"].split("/")[-1]
+            rate[t][arm].append(int(bool(r.get("passed"))))
+            wall[t][arm].append(float(r.get("wall_s") or 0))
+runs: dict[int, tuple[str, int, str]] = {}
+for line in open(calls, encoding="utf-8"):
+    c = json.loads(line)
+    runs.setdefault(c["r"], (c["task"], int(c["ok"]), c["src"]))
+for t, ok, src in runs.values():
+    rate[t]["ny"].append(ok)
+    if "round-i" in src:
+        rate[t]["ny-i"].append(ok)
+
+
+def p(xs: list[int]) -> float:
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
+def cell(xs: list[int]) -> str:
+    return f"{sum(xs)}/{len(xs)}"
+
+
+print("totals", {a: f"{p([x for t in rate for x in rate[t][a]]):.3f}" for a in ("ny", "cc", "pi")})
+print("mean over tasks", {a: f"{sum(p(rate[t][a]) for t in rate) / len(rate):.3f}" for a in ("ny", "cc", "pi")})
+print(f"{'task':38} {'ny all':>8} {'ny (i)':>7} {'cc':>6} {'pi':>6}  gap cc  gap pi")
+for t in sorted(rate, key=lambda t: p(rate[t]["ny"]) - p(rate[t]["cc"])):
+    r = rate[t]
+    g1, g2 = p(r["ny"]) - p(r["cc"]), p(r["ny"]) - p(r["pi"])
+    if "--all" not in sys.argv and abs(g1) < 0.08 and abs(g2) < 0.08:
+        continue
+    print(f"{t:38} {cell(r['ny']):>8} {cell(r['ny-i']):>7} {cell(r['cc']):>6} {cell(r['pi']):>6}  {g1:+.2f}   {g2:+.2f}")

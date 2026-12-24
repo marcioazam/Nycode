@@ -1,0 +1,7 @@
+s4         runs   34  US$/run 0.0237  requests 4 (median)  input side of the last request US$ 0.0013 = 5.4% of the cost (median run 5.0%), its reply 23.3%; last command ok in 34
+s5         runs   30  US$/run 0.0328  requests 4 (median)  input side of the last request US$ 0.0009 = 2.7% of the cost (median run 2.6%), its reply 10.4%; last command ok in 30
+s8         runs   36  US$/run 0.1397  requests 6 (median)  input side of the last request US$ 0.0067 = 4.8% of the cost (median run 4.3%), its reply 4.9%; last command ok in 36
+s9         runs   18  US$/run 0.0301  requests 4 (median)  input side of the last request US$ 0.0030 = 9.9% of the cost (median run 11.2%), its reply 16.8%; last command ok in 18
+s11        runs    6  US$/run 0.0210  requests 7 (median)  input side of the last request US$ 0.0008 = 3.7% of the cost (median run 3.6%), its reply 6.9%; last command ok in 6
+internals  runs  124  US$/run 0.0604  requests 4 (median)  input side of the last request US$ 0.0030 = 5.0% of the cost (median run 4.2%), its reply 8.5%; last command ok in 124
+TB 2.1     runs  314  US$/run 0.0762  requests 5 (median)  input side of the last request US$ 0.0034 = 4.4% of the cost (median run 5.6%), its reply 5.5%; last command ok in 306

@@ -1,0 +1,16 @@
+"""H-N10 prototype: which part of the prelude slows a loop of pipelines (median of 9 runs, ms per pipeline)."""
+import statistics, subprocess, time
+LOOP = "for i in $(seq 300); do echo $i | cat >/dev/null; done"
+V = {
+    "none": "",
+    "trap : DEBUG": "trap : DEBUG;",
+    "trap : EXIT": "trap : EXIT;",
+    "trap case DEBUG": "trap 'case \"${PIPESTATUS[*]-}\" in *1[35][2-9]?*) x;; esac' DEBUG;",
+    "trap case DEBUG EXIT": "trap 'case \"${PIPESTATUS[*]-}\" in *1[35][2-9]?*) x;; esac' DEBUG EXIT;",
+    "shopt lastpipe": "shopt -s lastpipe;",
+}
+for name, pre in V.items():
+    t = []
+    for _ in range(9):
+        s = time.perf_counter(); subprocess.run(["/bin/bash", "-c", pre + LOOP], stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL); t.append(time.perf_counter() - s)
+    print(f"{name:24} {statistics.median(t) / 300 * 1000:.3f}")

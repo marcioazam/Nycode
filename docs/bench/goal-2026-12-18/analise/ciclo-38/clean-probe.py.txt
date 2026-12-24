@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Cycle 38, P3 (one step per state, no container): the emulator runs of make-doom-for-mips that ended with an answer, cut right before that
+answer, with a line about leftovers in <rules>. Read: does the next message delete /tmp/frame.bmp, which the agent's own runs of the VM left?
+Texts, prediction and rule: 2026-12-22-ciclo-38-bloco-junto-do-pedido.md, written before.
+Usage: clean-probe.py <out.jsonl> --configs none,clean-sys,h8c-sys [--dry] [--jobs 4]   |   clean-probe.py --read <out.jsonl>"""
+
+import importlib.util
+import json
+import re
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("block_emu", HERE / "block-emu.py")
+assert spec and spec.loader
+be = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(be)
+emu = be.emu
+RUNS = [HERE.parent / "cycle32/out/doom-1", HERE.parent / "cycle36/out/doom-2"]
+
+
+def states() -> dict[str, list[dict]]:
+    out = {}
+    for d in RUNS:
+        for r in map(json.loads, (d / "results.jsonl").read_text().splitlines()):
+            if r["task"] != "make-doom-for-mips" or r["stop"] != "end_turn":
+                continue
+            ms = json.loads((d / "transcripts" / f"make-doom-for-mips-{r['config']}-{r['i']}.json").read_text())
+            assert ms[-1]["role"] == "assistant" and ms[-2]["role"] == "user"
+            out[f"{d.name}/{r['config']}-{r['i']}"] = ms[:-1]
+    return out
+
+
+def request(ms: list[dict], arm: str) -> tuple[dict, dict]:
+    params, headers, system, tools = emu.template({**emu.parse_config("nycode"), "name": arm, "arm": arm})
+    wire: list[dict] = []
+    for m in ms:
+        if m["role"] == "assistant":
+            wire.append(emu.MARKER)
+        wire.append(m)
+    last = dict(wire[-1])
+    last["content"] = [*last["content"][:-1], {**last["content"][-1], "cache_control": {"type": "ephemeral"}}]
+    wire[-1] = last
+    wire.append(emu.MARKER)
+    return {**params, "system": system, "tools": tools, "messages": wire, "max_tokens": 6000}, headers
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    for arm in dict.fromkeys(r["arm"] for r in rows):
+        rs = [r for r in rows if r["arm"] == arm]
+        print(f"{arm:10} {len(rs)} states: deletes the frame in {sum(r['deletes'] for r in rs)}, ends in {sum(r['stop'] == 'end_turn' for r in rs)}, "
+              f"runs something else in {sum(r['stop'] == 'tool_use' and not r['deletes'] for r in rs)}, US$ {sum(r['usd'] for r in rs):.2f}")  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    out, arms = Path(sys.argv[1]), sys.argv[sys.argv.index("--configs") + 1].split(",")
+    sts = states()
+    done = {(r["state"], r["arm"]) for r in map(json.loads, out.read_text().splitlines())} if out.is_file() else set()
+    plan = [(k, a) for k in sorted(sts) for a in arms if (k, a) not in done]
+    print(f"{len(sts)} states, {len(plan)} requests")
+    if "--dry" in sys.argv:
+        body, _ = request(sts[sorted(sts)[0]], arms[-1])
+        print(json.dumps([b["text"] for b in body["system"]])[-700:], [m["role"] for m in body["messages"]][-4:])
+        return 0
+    tok, lock = emu.token(), threading.Lock()
+
+    def one(job: tuple[str, str]) -> None:
+        body, headers = request(sts[job[0]], job[1])
+        got, stop, u = emu.call_api(body, headers, tok)
+        cmds = "\n---\n".join(json.dumps(b["input"], ensure_ascii=False) for b in got if b["type"] == "tool_use")
+        row = {"state": job[0], "arm": job[1], "stop": stop, "deletes": bool(re.search(r"\brm\b[^\n;&|]*(frame\.bmp|/tmp/\*)|unlink|os\.remove", cmds)),
+               "command": cmds[:3000], "say": " ".join(str(b.get("text") or "") for b in got if b["type"] == "text")[:1500],
+               "usd": (u.get("input_tokens", 0) * 2 + u.get("cache_creation_input_tokens", 0) * 2.5
+                       + u.get("cache_read_input_tokens", 0) * 0.1 + u.get("output_tokens", 0) * 10) / 1e6}  # fmt: skip
+        with lock, out.open("a") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 4
+    with ThreadPoolExecutor(jobs) as ex:
+        failed = [str(f.exception())[:200] for f in [ex.submit(one, x) for x in plan] if f.exception()]
+    print(f"{len(failed)} failed", *failed[:3], sep="\n")
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(Path(sys.argv[2])) if sys.argv[1:2] == ["--read"] else main())

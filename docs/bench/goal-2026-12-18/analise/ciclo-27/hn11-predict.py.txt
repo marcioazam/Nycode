@@ -1,0 +1,145 @@
+"""Cycle 27 (read-only, exploratory): predicted cost cut of H-N11 per TB 2.1 task, with the hit frequency of all the stored
+nycode runs (hn11-hits.py --json) instead of the 4 of round (i) (a task picked for 2 hits in 4 regresses to the mean), and the
+US$ of one wasted message from the round (i) trajectories: "high" = its whole cost, "low" = the smaller of it and the next one.
+A task without a wasted message in round (i) takes the median share (US$ of the message / mean cost of a run) of the others.
+Also the cache part (D): net US$ of refreshing at floor 0, per run, from the pauses over 300 s of round (i) (warm-cost.py rule).
+Usage: hn11-predict.py <round (i) TB dir> <repo> <hits.json> [--json out] [--min 0.02]"""
+
+import argparse
+import json
+import re
+import statistics
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("repo")
+ap.add_argument("hits")
+ap.add_argument("--json")
+ap.add_argument("--min", type=float, default=0.02)
+ap.add_argument("--list", default="python3,python,pip,git,gcc,make,file,xxd,strings,ps,pgrep,pkill,bc,sqlite3")
+a = ap.parse_args()
+L = set(a.list.split(","))
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"ModuleNotFoundError: No module named '([A-Za-z0-9_]+)")
+hits = json.loads(Path(a.hits).read_text())
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    return c if isinstance(c, str) else "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+def missed(t: str) -> set[str]:
+    out = set()
+    for line in t.split("\n"):
+        if "not found" in line and (m := CMD.search(line)):
+            out.add(m.group(1).split("/")[-1])
+        elif "ModuleNotFoundError" in line and (m := MOD.search(line)):
+            out.add("py:" + m.group(1))
+    return out
+
+
+def ok(r: dict) -> bool:
+    return r.get("passed") is True and not r.get("error")
+
+
+T: dict[str, dict] = defaultdict(lambda: {"cost": [], "lo": [], "hi": [], "wall": [], "ok": [], "d": 0.0, "turns": []})
+for line in (Path(a.root) / "arms/nycode/runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    d = T[r["task_id"].split("/")[-1]]
+    td = Path(r["trial_dir"])
+    ms = messages(td)
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    turns = []
+    prev = None
+    for m in ms:
+        if m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+        prompt = u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+        t = float(m.get("timestamp") or 0) / 1000
+        if prev and prev[2] == m.get("model") and prompt:
+            gap = t - prev[1]
+            lost = min(prev[0], prev[0] - u.get("cacheRead", 0))
+            if gap > 300 and lost > 200:
+                n = min(int(gap // 270), 13)
+                warm = n * (prev[0] * CR + OUT) / 1e6
+                miss = lost * (CW - CR) / 1e6
+                if gap <= 3600:
+                    d["d"] += miss - warm
+        if prompt:
+            prev = (prompt, t, m.get("model"))
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        fails, names, bash = 0, set(), 0
+        for b in calls:
+            if str(b.get("name")).lower() != "bash":
+                continue
+            bash += 1
+            x = res.get(b.get("id")) or {}
+            s = text(x)
+            mm = missed(s)
+            if mm and (x.get("isError") or len(s) < 250):
+                fails += 1
+                names |= mm
+        turns.append((usd, bash, len(calls), fails, names))
+    known: set[str] = set()
+    for i, (usd, bash, n, fails, names) in enumerate(turns):
+        if bash and fails == n and names:
+            new = names - known
+            if new and new <= L:
+                d["hi"].append(usd)
+                d["lo"].append(min(usd, turns[i + 1][0] if i + 1 < len(turns) else usd))
+        known |= names
+    d["cost"].append(float(r.get("cost_usd") or 0))
+    d["ok"].append(ok(r))
+    d["turns"].append(len(turns))
+    try:
+        j = json.loads((td / "result.json").read_text())
+        s, e = (datetime.fromisoformat(j[k].replace("Z", "+00:00")).timestamp() for k in ("started_at", "finished_at"))
+        d["wall"].append(e - s)
+    except (OSError, KeyError, ValueError):
+        d["wall"].append(float(r["wall_s"]))
+stored: dict[str, list[dict]] = defaultdict(list)
+seen: set[str] = set()
+for pat in ("goal-2026-12-11/tb21-r*/arms/nycode/runs.jsonl", "panorama-2026-12-08/tb21-nycode210/arms/nycode/runs.jsonl", "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"):
+    for f in sorted((Path(a.repo) / "docs/bench").glob(pat)):
+        for line in f.open(encoding="utf-8"):
+            r = json.loads(line)
+            k = str(r.get("trial_dir") or "")
+            if k and k not in seen:
+                seen.add(k)
+                stored[r["task_id"].split("/")[-1]].append(r)
+shares_lo = [statistics.mean(d["lo"]) / statistics.mean(d["cost"]) for d in T.values() if d["lo"]]
+shares_hi = [statistics.mean(d["hi"]) / statistics.mean(d["cost"]) for d in T.values() if d["hi"]]
+mlo, mhi = statistics.median(shares_lo), statistics.median(shares_hi)
+rows = []
+for t, d in T.items():
+    mean = statistics.mean(d["cost"])
+    h = hits.get(t, {"msgs": 0.0, "runs": 0})
+    lo = h["msgs"] * (statistics.mean(d["lo"]) if d["lo"] else mlo * mean)
+    hi = h["msgs"] * (statistics.mean(d["hi"]) if d["hi"] else mhi * mean)
+    pool = [float(r.get("cost_usd") or 0) for r in stored[t] if r.get("cost_usd")]
+    rows.append({"task": t, "msgs": h["msgs"], "lo": lo / mean, "hi": hi / mean, "d": d["d"] / len(d["cost"]) / mean, "usd": mean,
+                 "cv": statistics.stdev(pool) / statistics.mean(pool) if len(pool) > 2 else 9.0, "trial_s": statistics.median(d["wall"]),
+                 "ri": sum(d["ok"]), "ok": sum(map(ok, stored[t])), "n": len(stored[t]), "turns": statistics.mean(d["turns"])})
+rows.sort(key=lambda r: -(r["lo"] + r["d"]))
+tot = sum(r["usd"] for r in rows)
+print(f"median share of one wasted message: low {100 * mlo:.1f}%, high {100 * mhi:.1f}% of a run")
+print("task                               msgs/run  B low/high       D      US$/run  CV    trial s  turns  round(i)  stored")
+for r in rows:
+    if r["lo"] + r["d"] >= a.min or r["hi"] >= a.min:
+        print(f"{r['task']:34} {r['msgs']:5.2f}   {100 * r['lo']:5.1f}% {100 * r['hi']:5.1f}%  {100 * r['d']:5.1f}%  {r['usd']:.4f}  {r['cv']:.2f}  {r['trial_s']:6.0f}  {r['turns']:5.1f}  {r['ri']}/4  {r['ok']}/{r['n']}")
+for k, name in (("lo", "B low"), ("hi", "B high"), ("d", "D")):
+    s = sum(r[k] * r["usd"] for r in rows)
+    print(f"{name}: US$ {s:.4f} of {tot:.3f} = {100 * s / tot:.2f}%")
+if a.json:
+    Path(a.json).write_text(json.dumps(rows, indent=1) + "\n")

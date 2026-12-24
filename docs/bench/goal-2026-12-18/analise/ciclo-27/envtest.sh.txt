@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Which PATH does this host's env use when it is given twice, and does a PATH of symlinks run timeout + node?
+set -uo pipefail
+d=$(mktemp -d /tmp/goal18/c27/envtest.XXXX)
+mkdir "$d/bin"
+ln -s "$HOME/.local/state/bench/goal18-tools/node22/node" "$d/bin/node"
+ln -s "$(command -v timeout)" "$d/bin/timeout"
+printf '#!/bin/sh\nexit 1\n' >"$d/bin/python"
+chmod +x "$d/bin/python"
+ls -la "$d/bin" "$(command -v env)" "$(command -v timeout)"
+env -i PATH="$PATH" HOME="$d" PATH="$d/bin" timeout 20 node -e 'console.log(process.version, process.execPath, process.env.PATH)'
+echo "two PATHs, node: exit=$?"
+env -i PATH="$PATH" HOME="$d" PATH="$d/bin" python3 --version
+echo "two PATHs, python3: exit=$? (127 = not found: the last PATH decides)"
+rm "$d"/bin/*
+rmdir "$d/bin" "$d"

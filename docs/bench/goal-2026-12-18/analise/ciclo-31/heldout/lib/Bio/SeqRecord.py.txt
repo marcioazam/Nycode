@@ -1,0 +1,14 @@
+"""A sequence with its identifier and description."""
+
+
+class SeqRecord:
+    """``seq``, ``id``, ``name`` and ``description`` of one record."""
+
+    def __init__(self, seq, id="<unknown id>", name="<unknown name>", description="<unknown description>"):
+        self.seq, self.id, self.name, self.description = seq, id, name, description
+
+    def __len__(self):
+        return len(self.seq)
+
+    def __repr__(self):
+        return f"SeqRecord(seq={self.seq!r}, id={self.id!r}, name={self.name!r}, description={self.description!r})"

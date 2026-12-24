@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Cycle 38, read-only: failed stored runs whose verifier output names a leftover (a port taken, a file that already exists, a lock), by task.
+Prints counts only. Usage: leftover-scan.py <calls.jsonl>"""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+SIGNS = {
+    "port": r"[Aa]ddress already in use|EADDRINUSE|port is already allocated",
+    "exists": r"already exists|EEXIST|FileExistsError",
+    "lock": r"database is locked|could not lock|lock file",
+}
+trials = {}
+for x in open(sys.argv[1], encoding="utf-8"):
+    r = json.loads(x)
+    trials.setdefault(r["r"], (r["task"], bool(r["ok"]), r["trial"]))
+fails, hits, passes = collections.Counter(), collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+for task, ok, trial in trials.values():
+    fails[task] += not ok
+    text = ""
+    for f in (Path(trial) / "verifier").glob("*"):
+        if f.is_file() and f.stat().st_size < 3_000_000:
+            text += f.read_text(errors="replace")
+    for name, sign in SIGNS.items():
+        if re.search(sign, text):
+            (passes if ok else hits)[task][name] += 1
+print(len(trials), "runs,", sum(fails.values()), "failed")
+for task, c in sorted(hits.items(), key=lambda kv: -sum(kv[1].values())):
+    print(f"{task:40} failed {fails[task]:3}, with a sign {dict(c)}; passed runs with it {dict(passes[task])}")

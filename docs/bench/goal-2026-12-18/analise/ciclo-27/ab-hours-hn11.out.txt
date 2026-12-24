@@ -1,0 +1,6 @@
+ab-hn11-suite trials  416 jobs 6: work/jobs 1.38 h; with the barrier mean 1.65 h, P10-P90 1.60-1.69
+        longest: torch-tensor-parallelism 160 s (n 4, max 200), merge-diff-arc-agi-task 100 s (n 4, max 112), write-compressor 99 s (n 4, max 126)
+ab-hn11-suite trials  520 jobs 6: work/jobs 1.73 h; with the barrier mean 2.06 h, P10-P90 2.01-2.10
+        longest: torch-tensor-parallelism 160 s (n 4, max 200), merge-diff-arc-agi-task 100 s (n 4, max 112), write-compressor 99 s (n 4, max 126)
+ab-hn11-suite trials  624 jobs 6: work/jobs 2.07 h; with the barrier mean 2.47 h, P10-P90 2.42-2.52
+        longest: torch-tensor-parallelism 160 s (n 4, max 200), merge-diff-arc-agi-task 100 s (n 4, max 112), write-compressor 99 s (n 4, max 126)

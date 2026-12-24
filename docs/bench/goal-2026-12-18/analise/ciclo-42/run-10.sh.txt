@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Cycle 42, screen 10: the short sentence with and without "If you changed files", on everyday requests in a project with tests and on the internal tasks with tests.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+while pgrep -f "[q]uote-emu.py --dir .*daily-9" >/dev/null; do sleep 5; done
+with_tests=$(find ../cycle38/internal/tasks -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^(hard|beh)-' | sort | paste -sd, -)
+nice -n 10 python3 quote-emu.py --dir "$PWD/daily-t" --label daily-10 --n 4 --arms rt,rt2,h8 --jobs 4 >daily-10.out 2>&1
+nice -n 10 python3 quote-emu.py --label internal-10 --n 2 --tasks "$with_tests" --arms rt2-n --image g18c42:py3-only --jobs 4 >internal-10.out 2>&1
+sed -n '/^task  /,$p' daily-10.out
+python3 ran-tests.py daily-10 internal-10 internal-7 internal-5
+tail -n 2 internal-10.out

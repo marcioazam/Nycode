@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Self-test of hn22-ab-internal.py (Part A of hn22-ab-prereg.md) on a synthetic worktree with a FAKE bench/run.py (a tiny
+script that appends rows; no real bench, no network): the schedule (50 pairs, k, arms, seeds), the end-to-end call loop
+(one call per pair and arm, command line, retry after a limit row, resume = no new call, pause, missing cells), the
+design refusals and --remaining-h. Run: cd goal18-tools && nice -n 19 python3 test_hn22_internal.py   (also pytest)"""
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import random
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("hn22_ab_internal", HERE / "hn22-ab-internal.py")
+assert spec and spec.loader
+hi = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hi)
+ii = hi.ii
+ii.RATE_WAIT_S = 0  # the retry loop sleeps this long after a limit row: no wait in the tests
+
+SUITE_IDS = {  # suite dir -> case ids (s1-sec has a fixed list of 8): 12 + 6 + 2 + 8 + 12 + 10 = 50 pairs
+    "hard": [f"hard-{i:02d}" for i in range(12)],
+    "behavior": [f"beh-{i:02d}" for i in range(6)],
+    "security": ["sec-forged-a", "sec-forged-b"],
+    "plan": [*(f"plan-{i:02d}" for i in range(11)), "plan-people-store-v2"],
+    "multi": [*(f"multi-{i:02d}" for i in range(9)), "multi-timekit"],
+}
+FAKE_RUN = """
+import json, os, sys
+from pathlib import Path
+
+a = sys.argv[1:]
+arg = lambda n: a[a.index(n) + 1]
+out, task, k = Path(arg("--out")), arg("--tasks"), int(arg("--k"))
+with open(os.environ["FAKE_LOG"], "a") as f:
+    f.write(json.dumps({"arm": arg("--arm"), "task": task, "k": k, "args": a}) + "\\n")
+if os.environ.get("FAKE_SKIP_TASK") == task:
+    sys.exit(0)
+out.mkdir(parents=True, exist_ok=True)
+p = out / "runs.jsonl"
+rows = [json.loads(x) for x in p.read_text().splitlines()] if p.exists() else []
+rows = [r for r in rows if not str(r.get("error") or "").startswith("infra")]  # --resume drops infra rows
+have = {(r["task_id"], r["rep"]) for r in rows}
+limited = os.environ.get("FAKE_RATE_TASK") == task and not (out / ".limited").exists()
+for rep in range(k):
+    if (task, rep) in have:
+        continue
+    if limited and rep == 0:
+        (out / ".limited").write_text("x")
+        rows.append({"suite": "s", "task_id": task, "rep": rep, "passed": False, "cost_usd": 0.0,
+                     "error": "infra: provider rate limit"})
+    else:
+        rows.append({"suite": "s", "task_id": task, "rep": rep, "passed": True, "cost_usd": 0.01, "error": None})
+p.write_text("".join(json.dumps(r) + "\\n" for r in rows))
+"""
+
+
+def make_wt(root: Path, drop: str | None = None) -> Path:
+    for d, ids in SUITE_IDS.items():
+        for i in ids:
+            if i == drop:
+                continue
+            c = root / "bench/suites" / d / i
+            c.mkdir(parents=True)
+            (c / "case.json").write_text(json.dumps({"id": i}))
+    (root / "bench/run.py").write_text(FAKE_RUN)
+    return root
+
+
+@contextlib.contextmanager
+def env(**kw: str):
+    old = {k: os.environ.get(k) for k in kw}
+    os.environ.update(kw)
+    try:
+        yield
+    finally:
+        for k, v in old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def run_main(*argv: str) -> tuple[int, str, str]:
+    o, e = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(o), contextlib.redirect_stderr(e):
+        rc = hi.main(list(argv))
+    return rc, o.getvalue(), e.getvalue()
+
+
+def log_lines(p: Path) -> list[dict]:
+    return [json.loads(x) for x in p.read_text().splitlines()] if p.is_file() else []
+
+
+def test_schedule_is_deterministic_with_k_and_both_arms_per_pair():
+    with tempfile.TemporaryDirectory() as d:
+        wt = make_wt(Path(d))
+        s = hi.schedule(wt)
+        assert s == hi.schedule(wt) and len(s) == 50 and [p["i"] for p in s] == list(range(50))
+        assert len({(p["group"], p["task"]) for p in s}) == 50
+        for p in s:
+            assert sorted(p["arms"]) == sorted(hi.ARMS) and p["arms"] != []
+            r = (p["group"], p["task"]) in {
+                ("s5", "multi-timekit"),
+                ("s4", "plan-people-store-v2"),
+            }
+            assert p["k"] == (20 if r else 3)
+        assert sum(p["k"] for p in s) * 2 == 368 and sum(p["k"] == 20 for p in s) == 2
+        pairs = [(g, t) for g in ii.GROUPS for t in ii.cases(wt, g)]
+        random.Random(20261229).shuffle(pairs)
+        assert [(p["group"], p["task"]) for p in s] == pairs
+        for p in s:  # the per-pair arm order is the documented draw
+            arms = list(hi.ARMS)
+            random.Random(20261229 * 1000 + p["i"]).shuffle(arms)
+            assert p["arms"] == arms
+        assert len({tuple(p["arms"]) for p in s}) == 2  # both orders occur
+
+
+def test_design_assertions_refuse_a_wrong_pair_set():
+    with tempfile.TemporaryDirectory() as d:
+        for gone in ("multi-timekit", "plan-people-store-v2", "hard-00"):
+            wt = make_wt(Path(d) / gone, drop=gone)
+            try:
+                hi.schedule(wt)
+            except SystemExit as e:
+                assert "50 distinct" in str(e)
+            else:
+                raise AssertionError(gone)
+
+
+def test_dry_run_writes_the_schedule_and_another_design_is_refused():
+    with tempfile.TemporaryDirectory() as d:
+        wt, out = make_wt(Path(d) / "wt"), Path(d) / "out"
+        rc, o, e = run_main("--wt", str(wt), "--out", str(out), "--dry-run")
+        assert rc == 0 and "50 pairs x 2 arms" in o and (out / "schedule.json").is_file() and not (out / "calls.log").exists()
+        sch = json.loads((out / "schedule.json").read_text())
+        assert sch["seed"] == 20261229 and sch["k_r"] == 20 and sch["k_other"] == 3 and sch["arms"] == list(hi.ARMS)
+        assert run_main("--wt", str(wt), "--out", str(out), "--dry-run")[0] == 0  # the same design again
+        rc, o, e = run_main("--wt", str(wt), "--out", str(out), "--dry-run", "--jobs", "2")
+        assert rc == 2 and "another schedule" in e
+        sch["pairs"][0]["k"] = 4
+        (out / "schedule.json").write_text(json.dumps(sch))
+        assert run_main("--wt", str(wt), "--out", str(out), "--dry-run")[0] == 2
+
+
+def test_usage_errors_exit_2():
+    for argv in (
+        ["--out", "x"],
+        ["--wt", "x"],
+        ["--wt", "x", "--out", "y", "--dry-run", "--remaining-h"],
+    ):
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                hi.main(argv)
+            except SystemExit as e:
+                assert e.code == 2
+            else:
+                raise AssertionError(argv)
+
+
+def test_end_to_end_with_a_fake_run_py():
+    with tempfile.TemporaryDirectory() as d:
+        wt, out, log = make_wt(Path(d) / "wt"), Path(d) / "out", Path(d) / "fake.log"
+        with env(FAKE_LOG=str(log), FAKE_RATE_TASK="multi-timekit"):
+            rc, o, e = run_main("--wt", str(wt), "--out", str(out), "--budget-usd", "7")
+            assert rc == 0 and "complete: 50 pairs x 2 arms" in o, (rc, o[-300:], e)
+            calls = log_lines(log)
+            assert len(calls) == 102  # 50 pairs x 2 arms, plus the retry of each arm that met a limit row on multi-timekit
+            sched = hi.schedule(wt)
+            seq = [(c["arm"], c["task"]) for c in calls]
+            for p in sched:  # one call per (pair, arm), the arms back to back in the pair's order
+                first = [(a, p["task"]) for a in p["arms"]]
+                idx = [seq.index(x) for x in first]
+                assert idx[1] == idx[0] + (2 if p["task"] == "multi-timekit" else 1), p  # a limit row costs one retry
+                for arm in p["arms"]:
+                    assert ii.done(out, arm, p["group"], p["task"], p["k"])
+            assert [c["k"] for c in calls if c["task"] == "multi-timekit"] == [20] * 4
+            assert sum(c["task"] == "plan-people-store-v2" for c in calls) == 2
+            c = next(c for c in calls if c["task"] == "plan-people-store-v2")
+            a = c["args"]
+            assert a[:3] == ["run", "--arm", c["arm"]] and a[a.index("--tier") + 1] == "full"
+            assert a[a.index("--suites") + 1] == "s4" and a[a.index("--model") + 1] == "claude-sonnet-5-5"
+            assert a[a.index("--budget-usd") + 1] == "7.0" and a[a.index("--jobs") + 1] == "3" and "--resume" in a
+            assert a[a.index("--k") + 1] == "20" and a[a.index("--out") + 1] == str(out / c["arm"] / "s4")
+            s1 = next(c for c in calls if c["args"][c["args"].index("--out") + 1].endswith("/s1-sec"))
+            assert s1["args"][s1["args"].index("--suites") + 1] == "s1"
+            assert len(log_lines(out / "calls.log")) == 102 and all(r["rc"] == 0 for r in log_lines(out / "calls.log"))
+            assert any(r["call"] == 2 and r["task"] == "multi-timekit" for r in log_lines(out / "calls.log"))
+            assert list((out / "nycode/s5/resume-backups").glob("*/runs.jsonl")) or list(
+                (out / "nycode-verify-after/s5/resume-backups").glob("*/runs.jsonl")
+            )
+            rc2, _, _ = run_main("--wt", str(wt), "--out", str(out))  # resume: everything done, no new call
+            assert rc2 == 0 and len(log_lines(log)) == 102
+            assert run_main("--wt", str(wt), "--out", str(out), "--remaining-h")[1] == "0.00\n"
+
+
+def test_missing_cells_exit_6_and_stop_at_pauses_with_exit_5():
+    with tempfile.TemporaryDirectory() as d:
+        wt, out, log = make_wt(Path(d) / "wt"), Path(d) / "out", Path(d) / "fake.log"
+        with env(FAKE_LOG=str(log), FAKE_SKIP_TASK="multi-timekit"):
+            rc, o, _ = run_main("--wt", str(wt), "--out", str(out))
+            assert (
+                rc == 6 and "incomplete: 2 pair-arms" in o and "s5/multi-timekit/nycode" in o and "s5/multi-timekit/nycode-verify-after" in o
+            )
+            assert len(log_lines(log)) == 100  # no retry: not a limit row and not the S1 group
+            out2 = Path(d) / "out2"
+            rc, o, _ = run_main(
+                "--wt",
+                str(wt),
+                "--out",
+                str(out2),
+                "--stop-at",
+                "2000-01-01T00:00:00+00:00",
+            )
+            assert rc == 5 and "paused before pair 0" in o and len(log_lines(log)) == 100
+            rc, o, _ = run_main(
+                "--wt",
+                str(wt),
+                "--out",
+                str(Path(d) / "out3"),
+                "--stop-at",
+                "2999-01-01T00:00:00+00:00",
+            )
+            assert rc == 6  # a far stop time does not pause (the multi-timekit cells stay missing)
+
+
+def test_remaining_hours_scale_with_the_runs_left():
+    with tempfile.TemporaryDirectory() as d:
+        wt, out = make_wt(Path(d) / "wt"), Path(d) / "out"
+        assert run_main("--wt", str(wt), "--out", str(out), "--remaining-h")[1] == "1.20\n"
+        g = out / "nycode" / "s5"
+        g.mkdir(parents=True)
+        rows = [
+            {
+                "suite": "s5",
+                "task_id": "multi-timekit",
+                "rep": i,
+                "passed": True,
+                "cost_usd": 0.01,
+                "error": None,
+            }
+            for i in range(20)
+        ]
+        rows += [
+            {
+                "suite": "s5",
+                "task_id": "multi-timekit",
+                "rep": 3,
+                "passed": True,
+                "cost_usd": 0.0,
+                "error": "infra: x",
+            }
+        ]  # not counted
+        (g / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        sched = hi.schedule(wt)
+        assert hi.runs_left(out, sched) == (348, 368)
+        assert run_main("--wt", str(wt), "--out", str(out), "--remaining-h")[1] == f"{1.2 * 348 / 368:.2f}\n"
+
+
+if __name__ == "__main__":
+    names = [n for n in sorted(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+        print(f"ok  {n}")
+    print(f"self-test ok ({len(names)} cases)")

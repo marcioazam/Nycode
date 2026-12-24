@@ -1,0 +1,42 @@
+"""Derives proto5.py (host) and the case list shared with image-cases.py from proto4.py, with the cases added for prelude 5."""
+from pathlib import Path
+s = Path("proto4.py").read_text()
+def sub(x, y, n=1):
+    global s
+    assert s.count(x) == n, (x[:60], s.count(x))
+    s = s.replace(x, y)
+sub('open("pre4.sh")', 'open(sys.argv[2] if len(sys.argv) > 2 else "pre5.sh")')
+sub('C = "./crash"\n', 'C = "./crash-static"\n')
+s = s.replace('./crash |', './crash-static |').replace("sh -c './crash'", "sh -c './crash-static'")
+sub('    (f"{C} 10 | cat", False),\n', '    (f"{C} 10 | cat", True),\n')
+sub('    ("exec 2>&1; ./crash-static | cat", False),\n]', '''    ("exec 2>&1; ./crash-static | cat", False),
+    ("./crash-static | cat; exit", True),
+    ("./crash-static | cat; exit 3", True),
+    ("./crash-static | cat; [[ a == b ]]; ((0)); echo $?", True),
+    ("./crash-static | cat; if [[ a == b ]]; then echo x; fi; case x in x) echo m;; esac", True),
+    ("trap 'echo bye $?' EXIT; ./crash-static | cat; exit 4", True),
+    ("IFS=1; ./crash-static | cat; echo $?", True),
+    ("IFS=0123456789; ./crash-static | cat; echo a | cat; echo $?", True),
+    ("set -e; ./crash-static | cat; false | cat; echo ok; false; echo no", True),
+    ("set -eu; echo a | cat; for i in 1 2 3; do ./crash-static | cat; done; echo end", True),
+    ("set -o posix; ./crash-static | cat; echo $?", True),
+    ("shopt -s extdebug; ./crash-static | cat; echo a; echo b", True),
+    ("set -f; ./crash-static | cat; echo *", True),
+    ("echo a | cat; ./crash-static 24 | cat; echo $?", True),
+    ("(exit 128) | cat; (exit 255) | cat; (exit 141) | cat; (exit 143) | cat; (exit 130) | cat; echo $?", False),
+    ("echo 139 | cat; echo $?", False),
+    ("cat <(./crash-static | cat) | cat", False),
+    ("./crash-static |& cat; echo $?", True),
+    ("set -m; ./crash-static | cat; echo $?", True),
+    ("sleep 0.05 & ./crash-static | cat; wait; echo $?", True),
+    ("printf 'a\\\\nb\\\\n' | while read -r x; do ./crash-static | cat; done; echo $?", False),
+    ("eval './crash-static | cat'; echo $?", True),
+    ("command eval './crash-static | cat; echo in'; echo $?", True),
+    ("alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?", True),
+]''')
+Path("proto5.py").write_text(s)
+t = Path("image-cases.py").read_text()
+x = '(HERE / "proto4.py")'
+assert t.count(x) == 1
+t = t.replace(x, '(HERE / "proto5.py")').replace('ns: dict = {"C": "./crash"}', 'ns: dict = {"C": "./crash-static"}').replace('add("crash", (HERE', 'add("crash-static", (HERE').replace("cp crash src.sh w/", "cp crash-static src.sh w/")
+Path("image-cases5.py").write_text(t)

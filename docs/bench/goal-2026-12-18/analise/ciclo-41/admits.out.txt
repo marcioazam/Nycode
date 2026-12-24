@@ -1,0 +1,33 @@
+3578 runs, 3412 end with an answer, 520 of them fail
+by eye or hand       messages 0-7: 230 runs, 168 pass
+by eye or hand       messages 8-999: 132 runs, 119 pass
+not run or checked   messages 0-7: 1209 runs, 1000 pass
+not run or checked   messages 8-999: 432 runs, 348 pass
+both                 messages 0-7: 140 runs, 90 pass
+both                 messages 8-999: 50 runs, 45 pass
+under 8 messages and by eye or hand, per task: said, of them pass | runs under 8, pass
+  chess-best-move                       44   7 |  45   7
+  constraints-scheduling                39  39 |  42  42
+  sparql-university                     29  28 |  42  40
+  configure-git-webserver               26  22 |  43  35
+  sqlite-db-truncate                    22  22 |  42  42
+  video-processing                      18   2 |  33   6
+  multi-source-data-merger              12  12 |  42  42
+  mailman                                6   6 |   7   7
+  cobol-modernization                    5   5 |  41  41
+  bn-fit-modify                          5   5 |  40  38
+  modernize-scientific-stack             4   4 |  42  42
+  gpt2-codegolf                          4   2 |  16  13
+  feal-linear-cryptanalysis              2   2 |  29  29
+  build-pmars                            2   1 |   8   7
+  financial-document-processor           2   2 |   2   2
+  large-scale-text-editing               1   1 |  46  38
+  password-recovery                      1   1 |  15  15
+  code-from-image                        1   1 |  42  42
+  dna-assembly                           1   1 |  25  16
+  torch-pipeline-parallelism             1   0 |  42  31
+  model-extraction-relu-logits           1   1 |  40  35
+  regex-chess                            1   1 |  24  24
+  gcode-to-text                          1   1 |   3   3
+  overfull-hbox                          1   1 |   7   6
+  rstan-to-pystan                        1   1 |   5   5

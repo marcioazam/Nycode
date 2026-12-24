@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Cycle 20 (read-only): tool names, "not found" tool errors and '@'-prefixed path arguments in the nycode arm's TB 2.1
+# round (i) trajectories. Usage: tool-names.sh [round-i-dir]
+set -euo pipefail
+RI=${1:-$HOME/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2}
+H=$RI/arms/nycode/harbor
+files() { find "$H" -name trajectory.json -print0; }
+echo "trajectories: $(files | tr -cd '\0' | wc -c)"
+echo "tool calls by name:"
+files | xargs -0 grep -ho '"function_name": *"[a-z_]*"' | sed -E 's/.*"([a-z_]+)"$/\1/' | sort | uniq -c | sort -rn
+echo "files with a 'Tool <name> not found' error: $(files | xargs -0 grep -l 'Tool [a-z_]* not found' | wc -l)"
+echo "path arguments starting with @: $(files | xargs -0 grep -ho '"\(path\|file_path\)": *"@[^"]*"' | wc -l)"

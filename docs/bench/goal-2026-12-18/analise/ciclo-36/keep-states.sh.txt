@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Keep the final state of the emulator containers of make-doom-for-mips: when the verifier's files arrive (/tests), the container is copied to
+# the image g18c36:<container>, so the official verifier can run again on a calm machine (its first test reads the output one second after
+# the program starts, and a loaded machine loses that race). Ends when no long-emu.py runs. Usage: keep-states.sh <log file>
+set -uo pipefail
+log=$1
+declare -A kept=()
+while pgrep -f '[l]ong-emu.py --n' >/dev/null; do
+  while read -r name image; do
+    case $image in *make-doom-for-mips*) ;; *) continue ;; esac
+    [ -z "${kept[$name]:-}" ] || continue
+    if docker exec "$name" test -d /tests 2>/dev/null; then
+      if docker commit "$name" "g18c36:$name" >/dev/null 2>&1; then
+        kept[$name]=1
+        echo "$(date '+%F %T') kept $name" >>"$log"
+      fi
+    fi
+  done < <(docker ps --format '{{.Names}} {{.Image}}' | grep '^g18emu-')
+  sleep 2
+done
+echo "$(date '+%F %T') done, ${#kept[@]} states" >>"$log"

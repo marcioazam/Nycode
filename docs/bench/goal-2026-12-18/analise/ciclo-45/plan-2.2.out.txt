@@ -1,0 +1,8 @@
+plan-pagination ft2r #0: reward=1.0 turns=3 cost=0.0345 wall=22.9 stop=end_turn err=None
+plan-ingest-exceptions h8r #0: reward=1.0 turns=4 cost=0.0381 wall=23.9 stop=end_turn err=None
+plan-pagination ft4r #0: reward=1.0 turns=4 cost=0.0351 wall=24.1 stop=end_turn err=None
+plan-pagination h8r #0: reward=1.0 turns=4 cost=0.0388 wall=27.8 stop=end_turn err=None
+plan-split-helpers h8r #0: reward=1.0 turns=4 cost=0.0249 wall=18.9 stop=end_turn err=None
+plan-split-helpers ft2r #0: reward=1.0 turns=3 cost=0.0239 wall=18.0 stop=end_turn err=None
+plan-split-helpers ft4r #0: reward=1.0 turns=5 cost=0.0265 wall=21.5 stop=end_turn err=None
+plan-cache-stale ft4r #1: reward=1.0 turns=4 cost=0.037 wall=26.1 stop=end_turn err=None

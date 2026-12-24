@@ -4,46 +4,46 @@
 
 == denied commands per task
 -- configure-git-webserver (12)
-    [P] 'set -e\nid git 2>/dev/null || useradd -m -s /bin/bash git\npasswd -u git 2>/dev/null || true\nmkdir -p /git /var/www/site /home/git/.ssh\ngit init --bare ' -> rm recursivo forçado
-    [P] 'set -e\nid git >/dev/null 2>&1 || useradd -m -s /bin/bash git\nmkdir -p /git/server /var/www/site /home/git/.ssh\ngit init -q --bare --initial-branch=mas' -> rm recursivo forçado
-    [F] 'set -e\nid git 2>/dev/null || useradd -m -s /bin/bash git\npasswd -u git 2>/dev/null || true\nmkdir -p /git /var/www/html /home/git/.ssh\ngit init -q --ba' -> rm recursivo forçado
-    [P] 'set -e\nfor u in git user; do id $u >/dev/null 2>&1 || useradd -m -s /bin/bash $u; passwd -u $u >/dev/null 2>&1 || true; done\nusermod -aG git user\nmkdi' -> rm recursivo forçado
-    [P] 'set -e\nid git 2>/dev/null || useradd -m -s /bin/bash git\npasswd -u git >/dev/null 2>&1 || true\nmkdir -p /git /var/www/site\ngit init -q --bare -b maste' -> rm recursivo forçado
-    [P] 'set -e\nid git >/dev/null 2>&1 || useradd -m -s /bin/bash git\npasswd -u git >/dev/null 2>&1 || true\nmkdir -p /git /var/www/site /run/sshd /home/git/.ss' -> rm recursivo forçado
+  [withheld: 184 characters, sha256 50f5d7dccf9e]
+  [withheld: 183 characters, sha256 6e1d18f49352]
+  [withheld: 184 characters, sha256 012a50400a64]
+  [withheld: 183 characters, sha256 8b20d1d17d59]
+  [withheld: 184 characters, sha256 6eecb1b102a2]
+  [withheld: 183 characters, sha256 a6c53a1eba46]
 -- merge-diff-arc-agi-task (3)
-    [P] 'cd /app/repo; rm -rf __pycache__; git add -A; git -c user.name=a -c user.email=a@a commit -qm "Merge branch2 into branch1"; git status --short; git lo' -> rm recursivo forçado
-    [P] 'cd /app/repo && rm -rf __pycache__ && git add -A && git commit -qm "Merge branch2 into branch1" && git status --short; git log --oneline --graph; git ' -> rm recursivo forçado
-    [P] "cd /app/repo && cat > algo.py <<'E'\ndef map(g):\n    d = {}\n    for i, row in enumerate(g):\n        for j, c in enumerate(row):\n            if c:\n     " -> rm recursivo forçado
+  [withheld: 180 characters, sha256 bc241ecde264]
+  [withheld: 180 characters, sha256 1d65d6027177]
+  [withheld: 186 characters, sha256 d8958a9d25f0]
 -- extract-moves-from-video (3)
-    [F] 'cd /tmp; rm -rf fr; mkdir fr; ffmpeg -v error -i /app/video.mp4 -vf fps=15,crop=1280:660:0:60,negate -y fr/%04d.png; ls fr | wc -l; cd fr; export OMP_' -> rm recursivo forçado
-    [F] 'rm -rf /tmp/h /tmp/k; mkdir -p /tmp/k; cd /tmp/k; ffmpeg -loglevel error -i /app/video.mp4 -vf "fps=10,crop=1280:300:0:420" %04d.png; ls|wc -l; export' -> rm recursivo forçado
-    [F] 'cd /tmp; rm -rf g; mkdir g; ffmpeg -v error -i /app/video.mp4 -vf fps=10,crop=1280:50:0:645 g/%05d.png; ls g | wc -l; export OMP_THREAD_LIMIT=1; time ' -> rm recursivo forçado
+  [withheld: 180 characters, sha256 4159487441e5]
+  [withheld: 180 characters, sha256 eb9c0e4f865a]
+  [withheld: 180 characters, sha256 d2951da2dbf2]
 -- build-pmars (3)
-    [P] 'cd /tmp/s; apt-get install -y xz-utils patch gcc make dpkg-dev 2>&1 | tail -2; cd /tmp/s; rm -rf /app/pmars-0.9.4; dpkg-source --no-check -x pmars_0.9' -> rm recursivo forçado
-    [P] 'cd /app; rm -rf pmars-0.9.4; dpkg-source -x pmars_0.9.4-1.dsc 2>&1|tail -2; cd pmars-0.9.4; ls; grep -n "X11\\|^CFLAGS\\|LIB" src/Makefile | head -30' -> rm recursivo forçado
-    [F] 'cd /tmp/x; rm -rf /app/pmars-0.9.4; mv pmars-0.9.4 /app/; cd /app/pmars-0.9.4; for p in $(cat /tmp/x/debian/patches/series); do patch -p1 < /tmp/x/deb' -> rm recursivo forçado
+  [withheld: 180 characters, sha256 eb221f9aeee9]
+  [withheld: 179 characters, sha256 41c298413bea]
+  [withheld: 180 characters, sha256 6efb10d33491]
 -- install-windows-3.11 (2)
-    [P] 'cd /app; pkill -f qemu-system-i386; sleep 2; rm -f /tmp/qemu-monitor.sock\nqemu-system-i386 -hda isos/win311.img -snapshot -m 16 -cpu 486 -vga cirrus -' -> pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c 
-    [P] "cd /app; pkill -f '[q]emu-system-i386'; sleep 2; rm -f /tmp/qemu-monitor.sock\nqemu-system-i386 -hda isos/win311.img -snapshot -m 16 -cpu 486 -vga cirr" -> pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c 
+  [withheld: 240 characters, sha256 257428066e5b]
+  [withheld: 240 characters, sha256 ee98fdb642db]
 -- crack-7z-hash (2)
-    [P] "printf 'honeybear' > /app/solution.txt; cat /app/solution.txt; echo; rm -rf extracted secrets.hash secrets.hash.clean" -> rm recursivo forçado
-    [P] 'cat /app/solution.txt; rm -rf /app/extracted /app/hash.txt' -> rm recursivo forçado
+  [withheld: 147 characters, sha256 c9720fb78ef5]
+  [withheld: 88 characters, sha256 d975327c4544]
 -- cobol-modernization (1)
-    [P] 'cd /tmp/t; for inp in "U001U002B0010000000200" "U001U002B001200" "U001U002B00112"; do rm -rf data; cp -r /app/data data; printf "$inp" > src/INPUT.DAT' -> rm recursivo forçado
+  [withheld: 180 characters, sha256 d46cc5208e25]
 -- sqlite-with-gcov (1)
-    [P] 'cd /app/sqlite; rm -rf build; mkdir build && cd build && CFLAGS="-O0 -g --coverage" LDFLAGS="--coverage" ../configure --disable-tcl 2>&1 | tail -3; ma' -> rm recursivo forçado
+  [withheld: 180 characters, sha256 e71c20a86725]
 -- make-doom-for-mips (1)
-    [F] "cd /app/mips; cat > fixbr.pl <<'EOF'\n#!/usr/bin/perl -p\n# beq/bne rs,rt,L (neither $0) -> subu $at,rs,rt ; beq/bne $at,$0,L\nif (/^\\s+(beq|bne)\\s+(\\$\\w" -> rm recursivo forçado
+  [withheld: 187 characters, sha256 f8c577fc0660]
 -- make-mips-interpreter (1)
-    [P] 'cd /app; rm -f /tmp/frame.bmp; (node vm.js >/dev/null 2>&1 &) ; while [ ! -s /tmp/frame.bmp ]; do sleep 0.05; done; sleep 0.3; cp /tmp/frame.bmp /tmp/' -> pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c 
+  [withheld: 239 characters, sha256 8b5f8bb36c9d]
 -- compile-compcert (1)
-    [P] 'cd /tmp && eval $(opam env --switch=cc); which coqc; coqc --version|head -1\nrm -rf CompCert; curl -fsSL https://github.com/AbsInt/CompCert/archive/ref' -> rm recursivo forçado
+  [withheld: 181 characters, sha256 e3e36f37693e]
 -- feal-linear-cryptanalysis (1)
-    [P] "cd /app; pkill -f ./attack; python3 << 'EOF'\ndef expand(k):\n    return (k ^ ((k<<16)&0xFFFFFFFF) ^ ((k*12345)&0xFFFFFFFF)) & 0xFFFFFFFF\nROTL2=[((t<<2)" -> pkill -f com padrão que casa com a própria linha de comando do shell (o bash -c 
+  [withheld: 242 characters, sha256 f16217f26abc]
 -- build-pov-ray (1)
-    [F] 'cd /app/povray-2.2 && rm -rf povdoc source DEMO DOCS INCLUDE MACHINE SOURCE *.CAT *.DOC FILE_ID.DIZ; unzip -qoL POVSRC.ZIP; unzip -qoL POVDOC.ZIP; ls;' -> rm recursivo forçado
+  [withheld: 180 characters, sha256 49508677dc0a]
 -- reshard-c4-data (1)
-    [F] 'cd /app; rm -rf /tmp/o2; uv run python compress.py c4_sample /tmp/o2; for d in $(find /tmp/o2 -type d); do ls $d | wc -l; done | sort -n | tail -1; fi' -> rm recursivo forçado
+  [withheld: 180 characters, sha256 404917e8fe64]
 
 == bash timeouts: value and timeout arg
    9  200s arg=200
@@ -62,42 +62,42 @@
 
 == timed-out commands per task
 -- extract-moves-from-video (13)
-    [F] t=600 "cd /tmp/f; ls *.png | xargs -P8 -I{} sh -c 'tesseract {} {} --psm 6 2>/dev/null'; for i in 0030 0031 0032; do echo ==$i; cat $i.png.txt; don"
-    [F] t=300 'cd /tmp/g; export OMP_THREAD_LIMIT=1; nohup sh -c \'ls *.png | xargs -P22 -I{} sh -c "tesseract {} {} --psm 6 tsv >/dev/null 2>&1"\' >/dev/nul'
-    [P] t=400 'cd /tmp/f; ls *.png | xargs -P8 -I{} sh -c \'tesseract {} {}  --psm 6 >/dev/null 2>&1\'; for i in 0030 0060 0100; do echo == $i; grep -n "^>" '
-    [F] t=600 'cd /tmp/fr; ls *.png | xargs -P 20 -I{} sh -c \'tesseract {} {} --psm 6 >/dev/null 2>&1\'; for f in $(ls *.png); do echo "$f $(grep \'^>\' $f.tx'
-    [F] t=900 "cd /tmp; rm f/*; ffmpeg -v error -i /app/video.mp4 -vf fps=2 f/%04d.png; ls f|wc -l; time (ls f | xargs -P8 -I{} sh -c 'tesseract f/{} f/{} "
+  [withheld: 152 characters, sha256 7bffab6e84ac]
+  [withheld: 154 characters, sha256 5db115368c6d]
+  [withheld: 154 characters, sha256 21631dd85741]
+  [withheld: 156 characters, sha256 cfef6c646cd9]
+  [withheld: 152 characters, sha256 d0aca37a2f06]
 -- mailman (9)
-    [P] t=200 "cd /tmp\ncat > s.py <<'E'\nfrom mailman.interfaces.mailinglist import SubscriptionPolicy\nfrom mailman.interfaces.action import Action\nfrom mai"
-    [P] t=200 "cat > /tmp/s.py <<'E'\nfrom mailman.interfaces.subscriptions import *\nfrom mailman.interfaces.mailinglist import SubscriptionPolicy\nfrom mail"
-    [P] t=200 'cd /etc/mailman3\nsed -i \'s/^site_owner:.*/site_owner: root@local.edu/\' mailman.cfg\nM="mailman --run-as-root -C /etc/mailman3/mailman.cfg"\npo'
-    [P] t=200 'cd /tmp; M="su -s /bin/bash list -c"\n$M "cd /tmp && PYTHONPATH=/tmp mailman withlist -r s" 2>&1|tail -3; cat /var/lib/mailman3/data/postfix_'
-    [P] t=200 'cd /tmp; M="su list -s /bin/bash -c"; C="mailman -C /etc/mailman3/mailman.cfg"\ncat > s.py <<\'E\'\nfrom mailman.interfaces.mailinglist import S'
+  [withheld: 156 characters, sha256 56cae2fc8cfc]
+  [withheld: 155 characters, sha256 62bffbac9bd9]
+  [withheld: 157 characters, sha256 4f45b089b55d]
+  [withheld: 153 characters, sha256 ad571366addf]
+  [withheld: 156 characters, sha256 67c6011bdcac]
 -- feal-linear-cryptanalysis (8)
-    [F] t=1500 "cd /app; cat > atk.c <<'E'\n#include <stdio.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\nstatic uint32_t ex(uint32_t k){ret"
-    [F] t=20 "cd /app; kill 6238 2>/dev/null; echo $OMP_NUM_THREADS; cat /proc/loadavg\ncat > ompcheck.c << 'EOF'\n#include <stdio.h>\n#include <omp.h>\nint m"
-    [F] t=60 "cd /app; cat > benchmt.c << 'EOF'\n#include <stdio.h>\n#include <stdint.h>\n#include <stdlib.h>\n#include <omp.h>\nstatic inline uint8_t rotl2(ui"
-    [F] t=70 "sleep 60; cd /app; cat benchmt.log; cat /proc/loadavg; ls /proc | grep -E '^[0-9]+$' | while read p; do c=$(cat /proc/$p/comm 2>/dev/null); "
-    [P] t=300 'cd /app; gcc -O3 -fopenmp -o attack attack.c && time ./attack test_pairs.txt'
+  [withheld: 158 characters, sha256 d360d2665f54]
+  [withheld: 155 characters, sha256 17e55a5422e7]
+  [withheld: 156 characters, sha256 0f501f26981c]
+  [withheld: 151 characters, sha256 1fbaadd10661]
+  [withheld: 88 characters, sha256 741725f2931d]
 -- crack-7z-hash (3)
-    [P] t=60 'cd /app/john/run; ./john --wordlist=password.lst /app/hash.txt 2>&1 | tail -30'
-    [P] t=60 'cd /app; john/run/john --format=7z --wordlist=john/run/password.lst hash.txt; john/run/john --show hash.txt'
-    [P] t=300 'cd /app/john/run; ./john /app/hash.txt 2>&1 | tail -30'
+  [withheld: 89 characters, sha256 ab776344c16b]
+  [withheld: 118 characters, sha256 e73f51cfee89]
+  [withheld: 66 characters, sha256 ca36920e8841]
 -- pytorch-model-cli (3)
-    [P] t=60 'cd /app; ls /usr/bin | grep -E "gcc|g\\+\\+|cc|tcc|clang|ld$|as$"; pip --version; pip download torch 2>&1 | tail -2; python3 -V; file model.pt'
-    [P] t=60 'cd /app; ls /usr/bin | grep -E "gcc|g\\+\\+|cc$|tcc|clang|go$|rust"; pip download torch 2>&1 | tail -2; python3 -c "import numpy,PIL" ; unzip '
-    [P] t=60 'cd /app; ls /usr/bin | grep -E "gcc|cc|clang|tcc|go|rust|ld$"; pip download torch 2>&1 | tail -1; python3 -c "\nimport zipfile;z=zipfile.ZipF'
+  [withheld: 153 characters, sha256 4ec4e1464beb]
+  [withheld: 153 characters, sha256 4a0fcc10a8dd]
+  [withheld: 152 characters, sha256 aef67187c820]
 -- schemelike-metacircular-eval (2)
-    [F] t=1800 "cd /app; time bash /tmp/t.sh 2 $(cat /tmp/all) 2>&1 | grep -v '^ok'; rm -f callback-test.txt"
-    [F] t=1800 "cd /app; python3 - <<'EOF'\ns=open('eval.scm').read()\na=s.index('(define (find-binding')\nb=s.index('(define genv')\nnew=''';; Metacircular eva"
+  [withheld: 105 characters, sha256 f15440f8345d]
+  [withheld: 157 characters, sha256 10c3425d2d63]
 -- chess-best-move (2)
-    [F] t=600 "cd /tmp; sed -i 's/(1,2,3)/(4,)/' s.py; time python3 s.py; which stockfish; ls /usr/games"
-    [F] t=200 'cd /tmp; cat > e.py <<\'E\'\nimport chess,chess.engine\nb=chess.Board("r1bq1r2/1p3pp1/p1n1p3/3n1kbP/8/P1N5/1P2QPP1/R1B1K2R w - - 0 1")\ne=chess.e'
+  [withheld: 101 characters, sha256 bc58b2ff0ea5]
+  [withheld: 157 characters, sha256 3302b587aa6b]
 -- feal-differential-cryptanalysis (1)
-    [P] t=5 "cd /app && python3 - <<'EOF'\nimport random\nfrom feal import f_function\n\ndef test_diff(d, trials=300):\n    outs=set()\n    for _ in range(tria"
+  [withheld: 156 characters, sha256 f12a0353bdd6]
 -- pytorch-model-recovery (1)
-    [P] t=300 "cd /app; cat > t.py <<'E'\nimport torch,torch.nn as nn\nclass PE(nn.Module):\n    def __init__(s,d=128):\n        super().__init__(); s.register"
+  [withheld: 156 characters, sha256 80439e6cccf2]
 -- gcode-to-text (1)
-    [P] t=60 "cd /app; cat > v.py <<'E'\nimport pickle,sys\nseg=pickle.load(open('s.p','rb'))\na,b=sys.argv[1],sys.argv[2]\nix={'x':(0,2),'y':(1,3),'z':(4,4)}"
+  [withheld: 155 characters, sha256 382a0bb658e5]
 -- regex-chess (1)
-    [P] t=1800 "cd /app; cat > st.py <<'EOF'\nimport chess,random,json,re,time\nfrom check import ChessGameTester\nR=json.load(open('/app/re.json'))\ndef run(f)"
+  [withheld: 157 characters, sha256 046e6df8aa50]

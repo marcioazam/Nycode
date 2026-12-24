@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Cycle 47, H-N29 by the other channel, paired: a run with the sentence of H-N8 goes to its final answer once; the verifier reads that state (`none`); a copy of the
+container goes on with one message of the user, the reminder `last` (the way of H-N19: a message at the end, not a sentence in the prompt), and the verifier reads it again.
+Prediction and rule: the note of the cycle, written before the first run. Usage: last-emu.py --label L --n N --tasks a,b [--jobs J] [--image I --dir D]   |   --read L"""
+
+import argparse
+import copy
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+b35 = load("branch_emu", HERE.parent / "cycle35/branch-emu.py")
+e47 = load("emu47", HERE / "emu.py")
+qe = e47.qe
+emu = b35.emu = qe.emu  # `drive` and `verify` with the prompt of this cycle
+PLAIN = emu.Box
+TS = (Path.home() / "source/nycode-h-n19/packages/coding-agent/src/extensions/completion-gate/index.ts").read_text()
+SAFETY = "This does not override a safety decision you made."
+END = SAFETY + " Then finish: if your previous answer still holds as written, reply with only `OK` and it is delivered unchanged; otherwise give your final answer in full."
+assert SAFETY in TS and "Then finish: if your previous answer still holds as written, reply with only `OK`" in TS.replace('" +\n\t"', "")
+TEXTS = {
+    "last": "Before you finish: your program will also run on inputs that you do not have, and the example is only one of them. Make at least five copies of the example, each changed in one way that "
+    "the request allows (longer or shorter, shifted, weaker or stronger, reversed, noisier, a part missing or repeated), run the program on each, and check the result against what the change should "
+    "do to it. Correct every rule that only fits the example, and delete the copies by name. " + END,
+}
+LOCK = threading.Lock()
+
+
+class State(PLAIN):  # type: ignore[valid-type,misc]
+    """A container from the copy of a state, with the CPU weight of every container of this cycle."""
+
+    def __init__(self, task: dict):
+        env, self.name = task["environment"], f"g18emu-{emu.uuid.uuid4().hex[:10]}"
+        run = ["docker", "run", "-d", "--rm", "--name", self.name, f"--cpus={env.get('cpus', 1)}", "--cpu-shares=64", f"--memory={env.get('memory_mb', 2048)}m", "-w", "/app", "--entrypoint", "",
+               env["docker_image"], "sleep", "infinity"]  # fmt: skip
+        subprocess.run(run, check=True, capture_output=True, timeout=300)
+        self.has_timeout = self.short = False
+        self.has_timeout = self.sh("command -v timeout >/dev/null && echo y", 30)[1].strip() == "y"
+
+
+def one(name: str, i: int, arms: list[str], tok: str, out: Path) -> None:
+    if qe.free_gb() < 4:
+        print(f"{name} #{i}: under 4 GB available, not run", flush=True)
+        return
+    tdir = next((emu.TASKS / name).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    if (tdir / "files").is_dir():
+        task["environment"]["files"] = str(tdir / "files")
+    cfg = {**emu.parse_config("nycode"), "name": "h8", "arm": "h8", "task": name}
+    budget, rows, texts, box, image = 2 * float(task["agent"]["timeout_sec"]), [], {}, None, f"g18c47:{name}-{i}-{os.getpid()}"
+    fresh = lambda arm: {"task": name, "i": i, "arm": arm, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "_tok": tok}  # noqa: E731
+    try:
+        pre = fresh("none")
+        box = emu.Box(task)
+        messages = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]
+        b35.drive(box, messages, cfg, pre, budget)
+        b35.docker("commit", box.name, image)
+        b35.verify(box, tdir, task, pre)
+        box.close()
+        rows.append(pre)
+        texts["none"] = copy.deepcopy(messages)
+        state = {**task, "environment": {**task["environment"], "docker_image": image}}
+        for arm in arms if pre["stop"] != "agent_timeout" else []:
+            rec, branch = fresh(arm), [*copy.deepcopy(messages), {"role": "user", "content": [{"type": "text", "text": TEXTS[arm]}]}]
+            box = State(state)
+            b35.drive(box, branch, cfg, rec, budget - pre["agent_s"])
+            b35.verify(box, tdir, task, rec)
+            box.close()
+            texts[arm] = branch[len(messages) :]
+            rows.append(rec)
+        with LOCK:
+            (out / "transcripts").mkdir(parents=True, exist_ok=True)
+            (out / "transcripts" / f"{name}-{i}.json").write_text(json.dumps(texts))
+            with (out / "results.jsonl").open("a") as f:
+                f.writelines(json.dumps({k: v for k, v in r.items() if k != "_tok"}) + "\n" for r in rows)
+            print(f"{name} #{i}: " + ", ".join(f"{r['arm']} {r['reward']:.3f} ({r['turns']} msgs, US$ {r['cost']:.3f}, {r['agent_s']:.0f} s, {r['stop']})" for r in rows), flush=True)
+    except Exception as e:  # noqa: BLE001 - an episode error is printed; the same command runs the pair again
+        print(f"{name} #{i}: {type(e).__name__}: {e}"[:300], flush=True)
+    finally:
+        if box is not None:
+            box.close()
+        subprocess.run(["docker", "rmi", "-f", image], capture_output=True, check=False)
+
+
+def read(label: str) -> int:
+    rows = [json.loads(x) for x in (HERE / "out" / label / "results.jsonl").read_text().splitlines()]
+    by = {(r["task"], r["i"], r["arm"]): r for r in rows}
+    mean = lambda v: sum(v) / len(v)  # noqa: E731
+    diffs: dict[str, list[tuple[float, float]]] = {}
+    for (t, i, a), r in by.items():
+        if a != "none":
+            diffs.setdefault(f"{t} {a}", []).append((by[t, i, "none"]["reward"], r["reward"]))
+    for k, v in sorted(diffs.items()):
+        print(f"{k:28} n {len(v)}  before {mean([x for x, _ in v]):.3f}  after {mean([y for _, y in v]):.3f}  better {sum(y > x for x, y in v)}  worse {sum(y < x for x, y in v)}  "
+              f"all right {sum(x == 1 for x, _ in v)} -> {sum(y == 1 for _, y in v)}")  # fmt: skip
+    rng, pairs = emu.random.Random(47) if hasattr(emu, "random") else __import__("random").Random(47), list(diffs.values())
+    d = lambda ps: mean([mean([y - x for x, y in v]) for v in ps])  # noqa: E731
+    b = sorted(d([rng.choices(v, k=len(v)) for v in pairs]) for _ in range(20_000))
+    cost = {a: mean([r["cost"] for r in rows if r["arm"] == a]) for a in {r["arm"] for r in rows}}
+    print(f"mean of the tasks: {d(pairs):+.3f} (10th percentile {b[2000]:+.3f}, 90th {b[18000]:+.3f}, P(> 0) {mean([x > 0 for x in b]):.3f}); "
+          f"cost of the run {cost['none']:.4f}, of the reminder {mean([v for k, v in cost.items() if k != 'none']):.4f}")  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--tasks", required=True)
+    ap.add_argument("--arms", default="last")
+    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--dir", type=Path)
+    ap.add_argument("--image")
+    a = ap.parse_args()
+    qe.be.prepare("internal" if a.dir else "tb", None, 64, qe.CPUS)
+    if a.dir:
+        emu.TASKS, base = a.dir, emu.Box
+
+        class Box(base):  # type: ignore[valid-type,misc]
+            def __init__(self, task: dict):
+                super().__init__({**task, "environment": {**task["environment"], "docker_image": a.image}})
+
+        emu.Box = Box
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["i"]) for r in map(json.loads, rows)}
+    tok = emu.token()
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda j: one(j[0], j[1], a.arms.split(","), tok, out), [(t, i) for i in range(a.n) for t in a.tasks.split(",") if (t, i) not in done]))
+    return read(a.label)
+
+
+if __name__ == "__main__":
+    sys.exit(read(sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: the reading that the start rule of round (ii) asks for when a measure of criterion (b) failed in round (i) and an adopted change repairs it
+(round-ii-prereg-draft.md, "Partida"): the treated arm of the A/B against the reference of round (i), in the tasks of the A/B, with the k of round (i), by rule.compare
+(margin 0.03, P >= 0.80, symmetric reading). The measure is the security one (S1 sec-* and s11), the change H-N7 (#659, on main), its A/B g18-ab-hn7. Second table, for
+information: the ten tasks of the measure with that task of Nycode taken from the A/B. Counts and P only. Usage: rehab-security.py"""
+
+import argparse
+import importlib.util
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+S = T18.parent
+WT, AB = Path.home() / "source/nycode-bench-g18", S / "g18-ab-hn7-82cdcea945b5"
+RI = "7423f7fe2fa2"
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+gv = load("gv", T18 / "g18-verdict.py")
+keep = {}
+plain = gv.criterion_b
+gv.criterion_b = lambda rule, tb, sec: keep.setdefault("b", (rule, tb, sec)) and plain(rule, tb, sec)
+gv.evaluate(argparse.Namespace(wt=WT, sha=f"{RI}c0d92ef01979ed31ff4d5e1955ab", tb=S / f"g18-round-i-tb21-{RI}", int_dir=S / f"g18-round-i-int-{RI}", k_tb=4, k_int=3, required_tasks=None))
+rule, _tb, sec = keep["b"]
+sys.path.insert(0, str(WT))
+from bench import evidence, runners, stats  # noqa: E402
+from bench.metrics import summary  # noqa: E402
+
+ria = load("ria2", T18 / "round-i-analyze.py")
+measure = next(m for num, _, ms in rule.DIMENSIONS if num == 8 for m in ms)
+dirs = sorted(p.parent for p in (AB / "nycode").glob("*/runs.jsonl"))
+treated = [summary.record(r) for d in dirs for r in ria.symmetric(ria.mark_terminal("nycode", evidence.collect([d]), d), runners, stats) if int(r["rep"]) < 3]
+tasks = {r["task"] for r in treated}
+print(f"A/B of H-N7, treated arm, first 3 runs of {len(tasks)} task(s): {len(treated)} records")
+for label, focus, only in (("the tasks of the A/B (the rule)", treated, tasks), ("all ten tasks, that one from the A/B (information)", [r for r in sec["nycode"] if r["task"] not in tasks] + treated, None)):
+    for ref in gv.REFS:
+        base = [r for r in sec[ref] if only is None or r["task"] in only]
+        x = rule.compare(focus, base, measure)
+        said = " ".join(f"{k} {round(v, 3) if isinstance(v, float) else v}" for k, v in x.items() if k in ("n", "focus", "ref", "mean_focus", "mean_ref", "a", "b", "p", "reason") and v is not None)
+        print(f"{label:52} {ref:11} {said} -> {x['verdict']}")
+        assert ref in ("cc-vanilla", "pi-vanilla")

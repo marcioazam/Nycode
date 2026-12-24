@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Cycle 41 (2026-12-23, read-only, exploratory, decides nothing): stored Nycode TB 2.1 runs that end with an answer and in which no program ever
+worked on the task: every shell segment only looks, moves or writes text (LOOK and the writes of never-run.py, cycle 22). A trigger made of what the
+run did, not of the words of its answer. Printed next to the trigger in use (8 messages or more) and the "by eye or by hand" of admits.py.
+Usage: nothing-ran.py <calls.jsonl of cycle 27> <rows of admits.py>"""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+SRC = (Path(__file__).resolve().parents[1] / "cycle22/never-run.py").read_text()
+ns: dict = {"re": re}
+exec(SRC[SRC.index("EXT = (") : SRC.index("    return out\n") + len("    return out\n")], ns)  # only its patterns and segments()
+ran: dict[int, bool] = collections.defaultdict(bool)
+for line in open(sys.argv[1], encoding="utf-8"):
+    r = json.loads(line)
+    ran[r["r"]] |= False
+    if r["name"] == "bash":
+        cmd = str((r["args"] or {}).get("command") or "")
+        ran[r["r"]] |= any(not ns["LOOK"].match(s) and not paths for s, paths in ns["segments"](cmd))
+rows = [x for x in map(json.loads, open(sys.argv[2], encoding="utf-8")) if x["end"] == "answer"]
+
+
+def show(name: str, sel: list[dict]) -> None:
+    bad = sum(not x["ok"] for x in sel)
+    print(f"{name:44} {len(sel):5} runs {bad:4} fail {bad / max(1, len(sel)):.2f}")
+
+
+show("all", rows)
+show("8 messages or more (in use)", [x for x in rows if x["n"] >= 8])
+show("under 8, no program ran", [x for x in rows if x["n"] < 8 and not ran[x["r"]]])
+show("under 8, by eye or hand", [x for x in rows if x["n"] < 8 and x["by"]])
+show("under 8, both", [x for x in rows if x["n"] < 8 and x["by"] and not ran[x["r"]]])
+show("under 8, none of the two", [x for x in rows if x["n"] < 8 and not x["by"] and ran[x["r"]]])
+by: dict[str, list[int]] = collections.defaultdict(lambda: [0, 0, 0])
+for x in rows:
+    if x["n"] < 8:
+        k = by[x["task"]]
+        k[2] += 1
+        if not ran[x["r"]]:
+            k[0] += 1
+            k[1] += not x["ok"]
+print("under 8 messages and no program ran, per task: runs, fail | runs under 8")
+for t, k in sorted(by.items(), key=lambda i: -i[1][0]):
+    if k[0]:
+        print(f"  {t:36} {k[0]:3} {k[1]:3} | {k[2]:3}")

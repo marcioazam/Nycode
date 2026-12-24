@@ -1,0 +1,6 @@
+50 internal tasks: {'none': 22, 'some': 28}
+with a test file  target {'nycode': [10, 10], 'nycode-regression-off': [0, 10]}  others {'nycode': [81, 81], 'nycode-regression-off': [81, 81]}  cost per run, treatment / control 1.0550
+without           target {'nycode': [0, 0], 'nycode-regression-off': [0, 0]}  others {'nycode': [63, 66], 'nycode-regression-off': [62, 66]}  cost per run, treatment / control 1.0753
+as measured  accuracy 0.9800 vs 0.9533  cost ratio 1.0598  US$/solved ratio 1.0309
+gated        accuracy 0.9733 vs 0.9533  cost ratio 1.0422  US$/solved ratio 1.0208
+TB: 17 tasks in the A/B, with a test file among those named by the probe: none

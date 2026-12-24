@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Cycle 30, second probe: does the `strict` mark also cost time in the later messages of a run, where most of them are? It runs only if
+rule 1a of the first probe says yes (2026-12-22-ciclo-30-latencia-strict.md, "Segunda sonda", written before its data).
+States: the 48 stored conversations of the D2 screen rebuilt by ../cycle28/ok-probe-req.py, each cut right after a tool result drawn with
+SEED (never the first one), so the request is a real one of the middle of a run. Arms: `strict` (the tools as sent today) and `noflag` (the
+same definitions without the mark). Per state and arm, one request fills the prompt cache and is left out, then REPS more are timed, the
+arms alternating in an order drawn with SEED. Only the first content block matters: MAX_TOKENS is small.
+Token: the bench's own (emu.token()), in memory, never printed. EMU_API=http://127.0.0.1:<port> sends to a local stub instead.
+Usage: lat2-probe.py <dir of ok-probe-req.py> <out.jsonl> [--dry]      then: lat2-probe.py --read <out.jsonl>"""
+
+import importlib.util
+import json
+import os
+import random
+import statistics as st
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SEED, REPS, MAX_TOKENS, N = 20261231, 3, 32, 10_000
+ARMS = ("strict", "noflag")
+spec = importlib.util.spec_from_file_location("c30_probe1", HERE / "lat-probe.py")
+assert spec and spec.loader
+one = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(one)
+
+
+def cut(body: dict, rng: random.Random) -> dict:
+    """The request of the run right after one of its tool results, with the cache mark where Nycode puts it."""
+    msgs = json.loads(json.dumps(body["messages"]))
+    at = [i for i, m in enumerate(msgs) if m["role"] == "user" and any(b["type"] == "tool_result" for b in m["content"])]
+    i = rng.choice(at[1:] or at)
+    end = i + 1
+    while end < len(msgs) and msgs[end]["role"] == "system" and not msgs[end]["content"]:
+        end += 1  # the empty message that carries the effort
+    msgs = msgs[:end]
+    for m in msgs:
+        for b in m["content"]:
+            b.pop("cache_control", None)
+    msgs[i]["content"][-1]["cache_control"] = {"type": "ephemeral"}
+    return {**body, "messages": msgs, "max_tokens": MAX_TOKENS}
+
+
+def plan(src: Path) -> list[tuple[str, dict, dict]]:
+    out = []
+    for f in sorted(src.glob("nycode*.json")):
+        d = json.loads(f.read_text())
+        body = cut(d["body"], random.Random(f"{SEED}-{f.stem}"))
+        keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+        headers = {k: v for k, v in d["headers"].items() if k in keep} | {"content-type": "application/json"}
+        out.append((f.stem, body, headers))
+    return out
+
+
+def arm_body(body: dict, arm: str) -> dict:
+    return body if arm == "strict" else {**body, "tools": [{k: v for k, v in t.items() if k != "strict"} for t in body["tools"]]}
+
+
+def ask_all(src: Path, out: Path, dry: bool) -> int:
+    states = plan(src)
+    size = sum(len(json.dumps(b)) for _, b, _ in states) / 3.3
+    print(f"{len(states)} states, {len(states) * 2 * (1 + REPS)} requests, about {size / len(states):.0f} tokens each; "
+          f"~US$ {2 * size * (2.5 + 0.1 * REPS) / 1e6 + len(states) * 8 * 30 * 10e-6:.2f}")  # fmt: skip
+    if dry:
+        return 0
+    tok = one.emu.token()
+    done = {json.loads(x)["state"] for x in out.read_text().splitlines()} if out.is_file() else set()
+    for name, body, headers in states:
+        if name in done:
+            continue
+        if not os.environ.get("EMU_API") and subprocess.run(["bash", str(one.T18 / "helpers/ab-measuring.sh")], check=False).returncode == 0:
+            print("a benchmark is measuring: stopped")
+            return 5
+        rng, row = random.Random(f"{SEED}-order-{name}"), {"state": name, "messages": len(body["messages"]), "usd": 0.0}
+        for rep in range(1 + REPS):
+            for arm in rng.sample(ARMS, 2):
+                r = one.ask(arm_body(body, arm), headers, tok)
+                row["usd"] += r["usd"]
+                if rep:
+                    row.setdefault(arm, []).append({k: r[k] for k in ("first_s", "start_s", "read", "write", "out", "model")})
+        with out.open("a") as f:
+            f.write(json.dumps(row) + "\n")
+    return 0
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    kept = [r for r in rows if all(x["model"] == "claude-sonnet-5-5" and x["first_s"] is not None and x["read"] > 0 for a in ARMS for x in r[a])]
+    diff = [st.mean(x["first_s"] for x in r["strict"]) - st.mean(x["first_s"] for x in r["noflag"]) for r in kept]
+    rng = random.Random(SEED)
+    ms = sorted(st.median(rng.choices(diff, k=len(diff))) for _ in range(N))
+    print(f"{len(rows)} states, {len(kept)} read; US$ {sum(r['usd'] for r in rows):.2f}")
+    for a in ARMS:
+        print(f"  {a:7} seconds to the first content block: median {st.median(x['first_s'] for r in kept for x in r[a]):.2f}")
+    lo, hi = ms[int(0.05 * N)], ms[int(0.95 * N) - 1]
+    print(f"  strict - noflag: median {st.median(diff):+.3f} s, IC90 [{lo:+.3f}; {hi:+.3f}], P(> 0) {sum(m > 0 for m in ms) / N:.3f}, slower in {sum(d > 0 for d in diff)}")
+    print(f"rule 4 (the mark costs time in the later messages too): {'YES' if lo > 0 else 'no'}")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--read"] and len(sys.argv) == 3:
+        sys.exit(read(Path(sys.argv[2])))
+    if len(sys.argv) not in (3, 4) or sys.argv[3:] not in ([], ["--dry"]):
+        sys.exit(__doc__)
+    sys.exit(ask_all(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:] == ["--dry"]))

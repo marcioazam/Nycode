@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Cycle 38, whole runs in the emulator with a block of blocks.py right after the request, in the first user message (`k2`), or with the same
+sentences at the end of <rules>, in the system prompt (`k2-sys`), against none.
+Task sets: `tb` (Terminal-Bench 2.1, official verifier; mteb-retrieve has the short form of ../cycle31/arg-emu.py), `held31` and `held32` (the
+cases I wrote for H-N13 and H-N14, outside Terminal-Bench), `internal` (mk-internal.py), `clean` (mk-clean-cases.py). Texts, prediction and rule: 2026-12-22-ciclo-38-bloco-junto-do-pedido.md.
+Waits between runs while a benchmark measures and while the 1-minute load is --max-load or more.
+Usage: block-emu.py --set tb --tasks a,b --n 8 --label <name> [--configs none,k1] [--jobs 4] [--cpus 2] [--max-load 60] [--shares 512]
+       block-emu.py --set held31 --n 6 --label <name>      block-emu.py --read <label>"""
+
+import argparse
+import collections
+import importlib.util
+import itertools
+import json
+import random
+import statistics
+import subprocess
+import sys
+import time
+import types
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T18 = HERE.parents[1]
+MEASURING = T18 / "helpers/ab-measuring.sh"
+SRC = T18 / "emu/emu.py"
+LINE = '''messages: list[dict] = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]'''
+SEED = 20270111
+
+
+def load(name: str, file: Path):
+    spec = importlib.util.spec_from_file_location(name, file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+source = SRC.read_text()
+assert source.count(LINE) == 1
+emu = types.ModuleType("emu_block")
+emu.__file__ = str(SRC)
+exec(compile(source.replace(LINE, LINE[:-3] + ', *start_blocks(cfg)]}]'), str(SRC), "exec"), emu.__dict__)
+blocks = load("blocks", HERE / "blocks.py")
+emu.start_blocks = lambda cfg: blocks.block(cfg.get("arm", "none"))
+TEMPLATE = emu.template
+
+
+def template(cfg: dict) -> tuple[dict, dict, list, list]:
+    params, headers, system, tools = TEMPLATE(cfg)
+    return params, headers, blocks.in_rules(system, cfg.get("arm", "none")), tools
+
+
+emu.template = template
+SH = emu.Box.sh
+
+
+class HeldBox(emu.Box):
+    """The container of a held-out case: a public image plus the files of the case (../cycle31/heldout, ../cycle32/heldout)."""
+
+    def __init__(self, task: dict):
+        conf = task["environment"]
+        self.name, self.has_timeout = f"g18emu-{emu.uuid.uuid4().hex[:10]}", True
+        run = ["docker", "run", "-d", "--rm", "--name", self.name, "-w", "/app", f"--cpus={conf['cpus']}", f"--memory={conf['memory_mb']}m",
+               "--entrypoint", "", conf["docker_image"], "sleep", "infinity"]  # fmt: skip
+        emu.subprocess.run(run, check=True, capture_output=True, timeout=300)
+        targets = {"app": "/app"}
+        if (Path(conf["files"]) / "site").is_dir():
+            targets["site"] = self.sh("python -c 'import site; print(site.getsitepackages()[0])'", 60)[1].strip()
+        for src, to in targets.items():
+            if (Path(conf["files"]) / src).is_dir():
+                subprocess.run(["docker", "cp", f"{conf['files']}/{src}/.", f"{self.name}:{to}/"], check=True, capture_output=True, timeout=120)
+        setup = Path(conf["files"]).parent / "setup.sh"
+        if setup.is_file():
+            code, out, _, _ = self.sh(setup.read_text(), 60)
+            assert code == 0, out
+
+
+class GitBox(HeldBox):
+    """An internal case of mk-internal.py: its files under a git repository with one commit, as bench/runners.py leaves them."""
+
+    def __init__(self, task: dict):
+        super().__init__(task)
+        code, out, _, _ = self.sh("git config --global user.email bench@local && git config --global user.name bench && git init -q && git add -A "
+                                  "&& git commit -q --allow-empty -m base", 60)  # fmt: skip
+        assert code == 0, out
+
+
+def prepare(kind: str, cpus: float | None, shares: int, cpusets: str = "") -> None:
+    slots = itertools.cycle(cpusets.split(";")) if cpusets else None
+    run = emu.subprocess.run  # every container of these runs gets the same CPU weight (1024 is the default of docker)
+
+    def lighter(cmd, *args, **kw):
+        extra = [f"--cpu-shares={shares}"] + ([f"--cpuset-cpus={next(slots)}"] if slots and cmd[:2] == ["docker", "run"] else [])
+        return run([*cmd[:2], *extra, *cmd[2:]] if cmd[:2] == ["docker", "run"] else cmd, *args, **kw)
+
+    emu.subprocess = types.SimpleNamespace(**{**vars(emu.subprocess), "run": lighter})
+    if kind == "clean":
+        emu.TASKS, emu.Box = HERE / "clean-cases/tasks", HeldBox
+        return
+    if kind == "internal":
+        emu.TASKS, emu.Box = HERE / "internal/tasks", GitBox
+        return
+    if kind != "tb":
+        emu.TASKS, emu.Box = HERE.parent / ("cycle" + kind.removeprefix("held")) / "heldout/tasks", HeldBox
+        return
+    verify = load("arg_emu", HERE.parent / "cycle31/arg-emu.py").VERIFY
+    start = emu.Box.__init__
+
+    def init(self, task: dict) -> None:
+        self.short = "mteb-retrieve" in task["environment"]["docker_image"]
+        if cpus:
+            task["environment"]["cpus"] = cpus
+        start(self, task)
+
+    def sh(self, command, limit, stdin=None):
+        return SH(self, verify if command == "bash /tests/test.sh" and self.short else command, limit, stdin)
+
+    emu.Box.__init__, emu.Box.sh = init, sh
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    arms = sorted({r["config"] for r in rows}, key=lambda a: (a != "none", a))
+    cell = collections.defaultdict(list)
+    for r in rows:
+        if r.get("reward") is not None:
+            cell[r["task"], r["config"]].append(r)
+    print(f"{'task':24}" + "".join(f"{a:>34}" for a in arms))
+    total: dict[str, list[dict]] = {a: [] for a in arms}
+    for task in sorted({r["task"] for r in rows}):
+        line = f"{task:24}"
+        for a in arms:
+            rs = cell[task, a]
+            total[a] += rs
+            n = max(1, len(rs))
+            late = sum(r["stop"] == "agent_timeout" for r in rs)
+            line += (f"{sum(r['reward'] >= 1 for r in rs):>6}/{len(rs):<3} US$ {sum(r['cost'] for r in rs) / n:.3f} "
+                     f"{sum(r['turns'] for r in rs) / n:4.1f}m {statistics.median([r['agent_s'] for r in rs] or [0]):5.0f}s{f' {late}T' if late else '   '}")  # fmt: skip
+        print(line)
+    for a in arms:
+        rs = total[a]
+        print(f"{a}: {sum(r['reward'] >= 1 for r in rs)}/{len(rs)}, US$ {sum(r['cost'] for r in rs):.2f}, errors {sum(bool(r['error']) for r in rows if r['config'] == a)}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", choices=("tb", "held31", "held32", "internal", "clean"), required=True)
+    ap.add_argument("--tasks", default="")
+    ap.add_argument("--configs", default="none,k1")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--cpus", type=float)
+    ap.add_argument("--max-load", type=float, default=60)
+    ap.add_argument("--shares", type=int, default=512)
+    ap.add_argument("--cpusets", default="", help="CPUs of each container in turn, as '4,5;6,7': the program sees that many, not the 24 of the host")
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    prepare(a.set, a.cpus, a.shares, a.cpusets)
+    tasks = a.tasks.split(",") if a.tasks else sorted(p.name for p in emu.TASKS.iterdir())
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["config"], r["i"]) for r in map(json.loads, rows) if r.get("reward") is not None}
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arm": n} for n in a.configs.split(",")]
+    rng, plan = random.Random(SEED), []
+    for i in range(a.n):
+        for t in tasks:
+            plan += [(t, c, i) for c in rng.sample(cfgs, len(cfgs)) if (t, c["name"], i) not in done]
+    tok = emu.token()
+
+    def one(job: tuple[str, dict, int]) -> None:
+        while subprocess.run(["bash", str(MEASURING)], capture_output=True, check=False).returncode == 0:
+            time.sleep(60)
+        while float(Path("/proc/loadavg").read_text().split()[0]) >= a.max_load:
+            time.sleep(10)
+        emu.episode(job[0], job[1], job[2], tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, plan))
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

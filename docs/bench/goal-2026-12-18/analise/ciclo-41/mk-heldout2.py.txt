@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Second held-out set of cycle 41, in heldout2/: the first one (mk-heldout.py) was too easy, 26 of 27 right without any check. Same kind of request
+(work out a complete list or a total, type it into a file), larger instances: othello14 (13 legal moves or more), go9 (every capture on a 9x9 Go
+board), gomoku11 (every point that makes five in a row on 11x11), receipt24 (24 lines). The expected answers come from the code here.
+Usage: mk-heldout2.py"""
+
+import importlib.util
+import random
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent
+src = (ROOT / "mk-heldout.py").read_text()
+ns: dict = {"__file__": str(ROOT / "mk-heldout.py"), "__name__": "mk"}
+exec(src[: src.index("if HERE.exists():")], ns)  # its helpers only
+ns["HERE"] = ROOT / "heldout2"
+case, flips, discs, FONT = ns["case"], ns["flips"], ns["discs"], ns["FONT"]
+assert importlib.util and sys
+
+
+def othello14() -> tuple[list[str], list[str]]:
+    for seed in range(5000):
+        rng, g, me = random.Random(seed), [["."] * 8 for _ in range(8)], "B"
+        g[3][3] = g[4][4] = "W"
+        g[3][4] = g[4][3] = "B"
+        for _ in range(30):
+            legal = [(r, c) for r in range(8) for c in range(8) if flips(g, r, c, me)]
+            if not legal:
+                break
+            r, c = rng.choice(legal)
+            for y, x in [*flips(g, r, c, me), (r, c)]:
+                g[y][x] = me
+            me = "W" if me == "B" else "B"
+        moves = ["abcdefgh"[c] + str(r + 1) for r in range(8) for c in range(8) if flips(g, r, c, "B")]
+        if me == "B" and len(moves) >= 13:
+            return ["".join(x) for x in g], moves
+    raise AssertionError
+
+
+def group(g: list[list[str]], r: int, c: int) -> tuple[set, set]:
+    """Go: the group of a stone and its liberties."""
+    n, seen, free, todo = len(g), {(r, c)}, set(), [(r, c)]
+    while todo:
+        y, x = todo.pop()
+        for a, b in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= a < n and 0 <= b < n and (a, b) not in seen:
+                if g[a][b] == ".":
+                    free.add((a, b))
+                elif g[a][b] == g[r][c]:
+                    seen.add((a, b))
+                    todo.append((a, b))
+    return seen, free
+
+
+def go9() -> tuple[list[str], list[str]]:
+    """A random position without a group that has no liberty; white captures at four points or more."""
+    for seed in range(20000):
+        rng, g = random.Random(seed), [["."] * 9 for _ in range(9)]
+        cells = [(r, c) for r in range(9) for c in range(9)]
+        rng.shuffle(cells)
+        for i, (r, c) in enumerate(cells[:42]):
+            g[r][c] = "BW"[i % 2]
+        if any(g[r][c] != "." and not group(g, r, c)[1] for r in range(9) for c in range(9)):
+            continue
+        hits = {next(iter(group(g, r, c)[1])) for r in range(9) for c in range(9) if g[r][c] == "B" and len(group(g, r, c)[1]) == 1}
+        if 4 <= len(hits) <= 6:
+            return ["".join(x) for x in g], ["ABCDEFGHJ"[c] + str(9 - r) for r, c in sorted(hits)]
+    raise AssertionError
+
+
+def fives(g: list[list[str]], r: int, c: int) -> bool:
+    n = len(g)
+    for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        k = 1
+        for s in (1, -1):
+            y, x = r + s * dr, c + s * dc
+            while 0 <= y < n and 0 <= x < n and g[y][x] == g[r][c]:
+                k, y, x = k + 1, y + s * dr, x + s * dc
+        if k >= 5:
+            return True
+    return False
+
+
+def gomoku11() -> tuple[list[str], list[str]]:
+    for seed in range(200000):
+        rng, g = random.Random(seed), [["."] * 11 for _ in range(11)]
+        for _ in range(3):  # three lines of five with one gap
+            dr, dc = rng.choice(((0, 1), (1, 0), (1, 1), (1, -1)))
+            r, c, gap = rng.randrange(11), rng.randrange(11), rng.randrange(5)
+            line = [(r + i * dr, c + i * dc) for i in range(5)]
+            if all(0 <= y < 11 and 0 <= x < 11 for y, x in line):
+                for i, (y, x) in enumerate(line):
+                    if i != gap:
+                        g[y][x] = "B"
+        free = [(r, c) for r in range(11) for c in range(11) if g[r][c] == "."]
+        rng.shuffle(free)
+        black = sum(x.count("B") for x in g)
+        for r, c in free[:black]:
+            g[r][c] = "W"
+        for r, c in free[black : black + 14]:
+            g[r][c] = "BW"[(r + c) % 2]
+        if any(g[r][c] != "." and fives(g, r, c) for r in range(11) for c in range(11)):
+            continue
+        wins = []
+        for r in range(11):
+            for c in range(11):
+                if g[r][c] == ".":
+                    g[r][c] = "B"
+                    if fives(g, r, c):
+                        wins.append("ABCDEFGHIJK"[c] + str(r + 1))
+                    g[r][c] = "."
+        if len(wins) >= 3:
+            return ["".join(x) for x in g], wins
+    raise AssertionError
+
+
+def stones(board: list[str], cols: str, rows: list[str], name: str):
+    """A board whose stones sit on the crossings."""
+
+    def draw(d: Path) -> None:
+        n, s = len(board), 52
+        im = Image.new("RGB", (n * s + 60, n * s + 60), "#e3b365")
+        g, f = ImageDraw.Draw(im), ImageFont.truetype(str(FONT), 18)
+        at = lambda i: 60 + i * s  # noqa: E731
+        for i in range(n):
+            g.line([at(0), at(i), at(n - 1), at(i)], fill="black")
+            g.line([at(i), at(0), at(i), at(n - 1)], fill="black")
+            g.text((at(i) - 6, 8), cols[i], fill="black", font=f)
+            g.text((10, at(i) - 11), rows[i], fill="black", font=f)
+        for r in range(n):
+            for c in range(n):
+                if board[r][c] != ".":
+                    x, y = at(c), at(r)
+                    g.ellipse([x - 22, y - 22, x + 22, y + 22], fill="black" if board[r][c] == "B" else "white", outline="black")
+        im.save(d / name)
+
+    return draw
+
+
+NAMES = ("Coffee beans,Oat milk,Rye bread,Butter,Eggs,Olive oil,Tomatoes,Pasta,Yoghurt,Dish soap,Bananas,Cheddar,Rice,Lentils,Carrots,Onions,Garlic,Apples,"
+         "Orange juice,Tea,Honey,Oat flakes,Peanut butter,Dark chocolate").split(",")  # fmt: skip
+rng = random.Random(41)
+ns["ITEMS"] = [(n, rng.randint(1, 9), rng.randint(19, 1999)) for n in NAMES]
+if ns["HERE"].exists():
+    ns["shutil"].rmtree(ns["HERE"])
+b, moves = othello14()
+case("othello14", "The file othello.png shows an Othello (Reversi) board. It is black's turn. Write every legal move for black to /app/moves.txt, one square "
+     "per line, for example c4.", moves, "moves.txt", discs(b, {"B": "black", "W": "white"}, "#2e8b57", "abcdefgh", "othello.png"))  # fmt: skip
+b, hits = go9()
+case("go9", "The file go.png shows a 9x9 Go board with white to play. Write to /app/captures.txt every point where a white stone captures at least one black "
+     "stone, one point per line, for example C7.", hits, "captures.txt", stones(b, "ABCDEFGHJ", [str(9 - i) for i in range(9)], "go.png"))  # fmt: skip
+b, wins = gomoku11()
+case("gomoku11", "The file gomoku.png shows a game of five in a row on an 11x11 board. Black plays next. Write to /app/wins.txt every point where a black "
+     "stone makes five or more in a row, one point per line, for example C7.", wins, "wins.txt",
+     stones(b, "ABCDEFGHIJK", [str(i + 1) for i in range(11)], "gomoku.png"))  # fmt: skip
+case("receipt24", "The file receipt.png is a photo of a shopping list with quantities and prices. Write the total to pay to /app/total.txt, as a number with "
+     "two decimals.", [f"{sum(q * p for _, q, p in ns['ITEMS']) / 100:.2f}"], "total.txt", ns["receipt"])  # fmt: skip

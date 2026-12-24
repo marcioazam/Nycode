@@ -1,0 +1,13 @@
+control-v	g18-verdict-amended.py	0	yes	self-test ok: 3 factors + edge rows vs the replica, criterion_a, digests, verdict.md, patches, log, guard
+control-p	power-round-ii-amended.py	0	yes	self-test ok: ahead vs g18-verdict-amended at 1.10 / 1.40 / 0.85 and edge rows, patched callers, decision line fields, --check-decision
+v1-noop-limit	g18-verdict-amended.py	1	yes	AssertionError: (1.1, {'n': 30, 'dropped_infra': 0, 'infra_share': 0.0, 'acc': {'cand': 0.7666666666666666, 'ref': 0.7666666666666666, 'diff': 0.0, 'ci90': [0.0
+v2-scale-ref	g18-verdict-amended.py	1	yes	AssertionError: (1.1, {'n': 30, 'ratio': 1.0800845285267617, 'ci90': [1.0643037349011708, 1.0965980000388595], 'p_better': 0.0, 'p_ratio_below_1': 0.0, 'limit':
+v3-multiply	g18-verdict-amended.py	1	yes	AssertionError: (1.1, {'n': 30, 'ratio': 1.0800845285267617, 'ci90': [1.0643037349011708, 1.0965980000388595], 'p_better': 0.0, 'p_ratio_below_1': 0.0, 'limit':
+v4-no-filter	g18-verdict-amended.py	1	yes	AssertionError: ([{'time': '2026-12-21T22:00:03+00:00', 'tool': 'g18-verdict.py', 'mode': 'decisive', 'sha': 'x', 'verdict': {'a': 'passa'}}, {'time': '2026-12-
+v5-no-guard	g18-verdict-amended.py	1	yes	refusing: dividing the candidate cost changed more than US$ per solved
+v6-unpatched-earlier	g18-verdict-amended.py	1	yes	AssertionError: earlier_runs
+p1-noop-limit	power-round-ii-amended.py	1	yes	AssertionError: (1.1, False, 'passa')
+p2-no-cost-rule	power-round-ii-amended.py	1	yes	AssertionError: [1, 1, 1, 1, 1]
+p3-check-ignores-verdict	power-round-ii-amended.py	1	yes	AssertionError: [0, 1, 0, 1, 0]
+p4-unpatched-ahead	power-round-ii-amended.py	1	yes	AssertionError: (1.1, False, 'passa')
+exit 0

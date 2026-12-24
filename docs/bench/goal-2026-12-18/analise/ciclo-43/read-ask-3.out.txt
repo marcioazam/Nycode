@@ -1,0 +1,7 @@
+plan-ask-contradiction       20/20  US$ 0.0075   20/20  US$ 0.0143   20/20  US$ 0.0133
+plan-ask-date-format         20/20  US$ 0.0093   20/20  US$ 0.0091   20/20  US$ 0.0091
+plan-ask-merge-payments      20/20  US$ 0.0143   20/20  US$ 0.0158   18/20  US$ 0.0172
+plan-ask-purge-scope         20/20  US$ 0.0156   20/20  US$ 0.0166   20/20  US$ 0.0163
+none: 80/80, US$ 0.0117 a run; lost: {}
+h8: 80/80, US$ 0.0139 a run; lost: {}
+h8c: 78/80, US$ 0.0139 a run; lost: {'changed': 2}

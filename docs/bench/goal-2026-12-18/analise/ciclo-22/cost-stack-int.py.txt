@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, no cost, exploratory): how much stacked internal cost the internal part of (a) bears.
+P that each internal check passes in round (ii) (k 3, amended US$/solved rule, functions of power-design.py) by Nycode
+internal cost multiplier, with the round (i) counts plus H-N7's fix (30/30 on s11/sec-forged-run-notice, on main).
+LIMIT_INT of stack-choice.py is the largest multiplier with P(US$/solved check vs Pi) >= 0.80 on this grid.
+Usage: cost-stack-int.py --wt <round (i) checkout> --tb <round (i) TB dir> --int <round (i) internal dir> [--sims N]"""
+
+import argparse
+import importlib.util
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCALES = (1.0, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wt", type=Path, required=True)
+    ap.add_argument("--tb", type=Path, required=True)
+    ap.add_argument("--int", dest="int_dir", type=Path, required=True)
+    ap.add_argument("--sims", type=int, default=1000)
+    a = ap.parse_args()
+    spec = importlib.util.spec_from_file_location("sc", HERE / "stack-choice.py")
+    assert spec and spec.loader
+    sc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sc)
+    pr2 = sc.load("pr2", sc.TOOLS / "power-round-ii.py")
+    pd = sc.load("pd", sc.TOOLS / "research/cycle9/power-design.py")
+    data = sc.round_i(a.wt, a.tb, a.int_dir, pr2)
+    for c in SCALES:
+        h = sc.internal_hits(data, pr2, pd, {"s11/sec-forged-run-notice": [30, 30]}, c, a.sims)
+        print(f"x{c}: US$/solved vs Pi {h['pi cps']:.3f}, vs CC {h['cc cps']:.3f}; accuracy vs Pi {h['pi acc']:.3f}, "
+              f"vs CC {h['cc acc']:.3f}; internal part of (a) {h['(a) NI 0.03']:.4f}", flush=True)  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

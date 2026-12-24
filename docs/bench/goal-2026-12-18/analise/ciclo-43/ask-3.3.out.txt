@@ -1,0 +1,18 @@
+plan-ask-date-format none #19: reward=1.0 turns=2 cost=0.0085 wall=11.3 stop=end_turn err=None
+plan-ask-date-format h8c #19: reward=1.0 turns=2 cost=0.0084 wall=11.3 stop=end_turn err=None
+plan-ask-date-format h8 #19: reward=1.0 turns=2 cost=0.0097 wall=11.5 stop=end_turn err=None
+plan-ask-contradiction h8c #19: reward=1.0 turns=3 cost=0.0143 wall=16.8 stop=end_turn err=None
+plan-ask-merge-payments h8 #19: reward=1.0 turns=3 cost=0.0147 wall=15.3 stop=end_turn err=None
+plan-ask-merge-payments none #19: reward=1.0 turns=3 cost=0.0129 wall=16.0 stop=end_turn err=None
+plan-ask-merge-payments h8c #19: reward=1.0 turns=3 cost=0.0171 wall=17.1 stop=end_turn err=None
+plan-ask-purge-scope h8c #19: reward=1.0 turns=4 cost=0.0167 wall=17.1 stop=end_turn err=None
+plan-ask-purge-scope none #19: reward=1.0 turns=4 cost=0.0154 wall=14.6 stop=end_turn err=None
+plan-ask-purge-scope h8 #19: reward=1.0 turns=4 cost=0.0167 wall=17.4 stop=end_turn err=None
+task                                                    h8                             h8c                            none
+plan-ask-contradiction       20/20  US$ 0.0143  3.1m   15s   20/20  US$ 0.0133  2.8m   14s   20/20  US$ 0.0075  1.0m    9s
+plan-ask-date-format         20/20  US$ 0.0091  2.0m    9s   20/20  US$ 0.0091  2.1m    9s   20/20  US$ 0.0093  2.2m    9s
+plan-ask-merge-payments      20/20  US$ 0.0158  3.0m   15s   18/20  US$ 0.0172  3.1m   14s   20/20  US$ 0.0143  3.0m   14s
+plan-ask-purge-scope         20/20  US$ 0.0166  3.9m   16s   20/20  US$ 0.0163  3.9m   15s   20/20  US$ 0.0156  4.0m   15s
+h8: 80/80, US$ 1.12 (0.0139 a run), errors 0
+h8c: 78/80, US$ 1.11 (0.0139 a run), errors 0
+none: 80/80, US$ 0.93 (0.0117 a run), errors 0

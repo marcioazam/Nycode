@@ -1,0 +1,27 @@
+"""Time of each Harbor phase per arm in round (i) (result.json of the trial)."""
+import json
+from datetime import datetime
+from pathlib import Path
+from statistics import median
+root = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms"
+def sec(d):
+    if not d or not d.get("started_at") or not d.get("finished_at"):
+        return None
+    f = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return (f(d["finished_at"]) - f(d["started_at"])).total_seconds()
+first = True
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    xs = {}
+    for line in (root / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        f = Path(r["trial_dir"]) / "result.json"
+        d = json.loads(f.read_text())
+        if first:
+            print([k for k in d if isinstance(d[k], dict)][:20]); first = False
+        for k in ("environment_setup", "agent_setup", "agent_execution", "verifier"):
+            s = sec(d.get(k))
+            if s is not None:
+                xs.setdefault(k, []).append(s)
+    for k, v in xs.items():
+        v.sort()
+        print(arm, k, len(v), "median", round(median(v), 1), "p90", round(v[int(len(v) * .9)], 1), "max", round(v[-1], 1), "sum h", round(sum(v) / 3600, 2))

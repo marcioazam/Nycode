@@ -1,0 +1,10 @@
+[
+ {"id": "rbiobench", "url": "https://arxiv.org/abs/2612.02482", "quote": "25% of their error-free runs still generate"},
+ {"id": "accepted-wrong", "url": "https://arxiv.org/abs/2611.08269", "quote": "After an API migration, an LLM-repaired procedure can run cleanly yet return wrong results"},
+ {"id": "fabricate", "url": "https://arxiv.org/abs/2611.28341", "quote": "raises correct recovery from 45.6% to 56.3% and cuts fabrication from 17.3% to 10.8%"},
+ {"id": "faultbench", "url": "https://arxiv.org/abs/2611.20711", "quote": "The findings support testing advice against explicit recovery controls rather than assuming it helps."},
+ {"id": "silentguard", "url": "https://arxiv.org/abs/2611.20595", "quote": "A warning from the same check leaves 70.1% wrong, so enforcement is the key."},
+ {"id": "delivery", "url": "https://arxiv.org/abs/2611.11581", "quote": "the same feedback can lead to different actions depending on where it appears in the conversation"},
+ {"id": "bge-card", "url": "https://huggingface.co/BAAI/bge-small-zh-v1.5", "quote": "If you need to search the relevant passages to a query, we suggest to add the instruction to the query"},
+ {"id": "e5-card", "url": "https://huggingface.co/intfloat/e5-small-v2/raw/main/README.md", "quote": "Yes, this is how the model is trained, otherwise you will see a performance degradation."}
+]

@@ -1,0 +1,12 @@
+A/B of H-N25 as predicted, no check | s8 20, the rest 20 | US$   203 | cc acc 0.776  pi acc 0.996  (a) 0.775
+A/B of H-N25 as predicted, no check | s8  5, the rest 20 | US$   111 | cc acc 0.801  pi acc 0.993  (a) 0.801
+A/B of H-N25 as predicted, no check | s8  3, the rest 20 | US$    99 | cc acc 0.781  pi acc 0.999  (a) 0.781
+A/B of H-N25 as predicted, no check | s8 10, the rest 10 | US$   101 | cc acc 0.767  pi acc 0.996  (a) 0.766
+A/B of H-N25 as predicted, no check | s8  3, the rest 10 | US$    59 | cc acc 0.754  pi acc 0.994  (a) 0.752
+A/B of H-N25 as predicted, no check | s8  3, the rest 30 | US$   140 | cc acc 0.775  pi acc 0.998  (a) 0.775
+check 27/29/29 of 30 | s8 20, the rest 20 | US$   203 | cc acc 0.831  pi acc 0.996  (a) 0.831
+check 27/29/29 of 30 | s8  5, the rest 20 | US$   111 | cc acc 0.828  pi acc 0.995  (a) 0.828
+check 27/29/29 of 30 | s8  3, the rest 20 | US$    99 | cc acc 0.814  pi acc 0.996  (a) 0.814
+check 27/29/29 of 30 | s8 10, the rest 10 | US$   101 | cc acc 0.800  pi acc 0.994  (a) 0.799
+check 27/29/29 of 30 | s8  3, the rest 10 | US$    59 | cc acc 0.775  pi acc 0.995  (a) 0.775
+check 27/29/29 of 30 | s8  3, the rest 30 | US$   140 | cc acc 0.828  pi acc 0.995  (a) 0.828

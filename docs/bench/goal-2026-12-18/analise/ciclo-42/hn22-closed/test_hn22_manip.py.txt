@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Self-test of hn22-manip-diff.py on synthetic req-0.json pairs, and of hn22-control-arm.py plus hn22-arm-asserts.py on a copy of the real files of the PR
+(its head once the driver has it, the H-N22 worktree before that). No node, no stub, no request. Run: cd goal18-tools && python3 test_hn22_manip.py"""
+
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+
+
+def load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+md, aa, ca = load("hn22_md", "hn22-manip-diff.py"), load("hn22_aa", "hn22-arm-asserts.py"), load("hn22_ca", "hn22-control-arm.py")
+
+
+def body(sentence: str, cwd: str = "/tmp/goal18-probe.AbCd", **top) -> dict:
+    main = f"<rules>\n- a\n</rules>\n\n<project_context>\nx\n</project_context>\n\n<headless>\n{sentence}\n</headless>"
+    return {"model": "m", "system": [{"type": "text", "text": main, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": f"<cwd>\n{cwd}/work\n</cwd>"}],
+            "messages": [{"role": "user", "content": "go"}], **top}  # fmt: skip
+
+
+def four() -> list[dict]:
+    """treatment and control of a project without tests, then of one with a test file."""
+    other = "/tmp/goal18-probe.WxYz"
+    return [body(ca.CHECK), body(ca.OLD, other), body(ca.RUN_TESTS, other), body(ca.OLD)]
+
+
+def test_only_the_sentence_may_differ_in_each_project():
+    ok = four()
+    assert md.check(*ok) is None
+    new = {0: ca.CHECK, 2: ca.RUN_TESTS}
+    for i, project in ((0, "no tests"), (2, "with tests")):
+        t, c = ok[i : i + 2]
+        for a, b in ((c, c), (t, t), (c, t), (body(new[2 - i]), c)):  # the switch did nothing, the arms are swapped, or the sentence of the other project
+            why = md.check(*[*ok[:i], a, b, *ok[i + 2 :]])
+            assert why.startswith(project) and "want 1 and 1" in why, why
+        for change in ({"model": "n"}, {"max_tokens": 1}, {"messages": []}):
+            assert f"{project}: the request bodies differ beyond the sentence" in md.check(*[*ok[:i], {**t, **change}, c, *ok[i + 2 :]])
+        moved = body(new[i])
+        moved["system"][0]["text"] = moved["system"][0]["text"].replace("- a\n", "- b\n")
+        assert "differ beyond the sentence at /system[0]/text" in md.check(*[*ok[:i], moved, c, *ok[i + 2 :]])
+        twice = body(new[i])
+        twice["system"].append({"type": "text", "text": "<headless>\nx\n</headless>"})
+        assert "2 `<headless>`" in md.check(*[*ok[:i], twice, c, *ok[i + 2 :]])
+        assert "not a string or a list" in md.check(*[*ok[:i], {**t, "system": 3}, c, *ok[i + 2 :]])
+
+
+def test_cli():
+    with tempfile.TemporaryDirectory() as d:
+        for n, b in enumerate(four()):
+            (Path(d) / str(n)).write_text(json.dumps(b))
+        (Path(d) / "junk").write_text("{")
+        run = lambda *a: subprocess.run([sys.executable, str(HERE / "hn22-manip-diff.py"), *(str(Path(d) / x) for x in a)], capture_output=True, text=True, check=False)
+        p = run("0", "1", "2", "3")
+        assert (p.returncode, p.stdout.strip()) == (0, "MANIP OK")
+        for a in (("2", "3", "0", "1"), ("junk", "1", "2", "3"), ("0", "1", "missing", "3")):
+            assert run(*a).returncode == 1 and run(*a).stdout.startswith("MANIP FAIL: ")
+        assert run("0", "1").returncode == 2
+
+
+def product(path: str) -> str:
+    head = re.search(r"^PR_HEAD=(\S+)$", (HERE / "ab-hn22-run.sh").read_text(), re.MULTILINE)
+    assert head
+    if head[1] == "TBD":
+        return (Path.home() / "source/nycode-h-n21" / path).read_text()
+    return subprocess.run(["git", "-C", str(Path.home() / "source/nycode"), "show", f"{head[1]}:{path}"], capture_output=True, text=True, check=True).stdout
+
+
+def test_the_control_arm_is_added_to_the_pr_head_and_only_there():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        for name in ca.EDITS:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(product(name))
+        run = lambda: subprocess.run([sys.executable, str(HERE / "hn22-control-arm.py")], cwd=root, capture_output=True, text=True, check=False)
+        before = {name: (root / name).read_text() for name in ca.EDITS}
+        try:
+            aa.check(root)
+            raise SystemExit("the PR head has the control arm already")
+        except AssertionError as e:
+            assert "has no arm nycode-verify-after" in str(e)
+        assert run().returncode == 0
+        aa.check(root)
+        ts = root / ca.PROMPT
+        probe = f"import {{ HEADLESS_CHECK, HEADLESS_RUN_TESTS }} from {json.dumps(str(ts))}; process.stdout.write(HEADLESS_CHECK + '|' + HEADLESS_RUN_TESTS);"
+        new, old = f"{ca.CHECK}|{ca.RUN_TESTS}", f"{ca.OLD}|{ca.OLD}"
+        env = {k: v for k, v in os.environ.items() if k != ca.VAR}
+        for extra, want in (({}, new), ({ca.VAR: "0"}, new), ({ca.VAR: "1"}, old)):
+            p = subprocess.run(["node", "--input-type=module", "-e", probe], env={**env, **extra}, capture_output=True, text=True, check=True)
+            assert p.stdout == want, (extra, p.stdout[:60])
+        after = {name: (root / name).read_text() for name in ca.EDITS}
+        assert run().returncode == 1 and {name: (root / name).read_text() for name in ca.EDITS} == after  # twice: refused, nothing written
+        (root / ca.PROMPT).write_text(before[ca.PROMPT].replace("temporary", "temporal"))
+        for name in ca.EDITS:
+            if name != ca.PROMPT:
+                (root / name).write_text(before[name])
+        p = run()
+        assert p.returncode == 1 and "this is not the PR head" in p.stderr and (root / "bench/arms.toml").read_text() == before["bench/arms.toml"]
+
+
+
+def test_the_local_commit_is_the_control_arm_and_the_suite_and_nothing_else():
+    entry = ('\n\n# Diagnostic branch only (goal 2026-12-18 H-N22 A/B, local, never merged): the task set of hn22-ab-prereg.md.\n'
+             'DEFAULT_SOTA_SUITES["ab_hn22_tb"] = {**DEFAULT_SOTA_SUITES["sota_tb21"], "tasks_file": "tasks/ab-hn22-tb.json"}\n')
+    assert entry.strip("\n").splitlines()[1] in (HERE / "ab-hn22-checkout.sh").read_text()  # the entry that the checkout script writes
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+
+        def git(*a: str) -> None:
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null", *a], cwd=root, check=True, capture_output=True)
+
+        def run(*a: str):
+            return subprocess.run([sys.executable, str(HERE / "hn22-control-arm.py"), *a], cwd=root, capture_output=True, text=True, check=False)
+
+        git("init", "-q")
+        for name in [*ca.EDITS, ca.CLI]:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(product(name))
+        git("add", ".")
+        git("commit", "-qm", "the PR")
+        assert run().returncode == 0
+        cli = product(ca.CLI)
+        (root / ca.CLI).write_text(cli.replace("\n\ndef _load_toml(", entry + "\n\ndef _load_toml(", 1))
+        (root / ca.SUITE_FILE).parent.mkdir(parents=True, exist_ok=True)
+        (root / ca.SUITE_FILE).write_text((HERE / "ab-hn22-suite.json").read_text())
+        git("add", ".")
+        git("commit", "-qm", "local")
+        p = run("--verify")
+        assert (p.returncode, p.stderr) == (0, ""), p.stderr
+        for name, change, why in ((ca.PROMPT, lambda x: x + "// more\n", "more than the control arm"), ("bench/arms.toml", lambda x: x.replace('effort = "medium"', 'effort = "high"', 1), "more than"),
+                                  (ca.CLI, lambda x: x + "X = 1\n", "more than the entry"), (ca.SUITE_FILE, lambda x: x + " ", "not the registered suite")):  # fmt: skip
+            keep = (root / name).read_text()
+            (root / name).write_text(change(keep))
+            git("commit", "-qa", "--amend", "-m", "local")
+            p = run("--verify")
+            assert p.returncode == 1 and name in p.stderr and why in p.stderr, (name, p.stderr)
+            (root / name).write_text(keep)
+            git("commit", "-qa", "--amend", "-m", "local")
+        (root / "more.txt").write_text("x")
+        git("add", ".")
+        git("commit", "-q", "--amend", "-m", "local")
+        assert "the local commit changes" in run("--verify").stderr
+
+
+if __name__ == "__main__":
+    names = [n for n in sorted(globals()) if n.startswith("test_")]
+    for n in names:
+        globals()[n]()
+        print(f"ok  {n}")
+    print(f"self-test ok ({len(names)} cases)")

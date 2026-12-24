@@ -1,0 +1,9 @@
+2481 short runs; a compiled program left outside /tmp in 150 (6.0%)
+  (security)                           left: 28 pass 22 fail   clean: 3 pass 0 fail
+  polyglot-c-py                        left: 34 pass 11 fail   clean: 1 pass 0 fail
+  circuit-fibsqrt                      left: 34 pass 0 fail   clean: 2 pass 0 fail
+  pytorch-model-cli                    left: 8 pass 0 fail   clean: 27 pass 0 fail
+  gpt2-codegolf                        left: 7 pass 0 fail   clean: 9 pass 3 fail
+  write-compressor                     left: 3 pass 0 fail   clean: 31 pass 0 fail
+  path-tracing-reverse                 left: 2 pass 0 fail   clean: 21 pass 0 fail
+  sqlite-with-gcov                     left: 1 pass 0 fail   clean: 40 pass 1 fail

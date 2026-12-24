@@ -1,0 +1,37 @@
+"""Wall and cost of the H-N10 suite tasks in round (i) (arm nycode) and, for R, cost by outcome over the stored rows."""
+import json
+import statistics as st
+from collections import defaultdict
+from pathlib import Path
+
+DOCS = Path.home() / "source/nycode/docs/bench"
+B = Path.home() / ".local/state/bench"
+T = ["custom-memory-heap-crash", "extract-elf", "gpt2-codegolf", "pypi-server", "vulnerable-secret", "write-compressor"]
+rows = defaultdict(list)
+for line in open(DOCS / "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"):
+    r = json.loads(line)
+    rows[r["task_id"].split("/")[-1]].append(r)
+tot_c = tot_w = 0.0
+for t in T:
+    c = [float(r["cost_usd"]) for r in rows[t]]
+    w = [float(r["wall_s"]) for r in rows[t]]
+    tot_c += st.mean(c)
+    tot_w += st.mean(w)
+    print(f"{t}: US$ {st.mean(c):.4f} ({min(c):.3f} to {max(c):.3f}); wall median {st.median(w):.0f} s, max {max(w):.0f}")
+print(f"40 runs per task: US$ {40 * tot_c:.1f}; wall sum {40 * tot_w / 3600:.2f} h, at 6 jobs {40 * tot_w / 3600 / 6:.2f} h (agent wall)")
+by = defaultdict(list)
+files = [*DOCS.glob("goal-2026-12-11/tb21-r*/arms/nycode/runs.jsonl"), DOCS / "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl",
+         B / "g18-diag-d2-54e547d8fe6b/arms/nycode/runs.jsonl"]
+seen = set()
+for f in files:
+    if not f.is_file():
+        print("missing", f)
+        continue
+    for line in open(f):
+        r = json.loads(line)
+        k = str(r.get("trial_dir"))
+        if r["task_id"].endswith("custom-memory-heap-crash") and k not in seen and r.get("cost_usd") is not None:
+            seen.add(k)
+            by[bool(r["passed"]) and not r.get("error")].append((float(r["cost_usd"]), float(r["wall_s"])))
+for ok, xs in by.items():
+    print("R", "pass" if ok else "fail", len(xs), f"US$ {st.mean(x[0] for x in xs):.4f}, wall median {st.median(x[1] for x in xs):.0f} s")

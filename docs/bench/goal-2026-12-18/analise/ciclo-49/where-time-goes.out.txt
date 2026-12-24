@@ -1,0 +1,5 @@
+81 tasks; one repetition of the three arms: US$ 24.71, 15.0 h of agent time, 2.5 h with 6 at a time (perfect packing)
+  all pass, every arm     47 tasks    47% of the cost    43% of the agent time
+  uncertain               32 tasks    52% of the cost    57% of the agent time
+  all fail, every arm      2 tasks     1% of the cost     0% of the agent time
+longest mean runs (min): install-windows-3.11 pi-vanilla 37, regex-chess pi-vanilla 35, path-tracing cc-vanilla 34, path-tracing pi-vanilla 33, make-mips-interpreter nycode 33, schemelike-metacircular-eval pi-vanilla 31, extract-moves-from-video pi-vanilla 30, extract-moves-from-video nycode 30

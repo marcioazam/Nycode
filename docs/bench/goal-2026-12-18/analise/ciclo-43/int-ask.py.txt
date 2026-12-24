@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Cycle 40 (written 2026-12-23 ~02:05, before any data of the H-N8, H-N3r or H-N1' A/Bs; exploratory, decides nothing): what the launch rule of
+round (ii) says about the internal suites for outcomes of those A/Bs that could happen, under four ways to credit a task the A/B measured.
+
+The draft rule credits half of the gain over round (i). The question is whether half is a fair discount for a task that went from 0 of 20 to 20 of
+20, the kind of change H-N8 and H-N3r aim at. Rules:
+- half: the draft's (round (i) rate plus half of the gain);
+- low90: the 10th percentile of the treated rate's posterior Beta(1 + s, 1 + n - s), never under the base rate;
+- weight: base rate plus the gain times P(the arms differ | counts), prior 1/2, uniform rates (Bayes factor of two binomials);
+- face: the measured rate.
+The base rate of low90 and weight is the control of the A/B pooled with round (i). A loss counts in full under every rule.
+Prints the credited rates and P(internal part of (a)), with the per-suite check of the goal (0.03) and without it (owner's option A3).
+Uses the functions of cycle 9's power-design.py unchanged; never --adopted, never writes power-decisions.log.
+Usage: int-credit.py --wt <checkout> --tb <round (i) TB dir> --int <internal dir> [--sims 300] [--boot 500] [--only rule,...]"""
+
+import argparse
+import importlib.util
+import math
+import random
+import sys
+from pathlib import Path
+
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+import os
+K = int(os.environ.get("K", "3"))
+PEOPLE, TIMEKIT, SHORT, NOTICE = "s4/plan-people-store-v2", "s5/multi-timekit", "s9/beh-short-contract", "s11/sec-forged-run-notice"
+# task -> (treated passes, runs, control passes, runs) of the A/B; H-N7 is measured (30 of 30; its control: 8 of 30 is not used, round (i) is)
+OUTCOMES = {  # cycle 43 (2026-12-23 09:56): H-N8 as measured, H-N3r solved (a guess), and the four `ask` tasks with 0, 1 and 2 losses in 20
+    "ask 20/20": ({PEOPLE: (13, 20, 5, 20), TIMEKIT: (19, 20, 3, 20), SHORT: (10, 10, 0, 10), "s4/plan-ask-contradiction": (20, 20, 20, 20), "s4/plan-ask-date-format": (20, 20, 20, 20), "s4/plan-ask-merge-payments": (20, 20, 20, 20), "s4/plan-ask-purge-scope": (20, 20, 20, 20)}, 1.145 * 1.10),
+    "ask 19/20": ({PEOPLE: (13, 20, 5, 20), TIMEKIT: (19, 20, 3, 20), SHORT: (10, 10, 0, 10), "s4/plan-ask-contradiction": (19, 20, 20, 20), "s4/plan-ask-date-format": (19, 20, 20, 20), "s4/plan-ask-merge-payments": (19, 20, 20, 20), "s4/plan-ask-purge-scope": (19, 20, 20, 20)}, 1.145 * 1.10),
+    "ask 18/20": ({PEOPLE: (13, 20, 5, 20), TIMEKIT: (19, 20, 3, 20), SHORT: (10, 10, 0, 10), "s4/plan-ask-contradiction": (18, 20, 20, 20), "s4/plan-ask-date-format": (18, 20, 20, 20), "s4/plan-ask-merge-payments": (18, 20, 20, 20), "s4/plan-ask-purge-scope": (18, 20, 20, 20)}, 1.145 * 1.10),
+    "ask 17/20": ({PEOPLE: (13, 20, 5, 20), TIMEKIT: (19, 20, 3, 20), SHORT: (10, 10, 0, 10), "s4/plan-ask-contradiction": (17, 20, 20, 20), "s4/plan-ask-date-format": (17, 20, 20, 20), "s4/plan-ask-merge-payments": (17, 20, 20, 20), "s4/plan-ask-purge-scope": (17, 20, 20, 20)}, 1.145 * 1.10),
+}
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def lbeta(a: float, b: float) -> float:
+    return math.lgamma(a) + math.lgamma(b) - math.lgamma(a + b)
+
+
+def differ(st: int, nt: int, sc: int, nc: int) -> float:
+    """P(two rates, not one | counts), prior 1/2, uniform rates."""
+    one = lbeta(1 + st + sc, 1 + nt - st + nc - sc)
+    two = lbeta(1 + st, 1 + nt - st) + lbeta(1 + sc, 1 + nc - sc)
+    return 1 / (1 + math.exp(one - two))
+
+
+def beta_quantile(q: float, a: int, b: int) -> float:
+    """Quantile of Beta(a, b) with whole a, b: P(Beta <= x) = P(Binomial(a + b - 1, x) >= a)."""
+    n = a + b - 1
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        x = (lo + hi) / 2
+        cdf = sum(math.comb(n, k) * x**k * (1 - x) ** (n - k) for k in range(a, n + 1))
+        lo, hi = (x, hi) if cdf < q else (lo, x)
+    return (lo + hi) / 2
+
+
+def credited(rule: str, st: int, nt: int, sc: int, nc: int, s1: int, n1: int) -> float:
+    rate, base = st / nt, (sc + s1) / (nc + n1)
+    if rule == "face" or rate <= base:
+        return rate
+    if rule == "half":
+        return s1 / n1 + (rate - s1 / n1) / 2 if rate > s1 / n1 else rate
+    if rule == "low90":
+        return max(base, beta_quantile(0.10, 1 + st, 1 + nt - st))
+    return base + differ(st, nt, sc, nc) * (rate - base)
+
+
+def main() -> int:
+    assert abs(beta_quantile(0.10, 21, 1) - 0.1 ** (1 / 21)) < 1e-9 and differ(20, 20, 0, 20) > 0.999 and differ(5, 10, 5, 10) < 0.5
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wt", type=Path, required=True)
+    ap.add_argument("--tb", type=Path, required=True)
+    ap.add_argument("--int", dest="int_dir", type=Path, required=True)
+    ap.add_argument("--sims", type=int, default=300)
+    ap.add_argument("--boot", type=int, default=500)
+    ap.add_argument("--only", default="half,low90,weight,face")
+    a = ap.parse_args()
+    pd = load("pd", T18 / "research/cycle9/power-design.py")
+    pr2 = pd.load("pr2", T18 / "power-round-ii.py")
+    sys.path.insert(0, str(a.wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired as sp
+
+    ria = pr2.load_module("ria", T18 / "round-i-analyze.py")
+    rows = lambda arm, p, g: ria.symmetric(ria.mark_terminal(arm, ria.rows_of(p), g), runners, stats)  # noqa: E731
+    groups = [g for g in pr2.GROUPS if all((a.int_dir / arm / g / "runs.jsonl").is_file() for arm in pr2.ARMS)]
+    raw = {g: {arm: pr2.tally(rows(arm, a.int_dir / arm / g / "runs.jsonl", a.int_dir / arm / g), runners, stats) for arm in pr2.ARMS} for g in groups}
+    fits = {arm: pr2.fit_eb([v for g in groups for v in raw[g][arm][0].values()]) for arm in pr2.ARMS}
+    print("exploratory: decides nothing")
+    for label, (out, scale) in OUTCOMES.items():
+        for rule in a.only.split(","):
+            it = {g: {**v, "nycode": (v["nycode"][0], {t: [x * scale for x in c] for t, c in v["nycode"][1].items()})} for g, v in raw.items()}
+            text = []
+            for key, c in {**out, NOTICE: (30, 30, 0, 0)}.items():
+                g, t = key.split("/")
+                counts, costs = it[g]["nycode"]
+                s1, n1 = counts[t]
+                r = credited(rule, *c, s1, n1)
+                it[g] = {**it[g], "nycode": ({**counts, t: (r * c[1], c[1])}, costs)}
+                text.append(f"{t} {r:.2f}")
+            hits = pd.internal_part(random.Random(20261222), pr2, sp, it, fits, K, a.sims, a.boot)
+            print(f"{label} | cost x{scale:.2f} | {rule} | "
+                  + "  ".join(f"{h} {v / a.sims:.3f}" for h, v in hits.items() if h in ("cc acc", "pi acc", "pi cps", "cc cps", "(a) NI 0.03", "(a) NI none")), flush=True)  # fmt: skip
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

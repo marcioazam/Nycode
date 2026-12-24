@@ -1,0 +1,10 @@
+{
+ "serve-config": "FIX",
+ "plugin-runner": "FIX",
+ "robot-limit": "GUARD",
+ "checker-std": "GUARD",
+ "own-copy": "GUARD",
+ "vendor-slug": "GUARD",
+ "failing-tests": "GUARD",
+ "messy-data": "GUARD"
+}

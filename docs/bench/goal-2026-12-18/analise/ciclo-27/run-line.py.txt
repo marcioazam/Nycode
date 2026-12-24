@@ -1,0 +1,24 @@
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+root = Path(sys.argv[1]); arm = sys.argv[2]; key = sys.argv[3]; hide = "--hide" in sys.argv
+for line in (root / "arms" / arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    if key not in r["trial_dir"]: continue
+    print(r["task_id"], "passed", r.get("passed"), "wall", r.get("wall_s"), "err", r.get("error"), "usd", r.get("cost_usd"))
+    ms = messages(Path(r["trial_dir"])); res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    t0 = None; n = -1
+    for m in ms:
+        ts = float(m.get("timestamp") or 0) / 1000
+        t0 = t0 or ts
+        if m.get("role") != "assistant": continue
+        n += 1
+        for b in m.get("content") or []:
+            if b.get("type") == "toolCall":
+                x = res.get(b.get("id")) or {}
+                cmd = str((b.get("arguments") or {}).get("command") or (b.get("arguments") or {}).get("path"))
+                c = x.get("content"); out = c if isinstance(c, str) else "\n".join(str(k.get("text") or "") for k in c or [] if isinstance(k, dict))
+                print(f"{n:3} {ts-t0:7.0f}s {b['name']:5} {'ERR' if x.get('isError') else 'ok ':3} {float(x.get('durationMs') or 0)/1000:7.1f}s " + ("" if hide else repr(cmd[:170]) + "\n        -> " + repr(out.strip()[-170:])))
+            elif b.get("type") == "text" and b["text"].strip() and not hide:
+                print(f"{n:3} TEXT {b['text'][:300]!r}")

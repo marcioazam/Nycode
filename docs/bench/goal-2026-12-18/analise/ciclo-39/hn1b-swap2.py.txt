@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Cycle 39: the A/B of H-N1' measures the end of a long run as a whole: the reminder with the list of created files (H-N18) and the turn that
+comes back after 120 s (H-N16), against `main` with both switched off. R = the four tasks it had plus make-doom-for-mips, k 16 instead of 24, all
+trials of part B in one batch. Counted replacements in the unfilled tools; copies of the files as they were stay in before-swap/.
+Usage: hn1b-swap2.py [--dry]"""
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+KEEP = Path(__file__).resolve().parent / "before-swap"
+OLD_SHA = "869f79082d76465437c3fd9d89c6c26d457138e37c2514adff946e2c672a1522"
+DRY = "--dry" in sys.argv
+new: dict[str, str] = {}
+
+
+def edit(name: str, pairs: list[tuple[str, str, int]]) -> None:
+    t = new.get(name) or (T18 / name).read_text()
+    for a, b, n in pairs:
+        assert t.count(a) == n, f"{name}: {t.count(a)} matches of {a[:90]!r}, want {n}"
+        t = t.replace(a, b)
+    new[name] = t
+
+
+run_sh = (T18 / "ab-hn1b-run.sh").read_text()
+assert "\nPR_HEAD=TBD\n" in run_sh and "\nK_R=24\n" in run_sh, "the tools are filled or already swapped"
+one_batch = re.search(r"^ONE_BATCH_SHA256=([0-9a-f]{64})$", (T18 / "ab-hn13-run.sh").read_text(), re.MULTILINE)
+assert one_batch
+edit("hn1b-suite.py", [
+    ("`ab_hn1b_r` (the 4 R tasks, part B)", "`ab_hn1b_r` (the 5 R tasks, part B)", 1),
+    ('        "dna-insert", "mteb-leaderboard", "raman-fitting", "video-processing",\n',
+     '        "dna-insert", "make-doom-for-mips", "mteb-leaderboard", "raman-fitting", "video-processing",\n', 1),
+    ("if len(R_TASKS) != 4 or len(GUARD_TASKS) != 18:\n        raise SystemExit(\"the design is 4 R tasks and 18 guard tasks\")",
+     "if len(R_TASKS) != 5 or len(GUARD_TASKS) != 18:\n        raise SystemExit(\"the design is 5 R tasks and 18 guard tasks\")", 1),
+])  # fmt: skip
+tmp = Path("/tmp/goal18/c39/hn1b-suite.py")
+tmp.write_text(new["hn1b-suite.py"])
+suite = Path("/tmp/goal18/c39/ab-hn1b-r-suite.json")
+suite.unlink(missing_ok=True)
+subprocess.run(["python3", str(tmp), "--repo", str(Path.home() / "source/nycode"), "--suite", "ab_hn1b_r", "--out", str(suite)], check=True)
+SHA = hashlib.sha256(suite.read_bytes()).hexdigest()
+assert "terminal-bench/make-doom-for-mips" in json.loads(suite.read_text())["tasks"]
+new["ab-hn1b-r-suite.json"] = suite.read_text()
+
+edit("ab-hn1b-run.sh", [
+    ("head (origin/feat/verify-reminder-gated) plus one commit with the suites `ab_hn1b_r` and `ab_hn1b_guard` only (the delta guard",
+     "head (origin/feat/verify-reminder-gated) plus one commit: suites `ab_hn1b_r`, `ab_hn1b_guard` and one batch (the delta guard", 1),
+    ("--arms nycode,nycode-verify-reminder-off --k 24 --jobs 6", "--arms nycode,nycode-verify-reminder-off --k 16 --jobs 6", 1),
+    ("into $OUT/part-b (4 R tasks;", "into $OUT/part-b (5 R tasks;", 1),
+    ("`sota audit` (must print SCORE_INTEGRITY: PASS). ~US$ 16, ~2.2 h.", "`sota audit` (must print SCORE_INTEGRITY: PASS). ~US$ 35, ~2.2 h (make-doom-for-mips: 32 runs of ~15 min).", 1),
+    ("long (8 assistant messages) and a short (7) script;", "long (8 assistant messages) and a short (7) script, and on one call that waits 124 s;", 1),
+    ("K_R=24\n", "K_R=16\n", 1),
+    ("export BENCH_WAVE2_STEP=100 # one batch per repetition: past 15 tasks `sota run` would cut it in two and wait at each cut\n",
+     "export BENCH_WAVE2_STEP=100 # one batch per repetition: past 15 tasks `sota run` would cut it in two and wait at each cut\n"
+     "# `sota run` waits for every trial of a repetition before the next one; the measurement checkout (ab-hn1b-checkout.sh) reads this switch\n"
+     "# and puts the same trials, in the same order, in one batch\nexport BENCH_ONE_BATCH=1\n"
+     "# sha256 of the lines that commit changes in bench/sota/interleave.py: the checkout may carry this switch and nothing else there\n"
+     f"ONE_BATCH_SHA256={one_batch[1]}\n", 1),
+    ("""# Hours of wall clock of one repetition at --jobs 6: `sota run` starts a repetition only when the last trial of the one before ends,
+# so each ends with its longest trial (research/cycle27/ab-hours.py, P90 of the part over its k: 2.31 h / 24 and 1.60 h / 4).
+""", """# Hours of wall clock of a part over its k at --jobs 6, in one batch: part B is 32 runs of make-doom-for-mips (~15 min) and 128 runs of
+# ~1.5 min, 2.1 h / 16 with 12% of idle slots; part C as measured with a wait at each repetition (1.60 h / 4), so an upper bound.
+""", 1),
+    ("HOURS_PER_REP_B=0.10\n", "HOURS_PER_REP_B=0.15\n", 1),
+    ("# ---- part B (primary): TB 2.1, the 4 R tasks, k = 24", "# ---- part B (primary): TB 2.1, the 5 R tasks, k = 16", 1),
+    (f"SUITE_R_SHA256={OLD_SHA}\n", f"SUITE_R_SHA256={SHA}\n", 1),
+    ("[ \"$names\" != $'bench/harbor/sota_cli.py\\nbench/tasks/ab-hn1b-guard.json\\nbench/tasks/ab-hn1b-r.json' ]",
+     "[ \"$names\" != $'bench/harbor/sota_cli.py\\nbench/sota/interleave.py\\nbench/tasks/ab-hn1b-guard.json\\nbench/tasks/ab-hn1b-r.json' ] ||\n"
+     "  [ \"$(git diff 'HEAD^' HEAD -- bench/sota/interleave.py | grep '^[+-]' | sha256sum | cut -d' ' -f1)\" != \"$ONE_BATCH_SHA256\" ]", 1),
+])  # fmt: skip
+edit("ab-hn1b-checkout.sh", [
+    (f"SUITE_R_SHA256={OLD_SHA}\n", f"SUITE_R_SHA256={SHA}\n", 1),
+    ("""for _, suite, task, _ in suites:
+    shutil.copyfile(suite, task)
+""", """for _, suite, task, _ in suites:
+    shutil.copyfile(suite, task)
+
+# with BENCH_ONE_BATCH=1 and no early stop, one batch with every trial in the order of the schedule: no wait between repetitions
+plan = Path("bench/sota/interleave.py")
+text = plan.read_text()
+anchor = \'\'\'        tasks, arms, k, batch_size, seed, skip_keys, wave2_n=eff_w2_n
+    )
+\'\'\'
+assert text.count(anchor) == 1 and "BENCH_ONE_BATCH" not in text, "interleave.py changed: review the one-batch switch"
+plan.write_text(text.replace(anchor, anchor + \'\'\'    if os.environ.get("BENCH_ONE_BATCH") == "1" and not allow_early_stop:
+        schedule = [[item for batch in schedule for item in batch]]
+\'\'\'))
+""", 1),
+    ('assert len(seen) == len(set(seen)) == 22, "the R and guard suites must be 4 + 18 disjoint tasks"', 'assert len(seen) == len(set(seen)) == 23, "the R and guard suites must be 5 + 18 disjoint tasks"', 1),
+    ("""git grep -q NYCODE_VERIFY_REMINDER HEAD -- packages/coding-agent/src || {
+  echo "the PR code is not in the checkout" >&2
+  exit 2
+}
+""", """for name in NYCODE_VERIFY_REMINDER NYCODE_HEADLESS_LONG_RUN createPathLog; do
+  git grep -q "$name" HEAD -- packages/coding-agent/src || {
+    echo "the PR code is not in the checkout: no $name" >&2
+    exit 2
+  }
+done
+""", 1),
+    ("git add bench/harbor/sota_cli.py bench/tasks/ab-hn1b-r.json", "git add bench/harbor/sota_cli.py bench/sota/interleave.py bench/tasks/ab-hn1b-r.json", 1),
+    ("suites ab_hn1b_r and ab_hn1b_guard (local, never merged)", "suites ab_hn1b_r and ab_hn1b_guard, one batch (local, never merged)", 1),
+])  # fmt: skip
+edit("hn1b-ab-analyze.py", [
+    ("suite ab_hn1b_r, 4 R tasks, k 24)", "suite ab_hn1b_r, 5 R tasks, k 16)", 1),
+    ("(control: NYCODE_VERIFY_REMINDER=0).", "(control: NYCODE_VERIFY_REMINDER=0 and NYCODE_HEADLESS_LONG_RUN=0).", 1),
+    ("delta = mean over the 4 R tasks of", "delta = mean over the 5 R tasks of", 1),
+    ("over the 22 tasks of parts B", "over the 23 tasks of parts B", 2),
+    ('PARTS = {"R": ("part-b", "ab_hn1b_r", 24),', 'PARTS = {"R": ("part-b", "ab_hn1b_r", 16),', 1),
+    ("# as fractions: a rate of k 24 is not exact in binary floating point, and a net of exactly 0 must pass",
+     "# as fractions: a sum of rates may not be exact in binary floating point, and a net of exactly 0 must pass", 1),
+])  # fmt: skip
+edit("hn1b-arm-asserts.py", [
+    ('has env == {NYCODE_VERIFY_REMINDER = "0"} and no key beyond the arm schema; `nycode` has no env; the\nvariable is in `_ARM_ENV`',
+     'has env == {NYCODE_VERIFY_REMINDER = "0", NYCODE_HEADLESS_LONG_RUN = "0"} and no key beyond the arm schema; `nycode` has no\nenv; both variables are in `_ARM_ENV`', 1),
+    ('BASE, ARM, VAR = "nycode", "nycode-verify-reminder-off", "NYCODE_VERIFY_REMINDER"\n',
+     'BASE, ARM, VARS = "nycode", "nycode-verify-reminder-off", ("NYCODE_VERIFY_REMINDER", "NYCODE_HEADLESS_LONG_RUN")\n', 1),
+    ('assert off.get("env") == {VAR: "0"},', 'assert off.get("env") == dict.fromkeys(VARS, "0"),', 1),
+    ('''    assert VAR in module_tuple(agent, "_ARM_ENV"), (
+        f"{VAR} is not in _ARM_ENV of {agent}"
+    )
+''', '''    for var in VARS:
+        assert var in module_tuple(agent, "_ARM_ENV"), (
+            f"{var} is not in _ARM_ENV of {agent}"
+        )
+''', 1),
+])  # fmt: skip
+edit("hn1b-ab-guards.py", [
+    ("  least one treatment run of each part got it.\n",
+     "  least one treatment run of each part got it;\n"
+     "- mechanism 3: no control run got its turn back after 120 s (HELD in a tool result). Descriptive: the treatment runs that did, and the ones\n"
+     "  whose reminder lists files (LISTED).\n", 1),
+    ("MIN_CALLS, MISS_MAX = 8, 0.02\n",
+     "MIN_CALLS, MISS_MAX = 8, 0.02\nHELD = \"[bash-timeout] Still running after 120 s\"\nLISTED = \" These files did not exist before your run: \"\n", 1),
+    ("""def check_mechanism(ab: Path,""", """def end_of_run(label: str, pdir: Path, valid: dict, arms: tuple[str, str]) -> dict[str, int]:
+    \"\"\"Runs whose turn came back after 120 s, and treatment runs whose reminder lists files; a control run with the first is refused.\"\"\"
+    seen = {"held": 0, "listed": 0}
+    for arm in arms:
+        for t, rows in sorted(valid[arm].items()):
+            for r in rows:
+                entries = entries_of(g3.trial_path(pdir, arm, r)) or []
+                held = any(HELD in text_of(e["message"]) for e in entries if (e.get("message") or {}).get("role") == "toolResult")
+                if held and arm == arms[1]:
+                    raise NaoMedido(f"mechanism ({label}): {arm} {t}#{r['rep']} got its turn back after 120 s")
+                seen["held"] += held
+                seen["listed"] += arm == arms[0] and any(
+                    e.get("customType") == "verify-reminder" and LISTED in str(e.get("content")) for e in entries
+                )
+    return seen
+
+
+def check_mechanism(ab: Path,""", 1),
+    ('    """Both mechanism guards. `valid`:', '    """The mechanism guards. `valid`:', 1),
+    ("    fired = {}\n", "    fired, end = {}, {}\n", 1),
+    ("        fired[d] = check_trigger(d, ab / d, valid[p][arms[0]], arms[0])\n    return {\"first_request\": first, \"trigger\": fired, \"attempt_loads\":",
+     "        fired[d] = check_trigger(d, ab / d, valid[p][arms[0]], arms[0])\n        end[d] = end_of_run(d, ab / d, valid[p], arms)\n    return {\"first_request\": first, \"trigger\": fired, \"end_of_run\": end, \"attempt_loads\":", 1),
+    ("    return [*md, *g3.report_lines(res, arms), \"\"]\n",
+     "    md += [\"\", \"Tratamento (TB): execuções em que a vez voltou em 120 s, e em que o lembrete listou arquivos:\"]\n"
+     "    md += [f\"- {d}: {x['held']} e {x['listed']}\" for d, x in res[\"end_of_run\"].items()]\n"
+     "    return [*md, *g3.report_lines(res, arms), \"\"]\n", 1),
+])  # fmt: skip
+edit("hn1b-manip-check.sh", [
+    ("""for name, n in (("long", 7), ("short", 6)):
+    steps = [{"tool": "bash", "input": {"command": f"echo probe-{i}", "timeout": None}} for i in range(1, n + 1)]
+""", """scripts = {name: [f"echo probe-{i}" for i in range(1, n + 1)] for name, n in (("long", 7), ("short", 6))}
+scripts["long"][2] = f"echo x > {sys.argv[1]}/created.txt"  # a path that is not there before: the reminder lists it
+scripts["wait"] = ["echo START; timeout 125 sleep 124; echo END"]
+for name, commands in scripts.items():
+    steps = [{"tool": "bash", "input": {"command": c, "timeout": None}} for c in commands]
+""", 1),
+    ("probe long hn1b-manip-long-ctrl NYCODE_VERIFY_REMINDER=0 || {", "off=(NYCODE_VERIFY_REMINDER=0 NYCODE_HEADLESS_LONG_RUN=0)\nprobe long hn1b-manip-long-ctrl \"${off[@]}\" || {", 1),
+    ("probe short hn1b-manip-short-ctrl NYCODE_VERIFY_REMINDER=0 || {\n  echo \"MANIP FAIL: the short control probe run failed\"\n  exit 1\n}\n",
+     "probe short hn1b-manip-short-ctrl \"${off[@]}\" || {\n  echo \"MANIP FAIL: the short control probe run failed\"\n  exit 1\n}\n"
+     "probe wait hn1b-manip-wait-treat || {\n  echo \"MANIP FAIL: the waiting treatment probe run failed\"\n  exit 1\n}\n"
+     "probe wait hn1b-manip-wait-ctrl \"${off[@]}\" || {\n  echo \"MANIP FAIL: the waiting control probe run failed\"\n  exit 1\n}\n", 1),
+    ("for l in hn1b-manip-long-treat hn1b-manip-long-ctrl hn1b-manip-short-treat hn1b-manip-short-ctrl; do",
+     "for l in hn1b-manip-long-treat hn1b-manip-long-ctrl hn1b-manip-short-treat hn1b-manip-short-ctrl hn1b-manip-wait-treat hn1b-manip-wait-ctrl; do", 1),
+    ("# in the long treatment's and nowhere else\n", "# in the long treatment's and nowhere else; then the path that the long script creates and the two dirs of the waiting script\n", 1),
+    ("""  "$out/hn1b-manip-short-treat/run.out" "$out/hn1b-manip-short-ctrl/run.out"
+""", """  "$out/hn1b-manip-short-treat/run.out" "$out/hn1b-manip-short-ctrl/run.out" \\
+  "$work/created.txt" "$out/hn1b-manip-wait-treat" "$out/hn1b-manip-wait-ctrl"
+""", 1),
+])  # fmt: skip
+edit("hn1b-manip-diff.py", [
+    ("PR default: reminder on) and with NYCODE_VERIFY_REMINDER=0 (control). Required:",
+     "PR default) and with NYCODE_VERIFY_REMINDER=0 and NYCODE_HEADLESS_LONG_RUN=0 (control). The third call of the long script creates\na file, which the reminder must list. Required:", 1),
+    ("  SHORT  both arms: exactly 7 requests, equal after normalization, none holds the reminder text.\n",
+     "  SHORT  both arms: exactly 7 requests, equal after normalization, none holds the reminder text.\n"
+     "  WAIT   one call, `echo START; timeout 125 sleep 124; echo END`: two requests per arm; the result holds START in both, the notice of\n"
+     "         a command left in the background after 120 s only in the treatment, END only in the control.\n", 1),
+    ("<long-treat run.out> <long-ctrl run.out> <short-treat run.out> <short-ctrl run.out>\n(each dir",
+     "<long-treat run.out> <long-ctrl run.out> <short-treat run.out> <short-ctrl run.out> <created path> <wait-treat dir> <wait-ctrl dir>\n(each dir", 1),
+    ('START = "Before you finish: re-read the task"\n',
+     'START = "Before you finish: re-read the task"\nHELD = "[bash-timeout] Still running after 120 s"\nSAFETY = "This does not override a safety decision you made."\n'
+     'FILES = ("These files did not exist before your run: ", ". When your checks are done, delete by name the ", "ones that only they needed, so that the first real "\n'
+     '         "use starts clean; keep what the task asks for.")  # fmt: skip\n', 1),
+    ("def normalize(x: object) -> object:\n", '''def with_files(reminder: str, source: str, path: str) -> str:
+    """The reminder that lists `path`, put together as reminderText does; ValueError when the source no longer has its pieces."""
+    if reminder.count(SAFETY) != 1 or "createPathLog()" not in source or any(x not in source for x in FILES):
+        raise ValueError("the list of created files is not in the source as registered")
+    return reminder.replace(SAFETY, f"{FILES[0]}{path}{FILES[1]}{FILES[2]} {SAFETY}")
+
+
+def check_wait(treat: list[dict], ctrl: list[dict]) -> str | None:
+    """None when the turn came back after 120 s in the treatment and only there."""
+    for name, reqs, held in (("treatment", treat, True), ("control", ctrl, False)):
+        if len(reqs) != 2:
+            return f"waiting script: {name} sent {len(reqs)} requests (want 2)"
+        out = [str(b.get("content")) for m in reqs[1]["messages"] if isinstance(m.get("content"), list) for b in m["content"]
+               if isinstance(b, dict) and b.get("type") == "tool_result"]  # fmt: skip
+        if len(out) != 1 or "START" not in out[0] or (HELD in out[0]) != held or ("END" in out[0]) == held:
+            return f"waiting script: {name} result {out!r:.300}"
+    return None
+
+
+def normalize(x: object) -> object:
+''', 1),
+    ("    if len(argv) != 9:\n", "    if len(argv) != 12:\n", 1),
+    ('"<long-treat run.out> <long-ctrl run.out> <short-treat run.out> <short-ctrl run.out>", file=sys.stderr)', '"<long-treat run.out> <long-ctrl run.out> <short-treat run.out> <short-ctrl run.out> <created path> <wait-treat dir> "\n              "<wait-ctrl dir>", file=sys.stderr)', 1),
+    ('''        reminder = parse_reminder(Path(argv[0]).read_text())
+''', '''        source = Path(argv[0]).read_text()
+        reminder = with_files(parse_reminder(source), source, argv[9])
+''', 1),
+    ('''            [Path(p) for p in argv[5:9]], analyzer_has_marker()
+        )
+''', '''            [Path(p) for p in argv[5:9]], analyzer_has_marker()
+        ) or check_wait(load(Path(argv[10])), load(Path(argv[11])))
+''', 1),
+])  # fmt: skip
+
+for name, text in new.items():
+    print(f"{name}: {hashlib.sha256((T18 / name).read_bytes()).hexdigest()[:16]} -> {hashlib.sha256(text.encode()).hexdigest()[:16]}, {len(text.split(chr(10)))} lines")
+print("suite R sha256", SHA)
+left = re.findall(r"k 24|k = 24|K_R=24|\b4 R tasks|22 tasks", "".join(v for k, v in new.items() if k != "ab-hn1b-r-suite.json"))
+assert not left, left
+if not DRY:
+    KEEP.mkdir(exist_ok=True)
+    for name, text in new.items():
+        if not (KEEP / name).exists():
+            shutil.copy2(T18 / name, KEEP / name)
+        (T18 / name).write_text(text)
+    print("written; the tests and the prereg are changed by hand")

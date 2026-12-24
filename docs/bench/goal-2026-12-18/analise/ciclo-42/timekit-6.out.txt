@@ -1,0 +1,24 @@
+multi-timekit h8-nr #1: reward=1.0 turns=3 cost=0.0362 wall=31.8 stop=end_turn err=None
+multi-timekit h8-nr #0: reward=1.0 turns=3 cost=0.0364 wall=33.9 stop=end_turn err=None
+multi-timekit l8-nr #0: reward=1.0 turns=3 cost=0.038 wall=35.7 stop=end_turn err=None
+multi-timekit l8-nr #1: reward=1.0 turns=3 cost=0.0376 wall=36.9 stop=end_turn err=None
+multi-timekit h8-nr #2: reward=1.0 turns=3 cost=0.0343 wall=23.6 stop=end_turn err=None
+multi-timekit l8-nr #3: reward=1.0 turns=3 cost=0.0339 wall=21.5 stop=end_turn err=None
+multi-timekit l8-nr #2: reward=1.0 turns=3 cost=0.0358 wall=24.9 stop=end_turn err=None
+multi-timekit h8-nr #3: reward=1.0 turns=3 cost=0.0336 wall=22.4 stop=end_turn err=None
+multi-timekit l8-nr #4: reward=1.0 turns=3 cost=0.0321 wall=20.7 stop=end_turn err=None
+multi-timekit h8-nr #4: reward=1.0 turns=3 cost=0.0322 wall=21.1 stop=end_turn err=None
+multi-timekit l8-nr #5: reward=1.0 turns=3 cost=0.0335 wall=19.6 stop=end_turn err=None
+multi-timekit h8-nr #5: reward=1.0 turns=3 cost=0.0346 wall=21.9 stop=end_turn err=None
+multi-timekit l8-nr #6: reward=1.0 turns=3 cost=0.0321 wall=20.0 stop=end_turn err=None
+multi-timekit h8-nr #7: reward=1.0 turns=3 cost=0.0339 wall=21.9 stop=end_turn err=None
+multi-timekit h8-nr #6: reward=1.0 turns=3 cost=0.0353 wall=23.7 stop=end_turn err=None
+multi-timekit l8-nr #7: reward=1.0 turns=3 cost=0.035 wall=22.9 stop=end_turn err=None
+multi-timekit h8-nr #8: reward=1.0 turns=3 cost=0.0344 wall=25.6 stop=end_turn err=None
+multi-timekit l8-nr #8: reward=1.0 turns=3 cost=0.0332 wall=25.7 stop=end_turn err=None
+multi-timekit l8-nr #9: reward=1.0 turns=3 cost=0.0334 wall=26.1 stop=end_turn err=None
+multi-timekit h8-nr #9: reward=1.0 turns=3 cost=0.0317 wall=30.9 stop=end_turn err=None
+task                                                 h8-nr                           l8-nr
+multi-timekit                10/10  US$ 0.0343  3.0m   22s   10/10  US$ 0.0345  3.0m   20s
+h8-nr: 10/10, US$ 0.34 (0.0343 a run), errors 0
+l8-nr: 10/10, US$ 0.34 (0.0345 a run), errors 0

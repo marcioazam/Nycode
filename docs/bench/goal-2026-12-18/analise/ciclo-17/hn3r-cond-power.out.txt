@@ -1,0 +1,46 @@
+round (i) pooled rate of beh-short-contract: 0.050 (Jeffreys)
+1. condition 1 pass probability (10 runs per arm, bootstrap 1000 per sim)
+   control  treatment  P(pass)
+   0.0      0.0        0.000
+   0.0      0.3        0.838
+   0.0      0.5        0.984
+   0.0      0.8        1.000
+   0.0      1.0        1.000
+   0.1      0.1        0.134
+   0.1      0.3        0.556
+   0.1      0.5        0.856
+   0.1      0.8        0.994
+   0.1      1.0        1.000
+   0.2      0.2        0.156
+   0.2      0.3        0.290
+   0.2      0.5        0.630
+   0.2      0.8        0.968
+   0.2      1.0        1.000
+   0.3      0.3        0.126
+   0.3      0.5        0.450
+   0.3      0.8        0.906
+   0.3      1.0        1.000
+2. internal veto (49 tasks, k = 3, fires at treatment <= control - 4); Jeffreys rates (pessimistic: 9/9 -> 0.95)
+   uniform loss    0 pp: P(veto) 0.208
+   uniform loss    2 pp: P(veto) 0.452
+   uniform loss    5 pp: P(veto) 0.776
+   uniform loss   10 pp: P(veto) 0.985
+   raw pooled rates in [0.01, 1 - 0.01], margin 4: loss 0 pp 0.114, loss 2 pp 0.424, loss 5 pp 0.844
+   raw pooled rates in [0.01, 1 - 0.01], margin 5: loss 0 pp 0.068, loss 2 pp 0.316, loss 5 pp 0.768
+   raw pooled rates in [0.01, 1 - 0.01], margin 6: loss 0 pp 0.029, loss 2 pp 0.204, loss 5 pp 0.688
+   raw pooled rates in [0.03, 1 - 0.03], margin 4: loss 0 pp 0.170, loss 2 pp 0.453, loss 5 pp 0.802
+   raw pooled rates in [0.03, 1 - 0.03], margin 5: loss 0 pp 0.112, loss 2 pp 0.334, loss 5 pp 0.735
+   raw pooled rates in [0.03, 1 - 0.03], margin 6: loss 0 pp 0.071, loss 2 pp 0.269, loss 5 pp 0.664
+   nycode-own rates in [0.01, 1 - 0.01], margin 4: loss 0 pp 0.070, loss 2 pp 0.410, loss 5 pp 0.858
+   nycode-own rates in [0.01, 1 - 0.01], margin 5: loss 0 pp 0.030, loss 2 pp 0.279, loss 5 pp 0.798
+   nycode-own rates in [0.01, 1 - 0.01], margin 6: loss 0 pp 0.009, loss 2 pp 0.196, loss 5 pp 0.686
+   nycode-own rates in [0.03, 1 - 0.03], margin 4: loss 0 pp 0.147, loss 2 pp 0.436, loss 5 pp 0.828
+   nycode-own rates in [0.03, 1 - 0.03], margin 5: loss 0 pp 0.096, loss 2 pp 0.328, loss 5 pp 0.759
+   nycode-own rates in [0.03, 1 - 0.03], margin 6: loss 0 pp 0.044, loss 2 pp 0.249, loss 5 pp 0.669
+3. fix-subset TB veto (6 tasks, k = 8, fires at treatment <= control - 5)
+   rates db-wal-recovery 0.885, fix-code-vulnerability 0.962, fix-ocaml-gc 0.962, llm-inference-batching-scheduler 0.962, modernize-scientific-stack 0.962, prove-plus-comm 0.962
+   uniform loss    0 pp: P(veto) 0.013
+   uniform loss   10 pp: P(veto) 0.549
+   uniform loss   20 pp: P(veto) 0.939
+   uniform loss   30 pp: P(veto) 0.996
+4. part A: 157 runs per arm, ~US$ 15.52 (no cost factor), ~0.66 h agent time at --jobs 3

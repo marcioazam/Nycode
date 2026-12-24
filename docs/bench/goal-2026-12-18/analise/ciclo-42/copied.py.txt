@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Cycle 42: passes of plan-people-store-v2 by whether a comment of a command has the request's own words for the one-word rule ("uma palavra" or "last ''"),
+over every screen of the cycle. Numbers only. Usage: copied.py"""
+import json, re
+from collections import defaultdict
+from pathlib import Path
+OUT = Path(__file__).resolve().parent / "out"
+RULE = re.compile(r"""^[^\n]*#.*(?:uma palavra|last\s*(?:->|=)?\s*(?:''|""))""", re.M)
+tot, per = defaultdict(lambda: [0, 0]), defaultdict(lambda: [0, 0])
+for d in sorted(OUT.glob("people-*")):
+    for r in map(json.loads, (d / "results.jsonl").read_text().splitlines()):
+        if r["reward"] is None: continue
+        msgs = json.loads((d / "transcripts" / f"{r['task']}-{r['config']}-{r['i']}.json").read_text()); msgs = msgs if isinstance(msgs, list) else msgs["messages"]
+        q = any(RULE.search(str((b.get("input") or {}).get("command") or "")) for m in msgs if m["role"] == "assistant" for b in m["content"] if b.get("type") == "tool_use")
+        tot[q][0] += r["reward"] >= 1; tot[q][1] += 1; per[r["config"]][0] += q; per[r["config"]][1] += 1
+print({("copied" if k else "not copied"): f"{a} of {b}" for k, (a, b) in tot.items()}); print({k: f"{a}/{b}" for k, (a, b) in per.items()})

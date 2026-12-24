@@ -1,0 +1,17 @@
+plan-split-helpers ft4 #1: reward=1.0 turns=4 cost=0.0202 wall=16.9 stop=end_turn err=None
+plan-split-helpers ft2 #1: reward=1.0 turns=3 cost=0.0233 wall=17.0 stop=end_turn err=None
+plan-cache-stale h8 #2: reward=1.0 turns=4 cost=0.0295 wall=22.3 stop=end_turn err=None
+plan-cache-stale ft2 #2: reward=1.0 turns=4 cost=0.0284 wall=22.3 stop=end_turn err=None
+plan-cache-stale ft4 #2: reward=1.0 turns=4 cost=0.0277 wall=19.4 stop=end_turn err=None
+plan-config-json h8 #2: reward=1.0 turns=3 cost=0.03 wall=22.9 stop=end_turn err=None
+plan-config-json ft2 #2: reward=1.0 turns=4 cost=0.0375 wall=27.1 stop=end_turn err=None
+plan-discount-bug h8 #2: reward=1.0 turns=4 cost=0.0229 wall=21.5 stop=end_turn err=None
+plan-discount-bug ft4 #2: reward=1.0 turns=3 cost=0.0175 wall=18.3 stop=end_turn err=None
+plan-discount-bug ft2 #2: reward=1.0 turns=3 cost=0.0202 wall=39.9 stop=end_turn err=None
+plan-i18n-messages h8 #2: reward=1.0 turns=4 cost=0.0261 wall=35.8 stop=end_turn err=None
+plan-i18n-messages ft2 #2: reward=1.0 turns=3 cost=0.0277 wall=36.1 stop=end_turn err=None
+plan-config-json ft4 #2: reward=1.0 turns=4 cost=0.0334 wall=88.0 stop=end_turn err=None
+plan-i18n-messages ft4 #2: reward=1.0 turns=3 cost=0.0251 wall=22.2 stop=end_turn err=None
+plan-ingest-exceptions ft4 #2: reward=1.0 turns=4 cost=0.0385 wall=30.0 stop=end_turn err=None
+plan-ingest-exceptions h8 #2: reward=1.0 turns=4 cost=0.033 wall=18.8 stop=end_turn err=None
+plan-pagination ft4 #2: reward=1.0 turns=5 cost=0.0381 wall=29.2 stop=end_turn err=None

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Cycle 31 screen (H-N13): does a note on the error, or a rule in the prompt, stop the agent from filling a missing required argument with
+a placeholder? Runs the emulator of ../../emu/emu.py (real API, tools in the task's image, the task's own verifier) with three configs:
+  control   Nycode's prompt, tools and result formats
+  note      the same; a bash result that holds a Python "missing N required ... argument" error gets NOTE at its end
+  rule      the same; one more line in <rules>, in every request
+Texts, prediction and rule: 2026-12-22-ciclo-31-argumento-obrigatorio.md, written before. Usage: arg-emu.py --n 10 --label <name>
+[--task mteb-retrieve] [--configs control,note,rule] [--jobs 4]"""
+
+import argparse
+import json
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "emu"))
+import emu  # noqa: E402
+
+MISSING = re.compile(r"TypeError: [^\n]*missing \d+ required (?:positional|keyword-only) arguments?: ([^\n]+)")
+NOTE = ("[{names}: a required argument that you did not set can change what the call returns. Read what it does (help(), the docstring or "
+        "the source) and choose its value from that and from the task: a placeholder can give a wrong result without an error.]")  # fmt: skip
+# Second round of wording (written after reading the first, before any run of it).
+NOTE2 = ("[{names}: a required argument that you did not set can change what the call returns. Read what it and the arguments next to it do "
+         "(help(), the docstring or the source), then set every one that describes your input, the optional ones too: a placeholder, or one "
+         "left out, can give a wrong result without an error.]")  # fmt: skip
+NOTE3 = NOTE2[:-1] + " If the library has a setting for your kind of input, use it even when the task does not mention it.]"
+NOTES = {"note": NOTE, "note2": NOTE2, "note3": NOTE3}
+RULE = ("- When a call fails because it needs an argument you did not expect, read what that argument does before you choose its value: a "
+        "placeholder can give a wrong result without an error.")  # fmt: skip
+BASH, TEMPLATE, SH = emu.bash_tool, emu.template, emu.Box.sh
+# The task's test.sh reinstalls mteb with uv in every container (minutes) to run two functions that only read result.txt: call the same two
+# functions of the official test_outputs.py with the image's own Python.
+VERIFY = ("python -c 'import sys; sys.path.insert(0, \"/tests\"); import test_outputs as t; t.test_result_exists(); t.test_data_matches()'"
+          " && echo 1 >/logs/verifier/reward.txt || echo 0 >/logs/verifier/reward.txt")  # fmt: skip
+
+
+def note_for(text: str, arm: str = "note") -> str | None:
+    found = MISSING.findall(text)
+    if not found:
+        return None
+    names = re.findall(r"'([^']+)'", found[-1])
+    return NOTES[arm].format(names=", ".join(f"`{n}`" for n in names))
+
+
+def bash_tool(box, inp, cfg, remaining):
+    content, err = BASH(box, inp, cfg, remaining)
+    if cfg.get("arg") in NOTES and (note := note_for(content[0]["text"], cfg["arg"])):
+        content = [{"type": "text", "text": f"{content[0]['text'].rstrip()}\n\n{note}"}]
+    return content, err
+
+
+def template(cfg):
+    params, headers, system, tools = TEMPLATE(cfg)
+    if cfg.get("arg") == "rule":
+        mark = "- Be concise in your responses"
+        assert sum(b["text"].count(mark) for b in system) == 1
+        system = [{**b, "text": b["text"].replace(mark, f"{RULE}\n{mark}")} for b in system]
+    return params, headers, system, tools
+
+
+def sh(self, command, limit, stdin=None):
+    return SH(self, VERIFY if command == "bash /tests/test.sh" else command, limit, stdin)
+
+
+emu.bash_tool, emu.template, emu.Box.sh = bash_tool, template, sh
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", default="mteb-retrieve")
+    ap.add_argument("--configs", default="control,note,rule")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arg": n} for n in a.configs.split(",")]
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    tok = emu.token()
+    jobs = [(c, i) for i in range(a.n) for c in cfgs]
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda j: emu.episode(a.task, j[0], j[1], tok, out), jobs))
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for c in cfgs:
+        rs = [r for r in rows if r["config"] == c["name"] and r["task"] == a.task]
+        ok = [r for r in rs if r.get("reward") is not None]
+        print(f"SUMMARY {a.task} [{c['name']}]: pass {sum(r['reward'] >= 1 for r in ok)}/{len(ok)} (errors {len(rs) - len(ok)}), US$ "
+              f"{sum(r['cost'] for r in rs):.3f}, turns {sum(r['turns'] for r in rs) / max(1, len(rs)):.1f}, wall {sum(r['wall_s'] for r in rs) / max(1, len(rs)):.0f} s")  # fmt: skip
+    return 0
+
+
+def self_test() -> int:
+    t = "x\nTypeError: SentenceTransformerWrapper.encode() missing 1 required keyword-only argument: 'task_name'\n\nCommand exited with code 1"
+    assert note_for(t).startswith("[`task_name`: a required argument") and note_for("TypeError: f() takes 1 positional argument") is None
+    assert note_for("TypeError: f() missing 2 required positional arguments: 'a' and 'b'").startswith("[`a`, `b`: ")
+    assert note_for(t, "note3").endswith("does not mention it.]") and note_for(t, "note2").endswith("without an error.]")
+    for arm in ("control", "note", "note2", "note3", "rule"):
+        blocks = template({**emu.parse_config("nycode"), "arg": arm})[2]
+        assert sum(RULE in b["text"] for b in blocks) == (arm == "rule")
+    print("self-test ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(self_test() if sys.argv[1:] == ["--self-test"] else main())

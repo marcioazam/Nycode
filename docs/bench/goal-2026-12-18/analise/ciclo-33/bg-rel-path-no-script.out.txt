@@ -1,0 +1,4 @@
+3578 runs; the pattern is in 38 runs of 3 tasks
+  install-windows-3.11               relative 4/34   absolute 5/8   no such command 0/0
+  adaptive-rejection-sampler         relative 3/3   absolute 0/0   no such command 37/39
+  cobol-modernization                relative 1/1   absolute 0/0   no such command 41/41

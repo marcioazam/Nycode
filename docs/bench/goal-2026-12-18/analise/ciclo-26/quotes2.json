@@ -1,0 +1,7 @@
+[
+ {"id": "aft-evidence", "url": "https://github.com/cortexkit/aft/issues/186", "quote": "the warning is evidence-based, not shape-based"},
+ {"id": "aft-single", "url": "https://github.com/cortexkit/aft/issues/186", "quote": "a one-line note is appended ONLY when the pipeline exited 0 while an upstream segment failed"},
+ {"id": "aft-gap", "url": "https://github.com/cortexkit/aft/issues/186", "quote": "echo header; cmd | filter; echo footer"},
+ {"id": "deepagents-pipefail", "url": "https://github.com/langchain-ai/deepagents/issues/5955", "quote": "fixes the reported case and breaks a more common one"},
+ {"id": "deepagents-status", "url": "https://github.com/langchain-ai/deepagents/issues/5955", "quote": "reports `Command succeeded` when a pipeline"}
+]

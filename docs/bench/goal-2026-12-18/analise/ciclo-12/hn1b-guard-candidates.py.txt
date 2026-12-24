@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Cycle 12 (read-only, exploratory): guard candidates for the H-N1' A/B. Round (i) Nycode TB tasks with 4/4 passes
+where the gate (>= T agent steps) fires in at least half of the runs and the median wall_s is <= W seconds; prints
+them with median steps, wall and cost, sorted by name.
+Usage: hn1b-guard-candidates.py <round (i) TB dir> <T> <W>"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T, W = int(sys.argv[2]), float(sys.argv[3])
+per = defaultdict(list)
+for line in (Path(sys.argv[1]) / "arms" / "nycode" / "runs.jsonl").open():
+    r = json.loads(line)
+    try:
+        st = json.loads((Path(r["trial_dir"]) / "agent" / "trajectory.json").read_text())["steps"]
+    except (OSError, ValueError, KeyError):
+        continue
+    n = sum(1 for s in st if s.get("source") == "agent")
+    per[str(r["task_id"]).split("/")[-1]].append(
+        (n, bool(r.get("passed")), float(r.get("wall_s") or 0.0), float(r.get("cost_usd") or 0.0))
+    )
+sel = []
+for t in sorted(per):
+    v = per[t]
+    if all(x[1] for x in v) and sum(x[0] >= T for x in v) / len(v) >= 0.5:
+        w = statistics.median(x[2] for x in v)
+        mark = "" if w <= W else "  (wall above W)"
+        if w <= W:
+            sel.append(t)
+        print(f"{t:34} steps {statistics.median(x[0] for x in v):5.1f} wall {w:6.0f}s cost "
+              f"{statistics.mean(x[3] for x in v):.3f}{mark}")  # fmt: skip
+print(f"{len(sel)} guard candidates (4/4, gate fires in >= half, wall <= {W:.0f}s): {' '.join(sel)}")

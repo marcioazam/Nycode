@@ -1,0 +1,22 @@
+"""Tasks where part D (cache refresh) has any predicted effect: cut, trial time, stored pass rates. Usage: d-table.py"""
+
+import importlib.util
+import json
+from pathlib import Path
+
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+spec = importlib.util.spec_from_file_location("s", T18 / "hn11-suite.py")
+s = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(s)
+pred = json.loads((T18 / "research/cycle27/hn11-predict.json").read_text())
+ans = json.loads((T18 / "research/cycle27/hn11-answered.json").read_text())
+got = s.rates(Path.home() / "source/nycode/docs/bench")
+print(f"{'task':34s} {'d':>6s} {'d US$':>7s} {'lo':>6s} {'hi':>6s} {'US$':>7s} {'cv':>5s} {'trial':>6s} gated  all    answered")
+for p in sorted(pred, key=lambda p: -p["d"] * p["usd"]):
+    if p["d"] <= 0:
+        continue
+    t = p["task"]
+    g, a = got[t]["gated"], got[t]["all"]
+    print(f"{t:34s} {100 * p['d']:6.1f} {p['d'] * p['usd']:7.4f} {100 * p['lo']:6.1f} {100 * p['hi']:6.1f} {p['usd']:7.4f} {p['cv']:5.2f} {p['trial_s']:6.0f} "
+          f"{g[0]}/{g[1]}  {a[0]}/{a[1]}  {ans[t]['passes']}/{ans[t]['answered']}")  # fmt: skip
+print("sum d US$", sum(p["d"] * p["usd"] for p in pred))

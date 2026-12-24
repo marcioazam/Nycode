@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Cycle 31 (read-only): how often does a call fail because a required argument is missing, and what does the agent do next?
+Reads the calls cache (one JSON per tool call of the 3,578 stored Nycode runs: r, src, task, ok, i, name, args, err, out). A hit is a bash
+result with a Python "missing N required ... argument" TypeError, or an argparse/click message that names a required option.
+Next step: does the next bash call look the argument up (help, inspect, signature, __doc__, --help, reading the package source) before it
+passes a value? Prints the reach by task with the outcome of the runs, numbers only. Usage: missing-arg.py <calls.jsonl> [--show TASK]"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+
+PY = re.compile(r"missing (\d+) required (?:positional|keyword-only) arguments?: ([^\n]{1,160})")
+CLI = re.compile(r"(?:the following arguments are required: ([^\n]{1,120})|Missing (?:option|argument) '?([^\n']{1,80}))")
+LOOK = re.compile(r"\bhelp\(|inspect\.|__doc__|signature\(|--help\b|\bpydoc\b|site-packages|dist-packages|getsource|\brg\b|\bgrep\b|\bsed -n\b|\bcat\b")
+show = sys.argv[sys.argv.index("--show") + 1] if "--show" in sys.argv else None
+runs = defaultdict(list)
+with open(sys.argv[1], encoding="utf-8") as f:
+    for line in f:
+        c = json.loads(line)
+        runs[c["r"]].append(c)
+hits = []
+for r, cs in runs.items():
+    cs.sort(key=lambda c: c["i"])
+    for k, c in enumerate(cs):
+        if str(c["name"]).lower() != "bash":
+            continue
+        out = c.get("out") or ""
+        out = out if isinstance(out, str) else json.dumps(out)
+        m = PY.search(out) or CLI.search(out)
+        if not m:
+            continue
+        nxt = next((x for x in cs[k + 1 :] if str(x["name"]).lower() in ("bash", "read")), None)
+        cmd = (nxt["args"] or {}).get("command", "") if nxt and isinstance(nxt["args"], dict) else ""
+        looked = bool(nxt) and (str(nxt["name"]).lower() == "read" or bool(LOOK.search(cmd)))
+        hits.append((c["task"], r, bool(c["ok"]), "python" if PY.search(out) else "cli", m.group(0)[:110], looked, cmd[:260]))
+by = defaultdict(lambda: {"runs": set(), "ok": set(), "hits": 0, "looked": 0})
+for t, r, ok, kind, text, looked, cmd in hits:
+    b = by[t, kind]
+    b["runs"].add(r)
+    b["hits"] += 1
+    b["looked"] += looked
+    if ok:
+        b["ok"].add(r)
+total = Counter(cs[0]["task"] for cs in runs.values())
+print(f"{len(runs)} runs; {len(hits)} hits in {len({h[1] for h in hits})} runs")
+for (t, kind), b in sorted(by.items(), key=lambda x: -len(x[1]["runs"])):
+    print(f"  {t:40} {kind:6} runs {len(b['runs']):3} of {total[t]:3}, passed {len(b['ok']):3}; hits {b['hits']:3}, looked it up next {b['looked']}")
+if show:
+    for h in [h for h in hits if h[0] == show][:12]:
+        print("   ", h[4], "|", "looked" if h[5] else "no look", "|", h[6].replace("\n", " ; "))

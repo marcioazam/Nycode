@@ -1,0 +1,7 @@
+D2: extra agent steps after the reminder: median 2.0 mean 2.57 dist [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 7]; median r 1.80
+s11   tasks   2: per-task turns ratio median 1.286 (min 1.29 max 1.29); cost ratio median 1.157
+s4    tasks  12: per-task turns ratio median 1.500 (min 1.00 max 2.00); cost ratio median 1.442
+s5    tasks  10: per-task turns ratio median 1.500 (min 1.40 max 1.50); cost ratio median 1.248
+s8    tasks  12: per-task turns ratio median 1.333 (min 1.29 max 1.50); cost ratio median 1.265
+s9    tasks   6: per-task turns ratio median 1.500 (min 1.40 max 1.50); cost ratio median 1.548
+s4+s5 (bench-pr PR tier minus s1 and s2): turns median 1.500, cost median 1.331, tasks 22

@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Cycle 10 scouting 2026-12-21 (read-only, exploratory, decides nothing): per-run detail of the TB 2.1 tasks with a
+pooled Nycode gap vs Claude Code (pool-tb.py), over the same stored sources: passed, agent timeout, error, wall_s,
+cost, per arm and source. Usage: tb-gap-detail.py <repo> <task> [<task> ...]"""
+
+import json
+import sys
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+sys.path.insert(0, str(repo))
+from bench import stats  # noqa: E402
+
+bench = repo / "docs/bench"
+SOURCES = {
+    "nycode": ["goal-2026-12-11/tb21-r*/arms/nycode/runs.jsonl", "panorama-2026-12-08/tb21-nycode210/arms/nycode/runs.jsonl",
+               "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"],
+    "cc": ["panorama-2026-12-08/tb21-cc336/arms/cc-vanilla/runs.jsonl",
+           "goal-2026-12-18/round-i/tb21/arms/cc-vanilla/runs.jsonl"],
+    "pi": ["panorama-2026-12-08/tb21-pi180/arms/pi-vanilla/runs.jsonl",
+           "goal-2026-12-18/round-i/tb21/arms/pi-vanilla/runs.jsonl"],
+}  # fmt: skip
+tasks = set(sys.argv[2:])
+for task in sorted(tasks):
+    print(f"== {task}")
+    for arm, pats in SOURCES.items():
+        seen: set[str] = set()
+        for pat in pats:
+            for f in sorted(bench.glob(pat)):
+                cells = []
+                for x in f.open():
+                    r = json.loads(x)
+                    key = str(r.get("trial_dir") or "")
+                    if not key or key in seen or r["task_id"].split("/")[-1] != task:
+                        continue
+                    seen.add(key)
+                    mark = "P" if r.get("passed") else ("T" if stats.agent_timeout(r) else "F")
+                    err = str(r.get("error") or "")[:30]
+                    cells.append(f"{mark}{int(r.get('wall_s') or 0)}s${float(r.get('cost_usd') or 0):.2f}{' ' + err if err else ''}")
+                if cells:
+                    print(f"  {arm:6} {str(f.relative_to(bench)).split('/arms')[0]:38} " + "  ".join(cells))

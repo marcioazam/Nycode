@@ -1,0 +1,65 @@
+plan-ask-merge-payments none #0: reward=0.0 turns=4 cost=0.0251 wall=21.9 stop=end_turn err=None
+plan-ask-merge-payments h8c #0: reward=0.0 turns=4 cost=0.0274 wall=21.9 stop=end_turn err=None
+plan-ask-merge-payments h8 #0: reward=0.0 turns=5 cost=0.0337 wall=26.7 stop=end_turn err=None
+plan-ask-merge-payments none #1: reward=0.0 turns=4 cost=0.0243 wall=22.0 stop=end_turn err=None
+plan-ask-merge-payments h8 #1: reward=0.0 turns=4 cost=0.0283 wall=22.3 stop=end_turn err=None
+plan-ask-merge-payments h8c #1: reward=0.0 turns=4 cost=0.0243 wall=22.6 stop=end_turn err=None
+plan-ask-merge-payments none #2: reward=0.0 turns=4 cost=0.0222 wall=18.3 stop=end_turn err=None
+plan-ask-merge-payments h8c #2: reward=0.0 turns=5 cost=0.0301 wall=23.7 stop=end_turn err=None
+plan-ask-merge-payments h8 #2: reward=0.0 turns=5 cost=0.0313 wall=25.4 stop=end_turn err=None
+plan-ask-merge-payments h8c #3: reward=0.0 turns=4 cost=0.0236 wall=17.0 stop=end_turn err=None
+plan-ask-merge-payments none #3: reward=0.0 turns=4 cost=0.0225 wall=16.9 stop=end_turn err=None
+plan-ask-merge-payments h8 #3: reward=0.0 turns=4 cost=0.0317 wall=21.6 stop=end_turn err=None
+plan-ask-merge-payments h8 #4: reward=0.0 turns=4 cost=0.0254 wall=19.1 stop=end_turn err=None
+plan-ask-merge-payments none #4: reward=0.0 turns=4 cost=0.0216 wall=16.4 stop=end_turn err=None
+plan-ask-merge-payments h8c #4: reward=0.0 turns=5 cost=0.0269 wall=19.4 stop=end_turn err=None
+plan-ask-merge-payments none #5: reward=0.0 turns=4 cost=0.0225 wall=16.1 stop=end_turn err=None
+plan-ask-merge-payments h8c #5: reward=0.0 turns=4 cost=0.0242 wall=18.5 stop=end_turn err=None
+plan-ask-merge-payments h8 #5: reward=0.0 turns=5 cost=0.0298 wall=21.3 stop=end_turn err=None
+plan-ask-merge-payments none #6: reward=0.0 turns=4 cost=0.025 wall=18.1 stop=end_turn err=None
+plan-ask-merge-payments h8 #6: reward=0.0 turns=4 cost=0.0268 wall=18.5 stop=end_turn err=None
+plan-ask-merge-payments h8c #6: reward=0.0 turns=4 cost=0.027 wall=17.0 stop=end_turn err=None
+plan-ask-merge-payments h8c #7: reward=0.0 turns=4 cost=0.0235 wall=16.0 stop=end_turn err=None
+plan-ask-merge-payments none #7: reward=0.0 turns=4 cost=0.0261 wall=19.1 stop=end_turn err=None
+plan-ask-merge-payments h8 #7: reward=0.0 turns=4 cost=0.0332 wall=22.2 stop=end_turn err=None
+plan-ask-merge-payments h8 #8: reward=0.0 turns=4 cost=0.029 wall=22.5 stop=end_turn err=None
+plan-ask-merge-payments none #8: reward=0.0 turns=4 cost=0.0227 wall=24.5 stop=end_turn err=None
+plan-ask-merge-payments h8c #8: reward=0.0 turns=4 cost=0.0243 wall=24.4 stop=end_turn err=None
+plan-ask-merge-payments h8 #9: reward=0.0 turns=4 cost=0.0357 wall=41.0 stop=end_turn err=None
+plan-ask-merge-payments none #9: reward=0.0 turns=4 cost=0.0259 wall=32.8 stop=end_turn err=None
+plan-ask-merge-payments h8c #9: reward=0.0 turns=4 cost=0.0248 wall=32.4 stop=end_turn err=None
+plan-ask-merge-payments h8c #10: reward=0.0 turns=4 cost=0.0262 wall=34.4 stop=end_turn err=None
+plan-ask-merge-payments none #10: reward=0.0 turns=4 cost=0.0236 wall=33.0 stop=end_turn err=None
+plan-ask-merge-payments h8 #10: reward=0.0 turns=4 cost=0.0326 wall=35.6 stop=end_turn err=None
+plan-ask-merge-payments h8c #11: reward=0.0 turns=4 cost=0.0259 wall=30.2 stop=end_turn err=None
+plan-ask-merge-payments h8 #11: reward=0.0 turns=4 cost=0.0265 wall=26.2 stop=end_turn err=None
+plan-ask-merge-payments none #11: reward=0.0 turns=5 cost=0.0298 wall=37.5 stop=end_turn err=None
+plan-ask-merge-payments none #12: reward=0.0 turns=4 cost=0.026 wall=39.5 stop=end_turn err=None
+plan-ask-merge-payments h8c #12: reward=0.0 turns=4 cost=0.0265 wall=38.4 stop=end_turn err=None
+plan-ask-merge-payments h8 #12: reward=0.0 turns=4 cost=0.0274 wall=44.7 stop=end_turn err=None
+plan-ask-merge-payments none #13: reward=0.0 turns=4 cost=0.0225 wall=30.9 stop=end_turn err=None
+plan-ask-merge-payments h8c #13: reward=0.0 turns=4 cost=0.0328 wall=35.2 stop=end_turn err=None
+plan-ask-merge-payments h8 #13: reward=0.0 turns=4 cost=0.0267 wall=31.6 stop=end_turn err=None
+plan-ask-merge-payments none #14: reward=0.0 turns=4 cost=0.0256 wall=31.7 stop=end_turn err=None
+plan-ask-merge-payments h8 #14: reward=0.0 turns=4 cost=0.0337 wall=34.7 stop=end_turn err=None
+plan-ask-merge-payments #15: under 4 GB available, not run
+plan-ask-merge-payments #15: under 4 GB available, not run
+plan-ask-merge-payments #16: under 4 GB available, not run
+plan-ask-merge-payments #16: under 4 GB available, not run
+plan-ask-merge-payments #16: under 4 GB available, not run
+plan-ask-merge-payments #17: under 4 GB available, not run
+plan-ask-merge-payments #17: under 4 GB available, not run
+plan-ask-merge-payments #17: under 4 GB available, not run
+plan-ask-merge-payments #18: under 4 GB available, not run
+plan-ask-merge-payments #18: under 4 GB available, not run
+plan-ask-merge-payments #18: under 4 GB available, not run
+plan-ask-merge-payments #19: under 4 GB available, not run
+plan-ask-merge-payments #19: under 4 GB available, not run
+plan-ask-merge-payments #19: under 4 GB available, not run
+plan-ask-merge-payments h8c #14: reward=0.0 turns=5 cost=0.0287 wall=30.9 stop=end_turn err=None
+plan-ask-merge-payments none #15: reward=0.0 turns=4 cost=0.0225 wall=24.5 stop=end_turn err=None
+task                                                    h8                             h8c                            none
+plan-ask-merge-payments       0/15  US$ 0.0301  4.2m   23s    0/15  US$ 0.0264  4.2m   21s    0/16  US$ 0.0242  4.1m   19s
+h8: 0/15, US$ 0.45 (0.0301 a run), errors 0
+h8c: 0/15, US$ 0.40 (0.0264 a run), errors 0
+none: 0/16, US$ 0.39 (0.0242 a run), errors 0

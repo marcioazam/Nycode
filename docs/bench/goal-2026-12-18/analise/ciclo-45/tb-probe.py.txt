@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Cycle 45 (H-N25), zero tokens: the product's own `testFilesOf` inside the image of every Terminal-Bench 2.1 task of the manifest, at the image's working
+directory, with the Node 22 that the trials use, and the product's own list of words (`MAY_WANT_TESTS`) on the request. Prints how many tasks would get the new
+sentence (a repository without tests, a request that names none) and, for cycle 46, how many outside of one; the names, tasks of the security type apart, go to
+the file given. Usage: tb-probe.py [file for the names]"""
+
+import hashlib
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+EXT = Path.home() / "source/nycode-h-n25/packages/coding-agent/src/extensions"
+SRC = EXT / "_shared/project"
+MAN = json.loads((Path.home() / "source/nycode-h-n25/bench/tasks/tb21.json").read_text())
+SEC = re.compile(r"feal|7z|filter-js|vulnerable|model-extraction|password|sanitize|^sec-|fix-code-vuln|crack")
+NAMES = re.compile(re.search(r"^const MAY_WANT_TESTS = /(.*)/i;$", (EXT / "headless-lean/index.ts").read_text(), re.MULTILINE)[1], re.IGNORECASE)
+JS = "import { testFilesOf } from '/probe/test-files.ts'; const t = performance.now(); console.log(testFilesOf(process.cwd()), Math.round(performance.now() - t))"
+PACK = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+
+
+def one(item: tuple[str, str]) -> tuple[str, str]:
+    task, image = item
+    if subprocess.run(["docker", "image", "inspect", image], capture_output=True, check=False).returncode:
+        return task, "not local"
+    p = subprocess.run(["docker", "run", "--rm", "--network", "none", "--cpus", "1", "--entrypoint", "", "-v", f"{T18 / 'node22'}:/n22:ro", "-v", f"{work}:/probe:ro",
+                        image, "/n22/node", "--input-type=module", "-e", JS], capture_output=True, text=True, timeout=180, check=False)  # fmt: skip
+    m = re.search(r"^(some|none|unknown) (\d+)$", p.stdout, re.MULTILINE)
+    return task, f"{m[1]} {m[2]}" if m else f"error {p.stderr.strip()[-90:]}"
+
+
+def names_test(task: str) -> bool:
+    return bool(NAMES.search(next((PACK / task.split("/")[-1]).glob("*/instruction.md")).read_text()))
+
+
+with tempfile.TemporaryDirectory() as d:
+    work = Path(d)
+    for f in SRC.glob("*.ts"):
+        (work / f.name).write_text(f.read_text())
+    work.chmod(0o755)
+    with ThreadPoolExecutor(3) as ex:
+        got = dict(ex.map(one, sorted((t, MAN["image_digests"][t]) for t in MAN["tasks"])))
+print("test-files.ts", hashlib.sha256((SRC / "test-files.ts").read_bytes()).hexdigest()[:16], "words:", NAMES.pattern)
+c = Counter((v.split()[0], "names a test" if names_test(t) else "names none") for t, v in got.items())
+for (k, w), n in sorted(c.items()):
+    print(f"{k:8} {w:13} {n}")
+ms = sorted(int(v.split()[1]) for v in got.values() if v.split()[0] in ("some", "none", "unknown"))
+print(f"{len(got)} tasks of the manifest; the look took {ms[len(ms) // 2]} ms (median), {ms[-1]} at most")
+if len(sys.argv) > 1:
+    Path(sys.argv[1]).write_text("".join(f"{v.split()[0]}\t{'names' if names_test(t) else '-'}\t{t}\n" for t, v in sorted(got.items()) if not SEC.search(t.split("/")[-1])))

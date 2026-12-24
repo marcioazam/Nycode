@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only, zero cost): Terminal-Bench 2.1 requests that name, as a command, a program that the task image lacks (cycle27/image-programs.jsonl), with
+the pass rate of the stored Nycode runs and what those runs did about it: installed it, or never ran it. Names (security tasks apart) and numbers only.
+Usage: named-missing.py <calls.jsonl>"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|^protein")
+PROGS = ["python3", "python", "pip", "git", "gcc", "g++", "make", "curl", "wget", "node", "npm", "sqlite3", "Rscript", "R", "java", "ssh", "nginx", "qemu-system-i386", "coqc", "rustc", "cargo",
+         "go", "ruby", "perl", "ffmpeg", "tesseract", "gcov", "jq", "xxd", "openssl", "7z", "vim", "tmux", "docker", "pytest", "uv"]  # fmt: skip
+PACK = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+image = {r["task"]: set(r["has"]) for r in map(json.loads, (T18 / "research/cycle27/image-programs.jsonl").read_text().splitlines()) if r["rc"] == 0}
+probed = {p for has in image.values() for p in has}
+print("programs that the cycle 27 probe looked for:", " ".join(sorted(probed)))
+runs: dict = defaultdict(lambda: defaultdict(lambda: {"ok": False, "cmds": []}))
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs[c["task"]][c["trial"]]
+    r["ok"] = c["ok"]
+    r["cmds"].append(str((c["args"] or {}).get("command") or ""))
+for task in sorted(image):
+    f = next((PACK / task).glob("*/instruction.md"), None)
+    if not f:
+        continue
+    text = f.read_text()
+    code = "\n".join(re.findall(r"`([^`]+)`|```(.*?)```", text, re.DOTALL) and ["".join(x) for x in re.findall(r"`([^`]+)`|```(.*?)```", text, re.DOTALL)] or []) + "\n" + "\n".join(
+        ln for ln in text.splitlines() if re.match(r"\s*(?:\$|python3?|gcc|curl|git|make|node|\./)\s", ln))
+    named = {p for p in PROGS if p in probed | {"python"} and re.search(rf"(?:^|[\s;&|(`]){re.escape(p)}(?=\s+[\w./<\-$])", code, re.MULTILINE)}
+    missing = {p for p in named if p not in image[task] and not (p == "python" and "python3" in image[task] and "python" in image[task])}
+    if missing:
+        rs = list(runs.get(task, {}).values())
+        inst = [r for r in rs if any(re.search(r"(?:apt(?:-get)?|apk|dnf|yum|conda|uv)\b[^\n]*(?:install|add|python)", c) for c in r["cmds"])]
+        ok = lambda v: f"{sum(r['ok'] for r in v)}/{len(v)}"  # noqa: E731
+        print(f"{'(security or biology)' if SEC.search(task) else task:34} names {', '.join(sorted(missing)):18} passes {ok(rs)}; the run installed something: {ok(inst)}, did not: {ok([r for r in rs if r not in inst])}")
