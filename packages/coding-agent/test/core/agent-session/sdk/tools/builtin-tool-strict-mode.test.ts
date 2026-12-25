@@ -31,6 +31,17 @@ describe("strict built-in tools", () => {
 		expect(definitions.bash.parameters.required).toEqual(["command"]);
 	});
 
+	it("carries the batch ordering of the built-in tools through the wrapper", () => {
+		const definitions = createAllToolDefinitions(process.cwd());
+		const tools = createAllTools(process.cwd());
+		for (const name of ["read", "grep", "find", "ls"] as const) {
+			expect(definitions[name].concurrency).toBe("reader");
+			expect(wrapToolDefinition(definitions[name]).concurrency).toBe("reader");
+			expect(tools[name].concurrency).toBe("reader");
+		}
+		for (const name of ["edit", "write"] as const) expect(tools[name].concurrency).toBe("exclusive");
+	});
+
 	it("preserves explicit opt-outs when wrapping definitions for execution", () => {
 		const definitions = createAllToolDefinitions(process.cwd());
 		for (const name of strictToolNames) {

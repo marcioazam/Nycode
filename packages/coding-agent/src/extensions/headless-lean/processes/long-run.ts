@@ -5,6 +5,7 @@
  * in the background (`wrapForBackground`, core/tools/shell/bash-timeout.ts).
  */
 import { BACKGROUND_MIN_TIMEOUT_S, keepsRunningOnTimeout } from "../../../core/tools/shell/bash-timeout.ts";
+import type { Hold } from "../../_shared/seams/background-shell.ts";
 
 /** `timeout 590 cmd`, `timeout -k 5 10m cmd`. */
 const BOUND = /(?:^|[\s;&|(])timeout\s+(?:-\S+\s+(?:\d+\s+)?)*(\d+)([smh]?)\s/g;
@@ -15,9 +16,9 @@ export function boundSeconds(command: string): number {
 	return Math.max(0, ...[...command.matchAll(BOUND)].map(([, n, unit]) => Number(n) * (UNIT_S[unit ?? ""] ?? 1)));
 }
 
-/** Seconds that `command` holds the turn of a run without a UI; undefined: until it ends or its own timeout stops it. */
-export function holdSeconds(command: string): number | undefined {
+/** How `command` holds the turn of a run without a UI; undefined: until it ends or its own timeout stops it. */
+export function longRunHold(command: string): Hold | undefined {
 	return boundSeconds(command) > BACKGROUND_MIN_TIMEOUT_S && keepsRunningOnTimeout(command, BACKGROUND_MIN_TIMEOUT_S)
-		? BACKGROUND_MIN_TIMEOUT_S
+		? { seconds: BACKGROUND_MIN_TIMEOUT_S }
 		: undefined;
 }

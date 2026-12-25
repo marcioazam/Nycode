@@ -358,3 +358,14 @@ docs/bench/goal-2026-12-18/prereg/hn10-ab-prereg.md:/home/m
 docs/bench/goal-2026-12-18/prereg/hn11-ab-prereg.md:/home/m
 docs/bench/goal-2026-12-18/prereg/hn6-ab-prereg.md:/home/m
 docs/bench/goal-2026-12-18/prereg/hn9-ab-prereg.md:/home/m
+# Goal 2026-12-18 record, cycle 52: byte-exact copies of rows, logs, scripts and outputs (sums in each SHA256SUMS): the home directory of the machine only.
+docs/bench/goal-2026-12-18/ab-hn11/ab-hn11.log.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn11/analise/item-hn11.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn11/arms/nycode-savings-off/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/ab-hn11/arms/nycode/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/ab-hn11/launches/20261224T220449/config-snapshot.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn29/ab-hn29.log.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn29/analise/item-hn29.txt:/home/m
+docs/bench/goal-2026-12-18/ab-hn29/arms/nycode-run-clock-off/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/ab-hn29/arms/nycode/runs.jsonl:/home/m
+docs/bench/goal-2026-12-18/ab-hn29/launches/20261224T172716/config-snapshot.txt:/home/m

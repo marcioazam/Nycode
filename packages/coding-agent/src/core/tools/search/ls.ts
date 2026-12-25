@@ -60,6 +60,8 @@ export function createLsToolDefinition(
 		label: "ls",
 		description: `List directory contents. Returns entries sorted alphabetically, with '/' suffix for directories. Includes dotfiles. Output is truncated to ${DEFAULT_LIMIT} entries or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first).`,
 		promptSnippet: lsToolSystemPromptContribution.snippet,
+		// Waits for the earlier calls of the message that may write, so it sees their result.
+		concurrency: "reader",
 		parameters: lsSchema,
 		async execute(
 			_toolCallId,

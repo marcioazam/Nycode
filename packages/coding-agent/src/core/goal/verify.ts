@@ -8,6 +8,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "../../config.ts";
 import { atomicWriteFile } from "../../extensions/_shared/util/atomic-write.ts";
+import { spawnAsOomCandidate } from "../../process/cgroup-memory.ts";
 import { getShellConfig, killProcessTree, SHELL_COMMAND_ENV_VAR } from "../../process/shell.ts";
 import { decide } from "../permissions/guard/decide.ts";
 
@@ -95,13 +96,15 @@ export async function runVerifyCommand(
 		const transport = shellConfig.commandTransport ?? "argv";
 		const commandFromStdin = transport === "stdin";
 		const args = transport === "argv" ? [...shellConfig.args, command] : shellConfig.args;
-		const child = spawn(shellConfig.shell, args, {
-			cwd,
-			detached: process.platform !== "win32",
-			windowsHide: true,
-			stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
-			...(transport === "env" ? { env: { ...process.env, [SHELL_COMMAND_ENV_VAR]: command } } : {}),
-		});
+		const child = spawnAsOomCandidate(() =>
+			spawn(shellConfig.shell, args, {
+				cwd,
+				detached: process.platform !== "win32",
+				windowsHide: true,
+				stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+				...(transport === "env" ? { env: { ...process.env, [SHELL_COMMAND_ENV_VAR]: command } } : {}),
+			}),
+		);
 		if (commandFromStdin) {
 			child.stdin?.on("error", () => {
 				// broken pipe when the shell exits before consuming stdin

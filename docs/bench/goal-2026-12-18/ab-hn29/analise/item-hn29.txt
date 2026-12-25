@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 1dbaf1737ec482e25216136572e6dec51f1f25b095d6e4bab0b2c8a783850d46 /home/marcio/.local/state/bench/g18-ab-hn29-6650c941c8bb/arms/nycode-run-clock-off/runs.jsonl
+read cc849c158db8c07913a6519b6a63f0aa42cbccc892fef95adfb2933a6ab4f1d2 /home/marcio/.local/state/bench/g18-ab-hn29-6650c941c8bb/arms/nycode/runs.jsonl
+H-N31: 2 TB tasks, 24 + 24 runs; extra outside them: none; own: schemelike-metacircular-eval
+{"name": "H-N31", "pr": 676, "delta_acc_tb": 0.006173, "cost_per_run_ratio": 0.997435, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 1.111, IC90 [0.687; 1.612], extra 1.287 last calls; registered (no extra outside) 0.997
+internal suites: not measured, 1.0 assumed

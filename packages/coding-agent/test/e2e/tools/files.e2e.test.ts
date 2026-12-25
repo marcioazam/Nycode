@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { jsonLines, runCli } from "../support/cli.ts";
-import { type FakeLlm, reply, startFakeLlm, toolCall } from "../support/fake-llm.ts";
+import { type FakeLlm, reply, startFakeLlm, toolCall, toolCalls } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
 import { ALLOW_MUTATIONS, FINAL, runTools } from "./helpers.ts";
 
@@ -52,6 +52,16 @@ describe("read", () => {
 		const { results } = await runTools(box, llm, [toolCall("read", {})]);
 		expect(results[0]).toContain('Validation failed for tool "read"');
 		expect(results[0]).toContain("path: missing");
+	});
+
+	test("T77 a read in the same message as the bash that writes the file waits for it", async () => {
+		const { results } = await runTools(box, llm, [
+			toolCalls([
+				{ name: "bash", args: { command: "sleep 0.3; echo LATE > out.txt" } },
+				{ name: "read", args: { path: "out.txt" } },
+			]),
+		]);
+		expect(results[1]).toContain("LATE");
 	});
 
 	test("T6 --mode json marks the failed read as an error tool_execution_end and settles", async () => {
