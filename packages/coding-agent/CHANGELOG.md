@@ -74,7 +74,7 @@
 
 ### Fixed
 
-- On Linux, a `bash`, `run`, `monitor` or `/goal --verify` command that uses up the memory, such as a parallel build in a container with a limit, is what the kernel ends first, and no longer Nycode: it starts with an `oom_score_adj` up to 500 above the one of Nycode (1000 at most). Memory that stays after the command, such as files in `/dev/shm`, can still end Nycode
+- On Linux, `bash`, `run`, `monitor` and `/goal --verify` commands start with an `oom_score_adj` up to 500 above the one of Nycode (1000 at most), so when memory runs out the kernel prefers to end the command. Before, a parallel build in a container with a memory limit could end Nycode. Memory that stays after the command, such as files in `/dev/shm`, can still end Nycode
 - The note about a pipeline command killed by a crash signal no longer blocks Nycode for seconds on a very long line that repeats `trap` or `set`, no longer ends a `set -e` command whose stderr is closed, and leaves a command with a lowercase `trap ... debug` alone
 - The notice of a `bash` command left in the background says how to stop it with everything it started (`To stop it: kill <pids>`): the pid it gave is a subshell's, and killing that one left the program running
 - `npm run build:binary` builds `@nycode/schema`, `@nycode/codemode` and `@nycode/mcp` before `@nycode/ai`, in the order of the root build, so it works in a fresh checkout; before, `@nycode/ai` failed with "Cannot find module '@nycode/schema'"

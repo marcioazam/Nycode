@@ -172,6 +172,7 @@ export function wrapSpawnWithMemoryLimit(
  * around it and the child inherits it at birth; a write after the spawn would miss what the child has already forked
  * (bwrap does so at once). Neither step needs privilege. 500 of 1000 keeps a larger program of the user a worse
  * candidate than a small command. Memory that outlives the command (files in /dev/shm) can still end the agent.
+ * The score is of the whole process: call it from the main thread only.
  */
 export function spawnAsOomCandidate<T>(start: () => T): T {
 	const file = "/proc/self/oom_score_adj";
@@ -188,6 +189,10 @@ export function spawnAsOomCandidate<T>(start: () => T): T {
 	try {
 		return start();
 	} finally {
-		if (own !== undefined) writeFileSync(file, own);
+		try {
+			if (own !== undefined) writeFileSync(file, own);
+		} catch {
+			// The command already runs: an error here would lose its handle. The agent keeps the raised score.
+		}
 	}
 }
