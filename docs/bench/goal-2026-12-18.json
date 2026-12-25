@@ -1498,7 +1498,8 @@
     "ab_hn28_arms": 4.6699,
     "probes_strict_cycle30": 2.37,
     "ab_hn29_arms": 12.2828,
-    "ab_hn11_arms": 15.5203
+    "ab_hn11_arms": 15.5203,
+    "screen_cycle53": 10.5185
   },
   "analysis": {
     "2026-12-18_cost": {
@@ -2034,6 +2035,19 @@
       "date": "2026-12-24",
       "title": "Ciclo 52: mais acerto depois da nova exigência, e a segunda integração (2026-12-24)",
       "research": "docs/research/2026-12-24-relogio-da-execucao.md"
+    },
+    {
+      "id": 53,
+      "date": "2026-12-25",
+      "title": "Ciclo 53: a conferência passa, o critério novo não, e um defeito achado pelo bench-pr",
+      "power_decision": {
+        "criterion": "5 points over Claude Code on Terminal-Bench with P >= 0.80",
+        "k_tb": 6,
+        "p_tb": 0.027,
+        "p_internal": 0.804,
+        "p_a": 0.022,
+        "verdict": "NO-GO"
+      }
     }
   ],
   "artifacts": {

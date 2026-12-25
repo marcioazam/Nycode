@@ -13,7 +13,7 @@ import {
 } from "../../../extensions/_shared/seams/background-shell.ts";
 import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
-import { wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
+import { spawnAsOomCandidate, wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../../process/child-process.ts";
 import { withPipeCrashNote } from "../../../process/pipe-crash.ts";
 import {
@@ -202,18 +202,18 @@ export function createLocalShellOperations(
 			const spawnEnv = transport === "env" ? { ...noted.env, [SHELL_COMMAND_ENV_VAR]: command } : noted.env;
 			const rawArgs = transport === "argv" ? [...shellConfig.args, noted.command] : shellConfig.args;
 			const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, spawnEnv, { commandText: command });
-			// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command by contract; the permission gate and hooks judge it before execute
-			const child = spawn(wrapped.command, wrapped.args, {
-				cwd,
-				detached: process.platform !== "win32",
-				env: spawnEnv,
-				stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
-				windowsHide: true,
-			});
+			const child = spawnAsOomCandidate(() =>
+				// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command by contract; the permission gate and hooks judge it before execute
+				spawn(wrapped.command, wrapped.args, {
+					cwd,
+					detached: process.platform !== "win32",
+					env: spawnEnv,
+					stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+					windowsHide: true,
+				}),
+			);
 			if (commandFromStdin) {
-				child.stdin?.on("error", () => {
-					// Ignore broken pipe when child exits before consuming stdin.
-				});
+				child.stdin?.on("error", () => {}); // a broken pipe when the child exits before it reads stdin
 				child.stdin?.end(command);
 			}
 			if (child.pid) trackDetachedChildPid(child.pid);

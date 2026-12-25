@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -113,6 +113,16 @@ describe("goal verify hardening", () => {
 		const outcome = await runVerifyCommand(cmd, cwd, { agentDir, signal: controller.signal });
 		expect(outcome).toEqual({ kind: "failed", exitCode: null, timedOut: false, outputExcerpt: "" });
 		expect(existsSync(marker)).toBe(false);
+	});
+
+	it.skipIf(process.platform !== "linux")("a check is ended before the agent when memory runs out", async () => {
+		const agentDir = temp("goal-verify-agent-");
+		const cwd = temp("goal-verify-cwd-");
+		const cmd = "cat /proc/self/oom_score_adj; exit 1";
+		trustVerifyCommand(cwd, cmd, agentDir);
+		const own = Number(readFileSync("/proc/self/oom_score_adj", "utf8"));
+		const outcome = await runVerifyCommand(cmd, cwd, { agentDir });
+		expect(outcome).toMatchObject({ kind: "failed", outputExcerpt: String(Math.min(1000, own + 500)) });
 	});
 });
 

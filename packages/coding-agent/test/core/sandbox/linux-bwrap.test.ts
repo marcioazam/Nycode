@@ -99,6 +99,19 @@ describe("linux-bwrap probe & fail-closed", () => {
 });
 
 describeLinux("linux-bwrap live OS containment", () => {
+	it("starts the command inside bwrap as what the kernel ends before the agent when memory runs out", async () => {
+		const cwd = makeTempDir("nycode-bwrap-oom-");
+		const own = Number(fs.readFileSync("/proc/self/oom_score_adj", "utf8"));
+		const runtime = new SandboxRuntime({
+			cwd,
+			home: makeTempDir("nycode-bwrap-home-"),
+			layers: [{ scope: "user", raw: { enabled: true, failIfUnavailable: true } }],
+		});
+		activeRuntimes.push(runtime);
+		const { output } = await execSandboxed(runtime, "cat /proc/self/oom_score_adj", cwd);
+		expect(output.trim()).toBe(String(Math.min(1000, own + 500)));
+	});
+
 	it("blocks writes outside allowWrite and to .git/hooks while allowing writes in cwd and isolated /tmp", async () => {
 		const cwd = makeTempDir("nycode-bwrap-cwd-");
 		const home = makeTempDir("nycode-bwrap-home-");

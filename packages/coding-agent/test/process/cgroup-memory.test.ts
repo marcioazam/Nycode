@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +8,7 @@ import {
 	MIN_CGROUP_MEMORY_BYTES,
 	parseMemoryLimit,
 	probeCgroupSupport,
+	spawnAsOomCandidate,
 	wrapSpawnWithMemoryLimit,
 } from "../../src/process/cgroup-memory.ts";
 import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../src/process/tree-cleanup.ts";
@@ -138,5 +140,44 @@ describe("tree-cleanup utilities", () => {
 		expect(existsSync(deadOld)).toBe(false);
 		expect(existsSync(aliveOld)).toBe(true);
 		expect(existsSync(deadFresh)).toBe(true);
+	});
+});
+
+describe.skipIf(process.platform !== "linux")("spawnAsOomCandidate", () => {
+	const score = (): number => Number(readFileSync("/proc/self/oom_score_adj", "utf8"));
+	const read = (): number =>
+		Number(spawnAsOomCandidate(() => spawnSync("cat", ["/proc/self/oom_score_adj"], { encoding: "utf8" })).stdout);
+
+	it("starts the command 500 above the agent and gives the agent its own score back", () => {
+		const own = score();
+		expect(own).toBeLessThan(1000); // at the limit nothing can be above the agent
+		expect(read()).toBe(Math.min(1000, own + 500));
+		expect(score()).toBe(own);
+	});
+
+	it("gives the agent its own score back when the spawn throws, and lets the error through", () => {
+		const own = score();
+		const start = () => spawn("true", [], { cwd: "a\0b" });
+		expect(() => spawnAsOomCandidate(start)).toThrow(/null bytes/);
+		expect(score()).toBe(own);
+	});
+
+	it("stops at 1000, the kernel's limit, for an agent that is itself above 500", () => {
+		const module = JSON.stringify(new URL("../../src/process/cgroup-memory.ts", import.meta.url).href);
+		const script = `
+			import { spawnSync } from "node:child_process";
+			import { spawnAsOomCandidate } from ${module};
+			process.stdout.write(spawnAsOomCandidate(() => spawnSync("cat", ["/proc/self/oom_score_adj"])).stdout);`;
+		const run = spawnSync(
+			"bash",
+			[
+				"-ec",
+				'echo 700 > /proc/self/oom_score_adj; exec "$0" --input-type=module -e "$1"',
+				process.execPath,
+				script,
+			],
+			{ encoding: "utf8" },
+		);
+		expect(run.stdout.trim(), run.stderr).toBe("1000");
 	});
 });
