@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read ccd9e8613f3857a93188598b8d07557bf0d8e8b46556b68c6607709ca3417529 /home/marcio/.local/state/bench/g18-ab-hn11-7924a32c97d6/arms/nycode-savings-off/runs.jsonl
+read b93fd1eb4e1716601ace1f67f4d565256c6568c4204c1f1bda73ef53015a8b59 /home/marcio/.local/state/bench/g18-ab-hn11-7924a32c97d6/arms/nycode/runs.jsonl
+H-N11: 13 TB tasks, 260 + 260 runs; extra outside them: none; own: 7 tasks
+{"name": "H-N11", "pr": 666, "delta_acc_tb": -0.001852, "cost_per_run_ratio": 0.994525, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 0.977, IC90 [0.963; 0.990], extra -0.206 last calls; registered (no extra outside) 0.995
+internal suites: not measured, 1.0 assumed

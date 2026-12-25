@@ -123,6 +123,10 @@ const HarnessSettingsSchema = Type.Object({
 				"In top-level headless runs, a bash command that the model bounded with the shell's `timeout N`, N over 120 s, gives the turn back after 120 s and goes on in the background. NYCODE_HEADLESS_LONG_RUN takes precedence.",
 				true,
 			),
+			runClock: flag(
+				"In top-level headless runs, a bash call that asked for a long timeout holds the turn until the 20th minute of the run, or for 10 minutes when that is later; then it goes on in the background until that timeout or the end of the run, and a reminder says how long the run has taken. NYCODE_HEADLESS_RUN_CLOCK takes precedence.",
+				true,
+			),
 			regressionTest: flag(
 				"In a project where a test file is found, top-level headless runs add a working-contract rule: when the task asks for a fix of a failing test or a reported bug, also add a new test that fails without the fix. NYCODE_HEADLESS_REGRESSION_TEST takes precedence.",
 				true,

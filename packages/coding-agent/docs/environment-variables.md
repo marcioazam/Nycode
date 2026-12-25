@@ -50,6 +50,8 @@ These variables are injected into the LLM-callable `bash` and `powershell` tools
 
 With diagnostics on (the default), these commands also get `TRACEPARENT`, the W3C trace context of their own `execute_tool` span, so programs that read it join the session's trace. See [Observability](observability.md#context-propagation).
 
+When the process has fewer CPUs available than the machine shows (a container CPU quota or a CPU affinity), every command Nycode runs in a shell (`bash`, `powershell`, `!` and `!!`, `run`, `monitor`, the sandbox) also gets `OMP_NUM_THREADS` and `OMP_THREAD_LIMIT`, both set to the available count. A quota limits CPU time, not the visible CPUs, so `nproc` and OpenMP programs would otherwise plan for the whole machine; GNU `nproc` prints `OMP_NUM_THREADS` when it is set, and the limit also caps a program that asks for a fixed team (Tesseract asks for 4). The pair is added only when neither variable is set in Nycode's own environment (an empty string counts as set), because a limit next to your own `OMP_NUM_THREADS=4` would undo that choice; a count set later (in the command, in `shellCommandPrefix` or in a hook's env file) is still capped, so set `OMP_THREAD_LIMIT` there too. Nothing is added when the two counts are equal. The count is read once, at the first command; a fractional quota is rounded down, and one below 1 CPU may not be seen. Known effect: a program that asks for more threads than the limit gets the limit; the LLVM and Intel OpenMP runtimes print a warning, and a few programs refuse or misbehave (`kraken2 --threads 8`). Set `OMP_THREAD_LIMIT` yourself or `NYCODE_SHELL_CPU_LIMIT=0` to avoid it.
+
 ### Custom Shell Tools
 
 Tools created with `createBashTool()` or `createPowerShellTool()` expose the session environment by default when registered with Nycode. Injection happens before `spawnHook`, so a hook receives the variables in `ctx.env`:
@@ -85,6 +87,7 @@ These variables are read by Nycode itself:
 | `NYCODE_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
 | `NYCODE_OFFLINE` | Disable automatic startup network requests, including both latest-version checks and model catalog refreshes |
 | `NYCODE_SKIP_VERSION_CHECK` | Disable the GitHub Releases latest-version check on interactive start (does not stop model catalog refreshes) |
+| `NYCODE_SHELL_CPU_LIMIT` | Set to `0` so shell commands are not told the container CPU limit (see [Shell Tool Session Environment](#shell-tool-session-environment)); read at each command, no settings key |
 | `NYCODE_SELF_UPDATE_COMMAND` | Command `nycode update` runs to update Nycode itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
 | `NYCODE_BASH_ARG_NOTE` | Set to `0` so a `bash` result with Python's `TypeError: f() missing 1 required … argument` does not get the note that tells the model to read what the argument does before it picks a value; read at each command, no settings key |
 | `NYCODE_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
@@ -137,7 +140,7 @@ Every variable below overrides the `settings.json` key in the second column; the
 | `NYCODE_COMPACT_AT` | `compaction.maxContextTokens` |
 | `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS` | `harness.effortSandwich.enabled`, `harness.effortSandwich.turns` |
 | `NYCODE_SUBAGENT_RESPAWN` | `subagent.respawn` |
-| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_VERIFY`, `NYCODE_HEADLESS_MISSING_TOOL`, `NYCODE_HEADLESS_LEFT_RUNNING`, `NYCODE_HEADLESS_LONG_RUN`, `NYCODE_HEADLESS_REGRESSION_TEST` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.verify`, `.missingTool`, `.leftRunning`, `.longRun`, `.regressionTest` |
+| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_VERIFY`, `NYCODE_HEADLESS_MISSING_TOOL`, `NYCODE_HEADLESS_LEFT_RUNNING`, `NYCODE_HEADLESS_LONG_RUN`, `NYCODE_HEADLESS_RUN_CLOCK`, `NYCODE_HEADLESS_REGRESSION_TEST` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.verify`, `.missingTool`, `.leftRunning`, `.longRun`, `.runClock`, `.regressionTest` |
 | `NYCODE_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` |
 | `NYCODE_TODO_SYNC` | `todo.staleReminder` |
 | `NYCODE_PREFIX_CACHE_1H` | `harness.prefixCache1h` |

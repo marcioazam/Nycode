@@ -9,7 +9,7 @@ import {
 	backgroundAllowed,
 	backgroundShell,
 	getBackgroundShellAdopt,
-	heldSeconds,
+	heldTurn,
 } from "../../../extensions/_shared/seams/background-shell.ts";
 import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
@@ -398,7 +398,7 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook | undefined;
 	/**
 	 * Keep a command that hits a timeout of 120 s or more running in the background (`tools.bash.backgroundOnTimeout`):
-	 * adopted by the run registry with a UI, a shell trap without a context or with `harness.headless.longRun`. Default: false
+	 * adopted by the run registry with a UI or by `harness.headless.runClock`, else a shell trap (no context, `harness.headless.longRun`). Default: false
 	 */
 	backgroundOnTimeout?: boolean | undefined;
 	/** Optional OS kernel sandbox policy (`settings.sandbox`). Default: `{ mode: "off" }` */
@@ -498,24 +498,22 @@ export function createShellToolDefinition(
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
-			// Auto-background adopt is interactive-only (ctx?.hasUI === true); top-level `-p` holds a turn (headless-lean 18).
+			// Auto-background adopt is interactive-only (ctx?.hasUI === true); top-level `-p` holds a turn (headless-lean 18, 20).
 			const nested = toolCallId.includes("/");
+			const asked = decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds);
 			const hold =
 				ctx && backgroundOnTimeout && shellKind === "bash" && !nested
-					? heldSeconds(requestedCommand, ctx.hasUI, typeof sandbox === "function" ? sandbox() : sandbox)
+					? heldTurn(requestedCommand, ctx.hasUI, sandbox, requestedTimeout && asked)
 					: undefined;
-			const asked = decideTimeout(requestedTimeout, process.env, defaultTimeoutSeconds);
-			const limit = hold === undefined ? requestedTimeout : Math.min(asked, hold);
-			const eligibleForBg =
-				backgroundOnTimeout &&
-				keepsRunningOnTimeout(requestedCommand, decideTimeout(limit, process.env, defaultTimeoutSeconds));
-			// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a script, which would
-			// read the adoption's exit code 0 as a finished command.
+			const limit = hold === undefined ? asked : Math.min(asked, hold.seconds);
+			const eligibleForBg = backgroundOnTimeout && keepsRunningOnTimeout(requestedCommand, limit);
+			// A nested call (`<calling id>/<n>`) returns to a script, which would take an adoption's exit 0 for a finished command.
 			const adoptHook =
-				eligibleForBg && backgroundAllowed(ctx?.hasUI) && !nested ? getBackgroundShellAdopt() : undefined;
+				hold?.adopt ??
+				(eligibleForBg && backgroundAllowed(ctx?.hasUI) && !nested ? getBackgroundShellAdopt() : undefined);
 			// In a session only adoption backgrounds: the trap sends all output to a log, so with the run extension off it
 			// would hide the live output of every call. Direct callers without a context and a held command keep it.
-			const useShellTrapFallback = eligibleForBg && (!ctx || hold !== undefined) && shellKind === "bash";
+			const useShellTrapFallback = eligibleForBg && (hold ? !hold.adopt : !ctx) && shellKind === "bash";
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } = applyBashTimeout(
 				requestedCommand,
@@ -678,7 +676,9 @@ export function createShellToolDefinition(
 				const { details } = formatted;
 				if (adopted) {
 					const wallTimeSeconds = Math.round((performance.now() - startedAt) / 100) / 10;
-					const adoptedNotice = `[bash-timeout] Still running after ${timeout}s: moved to background with ID: ${adopted.id}. Output is being written to: ${adopted.logPath}. You will be notified when it completes; use task_stop to stop it.`;
+					const adoptedNotice =
+						adopted.notice ??
+						`[bash-timeout] Still running after ${timeout}s: moved to background with ID: ${adopted.id}. Output is being written to: ${adopted.logPath}. You will be notified when it completes; use task_stop to stop it.`;
 					const combined = appendStatus(adopted.tail ?? (snapshot.content ? formatted.text : ""), adoptedNotice);
 					const structuredContent: BashToolOutput = {
 						output: combined,

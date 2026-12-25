@@ -1,0 +1,732 @@
+{
+ "verdict": "ADOTA",
+ "conditions": {
+  "1_p_cps_ratio_lt_1": {
+   "value": 0.9606,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "2_p_delta_acc_gt_minus_half_pp": {
+   "value": 0.9929,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "3_no_guard_pass_veto": {
+   "value": 0,
+   "rule": "treatment - control guard passes > -4",
+   "ok": true
+  },
+  "4_no_guard_cost_veto": {
+   "value": 0.96048347207641,
+   "rule": "guard cost ratio <= 1.05",
+   "ok": true
+  }
+ },
+ "failing": [],
+ "arms": {
+  "nycode": {
+   "acc": 0.858641975308642,
+   "cost_per_run": 0.08620941629629629,
+   "usd_per_solved": 0.10040205204888569
+  },
+  "nycode-savings-off": {
+   "acc": 0.8604938271604938,
+   "cost_per_run": 0.08668220561728394,
+   "usd_per_solved": 0.10073541829268291
+  }
+ },
+ "delta_acc": -0.0018518518518518823,
+ "delta_acc_ic90": [
+  -0.004320987654320985,
+  0.0
+ ],
+ "cps_ratio": 0.996690674943855,
+ "cps_ratio_ic90": [
+  0.9936859296772899,
+  0.9997856101413284
+ ],
+ "r_passes": {
+  "nycode": 136,
+  "nycode-savings-off": 139
+ },
+ "r_cost_ratio": 0.859348585176621,
+ "r_cost_ratio_ic90": [
+  0.8168169501065471,
+  0.9042017830738008
+ ],
+ "task_cost_ratio": {
+  "terminal-bench/bn-fit-modify": {
+   "ratio": 0.8504846026526145,
+   "ic90": [
+    0.8035978665059607,
+    0.8999379951285168
+   ]
+  },
+  "terminal-bench/merge-diff-arc-agi-task": {
+   "ratio": 1.1345535344492756,
+   "ic90": [
+    1.0188021912589866,
+    1.2746633508259824
+   ]
+  },
+  "terminal-bench/regex-log": {
+   "ratio": 0.8530232070716333,
+   "ic90": [
+    0.8028236178174082,
+    0.9081377765110129
+   ]
+  },
+  "terminal-bench/sparql-university": {
+   "ratio": 0.8414439647527984,
+   "ic90": [
+    0.7898329914513403,
+    0.8987278296702291
+   ]
+  },
+  "terminal-bench/sqlite-db-truncate": {
+   "ratio": 0.3911111283931997,
+   "ic90": [
+    0.369228935887035,
+    0.4151807450498379
+   ]
+  },
+  "terminal-bench/torch-tensor-parallelism": {
+   "ratio": 1.1460949579583772,
+   "ic90": [
+    1.0534791676936672,
+    1.242215851865065
+   ]
+  },
+  "terminal-bench/write-compressor": {
+   "ratio": 0.9984598674459249,
+   "ic90": [
+    0.8336471177499271,
+    1.1856803951602535
+   ]
+  }
+ },
+ "guard_passes": {
+  "nycode": 120,
+  "nycode-savings-off": 120
+ },
+ "guard_cost_ratio": 0.96048347207641,
+ "guard_cost_ratio_ic90": [
+  0.9288669654937838,
+  0.9917611234377086
+ ],
+ "head": "f4a7d2cfbb1fe3b71cf2ce21650dd218ac47a9c2",
+ "seed": 20261226,
+ "boot": 20000,
+ "r_tasks": [
+  "terminal-bench/bn-fit-modify",
+  "terminal-bench/merge-diff-arc-agi-task",
+  "terminal-bench/regex-log",
+  "terminal-bench/sparql-university",
+  "terminal-bench/sqlite-db-truncate",
+  "terminal-bench/torch-tensor-parallelism",
+  "terminal-bench/write-compressor"
+ ],
+ "guard_tasks": [
+  "terminal-bench/cobol-modernization",
+  "terminal-bench/constraints-scheduling",
+  "terminal-bench/fix-code-vulnerability",
+  "terminal-bench/hf-model-inference",
+  "terminal-bench/openssl-selfsigned-cert",
+  "terminal-bench/pypi-server"
+ ],
+ "first_request": {
+  "terminal-bench/bn-fit-modify": {
+   "nycode": 2556,
+   "nycode-savings-off": 2627
+  },
+  "terminal-bench/cobol-modernization": {
+   "nycode": 2601,
+   "nycode-savings-off": 2660
+  },
+  "terminal-bench/constraints-scheduling": {
+   "nycode": 3120,
+   "nycode-savings-off": 3182
+  },
+  "terminal-bench/fix-code-vulnerability": {
+   "nycode": 3587,
+   "nycode-savings-off": 3641
+  },
+  "terminal-bench/hf-model-inference": {
+   "nycode": 2591,
+   "nycode-savings-off": 2643
+  },
+  "terminal-bench/merge-diff-arc-agi-task": {
+   "nycode": 2678,
+   "nycode-savings-off": 2734
+  },
+  "terminal-bench/openssl-selfsigned-cert": {
+   "nycode": 2634,
+   "nycode-savings-off": 2686
+  },
+  "terminal-bench/pypi-server": {
+   "nycode": 2386,
+   "nycode-savings-off": 2442
+  },
+  "terminal-bench/regex-log": {
+   "nycode": 2491,
+   "nycode-savings-off": 2547
+  },
+  "terminal-bench/sparql-university": {
+   "nycode": 2540,
+   "nycode-savings-off": 2596
+  },
+  "terminal-bench/sqlite-db-truncate": {
+   "nycode": 2240,
+   "nycode-savings-off": 2292
+  },
+  "terminal-bench/torch-tensor-parallelism": {
+   "nycode": 2617,
+   "nycode-savings-off": 2673
+  },
+  "terminal-bench/write-compressor": {
+   "nycode": 2255,
+   "nycode-savings-off": 2321
+  }
+ },
+ "base": {
+  "s_rate": 62.75,
+  "s_cost": 6.74898315,
+  "s_cost_only": 6.7217928250000005,
+  "n_outside_r": 74,
+  "match_prereg": true
+ },
+ "cost_only": {
+  "verdict": "ADOTA",
+  "conditions": {
+   "1_p_cps_ratio_lt_1": {
+    "value": 0.96125,
+    "rule": ">= 0.8",
+    "ok": true
+   },
+   "2_p_delta_acc_gt_minus_half_pp": {
+    "value": 0.9929,
+    "rule": ">= 0.8",
+    "ok": true
+   },
+   "3_no_guard_pass_veto": {
+    "value": 0,
+    "rule": "treatment - control guard passes > -4",
+    "ok": true
+   },
+   "4_no_guard_cost_veto": {
+    "value": 0.96048347207641,
+    "rule": "guard cost ratio <= 1.05",
+    "ok": true
+   }
+  },
+  "failing": [],
+  "arms": {
+   "nycode": {
+    "acc": 0.858641975308642,
+    "cost_per_run": 0.08587373327160494,
+    "usd_per_solved": 0.10001110560747664
+   },
+   "nycode-savings-off": {
+    "acc": 0.8604938271604938,
+    "cost_per_run": 0.0863465225925926,
+    "usd_per_solved": 0.10034531319942612
+   }
+  },
+  "delta_acc": -0.0018518518518518823,
+  "delta_acc_ic90": [
+   -0.004320987654320985,
+   0.0
+  ],
+  "cps_ratio": 0.9966694249956122,
+  "cps_ratio_ic90": [
+   0.9936609264242364,
+   0.9997693960576085
+  ],
+  "r_passes": {
+   "nycode": 136,
+   "nycode-savings-off": 139
+  },
+  "r_cost_ratio": 0.859348585176621,
+  "r_cost_ratio_ic90": [
+   0.8168169501065471,
+   0.9042017830738008
+  ],
+  "task_cost_ratio": {
+   "terminal-bench/bn-fit-modify": {
+    "ratio": 0.8504846026526145,
+    "ic90": [
+     0.8035978665059607,
+     0.8999379951285168
+    ]
+   },
+   "terminal-bench/merge-diff-arc-agi-task": {
+    "ratio": 1.1345535344492756,
+    "ic90": [
+     1.0188021912589866,
+     1.2746633508259824
+    ]
+   },
+   "terminal-bench/regex-log": {
+    "ratio": 0.8530232070716333,
+    "ic90": [
+     0.8028236178174082,
+     0.9081377765110129
+    ]
+   },
+   "terminal-bench/sparql-university": {
+    "ratio": 0.8414439647527984,
+    "ic90": [
+     0.7898329914513403,
+     0.8987278296702291
+    ]
+   },
+   "terminal-bench/sqlite-db-truncate": {
+    "ratio": 0.3911111283931997,
+    "ic90": [
+     0.369228935887035,
+     0.4151807450498379
+    ]
+   },
+   "terminal-bench/torch-tensor-parallelism": {
+    "ratio": 1.1460949579583772,
+    "ic90": [
+     1.0534791676936672,
+     1.242215851865065
+    ]
+   },
+   "terminal-bench/write-compressor": {
+    "ratio": 0.9984598674459249,
+    "ic90": [
+     0.8336471177499271,
+     1.1856803951602535
+    ]
+   }
+  },
+  "guard_passes": {
+   "nycode": 120,
+   "nycode-savings-off": 120
+  },
+  "guard_cost_ratio": 0.96048347207641,
+  "guard_cost_ratio_ic90": [
+   0.9288669654937838,
+   0.9917611234377086
+  ]
+ },
+ "secondary": {
+  "nycode": {
+   "terminal-bench/sqlite-db-truncate": {
+    "passes": 20,
+    "mean_cost": 0.020619364999999997,
+    "mean_cost_only": 0.020619364999999997,
+    "median_wall_s": 15.9,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.25,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/fix-code-vulnerability": {
+    "passes": 20,
+    "mean_cost": 0.023500665,
+    "mean_cost_only": 0.023500665,
+    "median_wall_s": 15.89,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.7,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/sparql-university": {
+    "passes": 17,
+    "mean_cost": 0.03985395,
+    "mean_cost_only": 0.03985395,
+    "median_wall_s": 17.42,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.2,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/openssl-selfsigned-cert": {
+    "passes": 20,
+    "mean_cost": 0.015974389999999998,
+    "mean_cost_only": 0.015974389999999998,
+    "median_wall_s": 9.985,
+    "agent_timeouts": 0,
+    "turns_per_run": 2.15,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/cobol-modernization": {
+    "passes": 20,
+    "mean_cost": 0.03778397,
+    "mean_cost_only": 0.03778397,
+    "median_wall_s": 20.759999999999998,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.35,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/hf-model-inference": {
+    "passes": 20,
+    "mean_cost": 0.01582537,
+    "mean_cost_only": 0.01582537,
+    "median_wall_s": 38.290000000000006,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.0,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/regex-log": {
+    "passes": 20,
+    "mean_cost": 0.020349614999999998,
+    "mean_cost_only": 0.020349614999999998,
+    "median_wall_s": 16.735,
+    "agent_timeouts": 0,
+    "turns_per_run": 2.0,
+    "lost_per_run": 0.2,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/pypi-server": {
+    "passes": 20,
+    "mean_cost": 0.015399405,
+    "mean_cost_only": 0.015399405,
+    "median_wall_s": 19.94,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.5,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/write-compressor": {
+    "passes": 20,
+    "mean_cost": 0.061263855,
+    "mean_cost_only": 0.061263855,
+    "median_wall_s": 39.295,
+    "agent_timeouts": 0,
+    "turns_per_run": 6.25,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/merge-diff-arc-agi-task": {
+    "passes": 20,
+    "mean_cost": 0.039186475,
+    "mean_cost_only": 0.039186475,
+    "median_wall_s": 51.7,
+    "agent_timeouts": 0,
+    "turns_per_run": 8.5,
+    "lost_per_run": 0.35,
+    "runs_installing": 18,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/bn-fit-modify": {
+    "passes": 20,
+    "mean_cost": 0.021270334999999998,
+    "mean_cost_only": 0.021270334999999998,
+    "median_wall_s": 14.775,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.0,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/constraints-scheduling": {
+    "passes": 20,
+    "mean_cost": 0.02238435,
+    "mean_cost_only": 0.02238435,
+    "median_wall_s": 15.6,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.0,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/torch-tensor-parallelism": {
+    "passes": 19,
+    "mean_cost": 0.031435975,
+    "mean_cost_only": 0.031435975,
+    "median_wall_s": 23.994999999999997,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.35,
+    "lost_per_run": 0.85,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   }
+  },
+  "nycode-savings-off": {
+   "terminal-bench/fix-code-vulnerability": {
+    "passes": 20,
+    "mean_cost": 0.02536755,
+    "mean_cost_only": 0.02536755,
+    "median_wall_s": 15.485,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.85,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/sqlite-db-truncate": {
+    "passes": 20,
+    "mean_cost": 0.052719965,
+    "mean_cost_only": 0.052719965,
+    "median_wall_s": 18.509999999999998,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.1,
+    "lost_per_run": 1.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/sparql-university": {
+    "passes": 20,
+    "mean_cost": 0.04736376,
+    "mean_cost_only": 0.04736376,
+    "median_wall_s": 24.525,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.6,
+    "lost_per_run": 0.45,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/openssl-selfsigned-cert": {
+    "passes": 20,
+    "mean_cost": 0.017054555,
+    "mean_cost_only": 0.017054555,
+    "median_wall_s": 10.85,
+    "agent_timeouts": 0,
+    "turns_per_run": 2.1,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/cobol-modernization": {
+    "passes": 20,
+    "mean_cost": 0.043258815,
+    "mean_cost_only": 0.043258815,
+    "median_wall_s": 22.89,
+    "agent_timeouts": 0,
+    "turns_per_run": 4.35,
+    "lost_per_run": 0.15,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/hf-model-inference": {
+    "passes": 20,
+    "mean_cost": 0.01607544,
+    "mean_cost_only": 0.01607544,
+    "median_wall_s": 41.405,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.0,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/regex-log": {
+    "passes": 20,
+    "mean_cost": 0.023855875,
+    "mean_cost_only": 0.023855875,
+    "median_wall_s": 18.84,
+    "agent_timeouts": 0,
+    "turns_per_run": 2.65,
+    "lost_per_run": 0.95,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/pypi-server": {
+    "passes": 20,
+    "mean_cost": 0.01442187,
+    "mean_cost_only": 0.01442187,
+    "median_wall_s": 20.11,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.05,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/write-compressor": {
+    "passes": 20,
+    "mean_cost": 0.061358354999999996,
+    "mean_cost_only": 0.061358354999999996,
+    "median_wall_s": 38.57,
+    "agent_timeouts": 0,
+    "turns_per_run": 6.6,
+    "lost_per_run": 1.5,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/merge-diff-arc-agi-task": {
+    "passes": 20,
+    "mean_cost": 0.034539115,
+    "mean_cost_only": 0.034539115,
+    "median_wall_s": 50.82,
+    "agent_timeouts": 0,
+    "turns_per_run": 8.1,
+    "lost_per_run": 0.6,
+    "runs_installing": 20,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/bn-fit-modify": {
+    "passes": 19,
+    "mean_cost": 0.025009664999999997,
+    "mean_cost_only": 0.025009664999999997,
+    "median_wall_s": 18.549999999999997,
+    "agent_timeouts": 0,
+    "turns_per_run": 5.6,
+    "lost_per_run": 0.75,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/constraints-scheduling": {
+    "passes": 20,
+    "mean_cost": 0.022714175,
+    "mean_cost_only": 0.022714175,
+    "median_wall_s": 15.504999999999999,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.0,
+    "lost_per_run": 0.0,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   },
+   "terminal-bench/torch-tensor-parallelism": {
+    "passes": 20,
+    "mean_cost": 0.02742877,
+    "mean_cost_only": 0.02742877,
+    "median_wall_s": 16.975,
+    "agent_timeouts": 0,
+    "turns_per_run": 3.15,
+    "lost_per_run": 0.85,
+    "runs_installing": 0,
+    "runs_with_override": 0,
+    "warm": 0,
+    "warm_usd": 0.0,
+    "after_warm": 0,
+    "after_warm_whole": 0
+   }
+  }
+ },
+ "attempt_loads": [
+  "20261224T220449/attempt-1: start=2026-12-24T22:04:52-03:00 load=1.09 1.89 3.31",
+  "20261224T220449/attempt-1: end=2026-12-25T00:23:27-03:00 load=3.00 3.54 3.50"
+ ],
+ "inputs": {
+  "tool": "3e2329de7ad83b3296c9898e79439407ba1cd1b7433f14c498eee295d99a273b",
+  "driver": "7c90a125fc061169ed5e552e414cd86b78d1879ba1aea85c855b3c68157fceca",
+  "ab-hn11-run.sh": "7c90a125fc061169ed5e552e414cd86b78d1879ba1aea85c855b3c68157fceca",
+  "hn11-ab-analyze.py": "3e2329de7ad83b3296c9898e79439407ba1cd1b7433f14c498eee295d99a273b",
+  "hn10-ab-analyze.py": "c1cf3a9206789ae248c4c513d5e846353348b471eab5b56f64e60604376dea7e",
+  "round-i-analyze.py": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round-i-resume.py": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "ratelimit.py": "8426077e3a70ac8f666bffd1a57e24549cf947bb7e85769f1a4eb933af3d0689",
+  "transcript.py": "3c108ef864446ce0f3f876afa9ae78746f711c1b95cf7b9ea8564200947ad7f6",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "b93fd1eb4e1716601ace1f67f4d565256c6568c4204c1f1bda73ef53015a8b59",
+  "ab_control_runs": "ccd9e8613f3857a93188598b8d07557bf0d8e8b46556b68c6607709ca3417529",
+  "suite": "4c0268c145fc66b2f859be40491951df55525a654fc09e34094c6c109c53386d",
+  "ab_audit": "aacf04ab11560327dffa3ec24114850444ae55d8054d15d6954b4ff5f4b362e7"
+ }
+}

@@ -106,6 +106,7 @@ def _no_arm_env(monkeypatch: MP) -> None:
         "NYCODE_BASH_ARG_NOTE",
         "NYCODE_HEADLESS_LEFT_RUNNING",
         "NYCODE_HEADLESS_LONG_RUN",
+        "NYCODE_HEADLESS_RUN_CLOCK",
         "NYCODE_MCP_TOOL_SEARCH",
         "NYCODE_MCP_AUTO_CODEMODE",
         "NYCODE_HEADLESS_TRIM",
@@ -114,6 +115,7 @@ def _no_arm_env(monkeypatch: MP) -> None:
         "NYCODE_VERIFY_REMINDER",
         "NYCODE_TYPED_RESULT_CHECK",
         "NYCODE_HEADLESS_REGRESSION_TEST",
+        "NYCODE_SHELL_CPU_LIMIT",
         "NYCODE_SECRET_TOKEN",
     ):
         monkeypatch.delenv(k, raising=False)
@@ -222,6 +224,7 @@ ARM_ENV = {
     "NYCODE_BASH_ARG_NOTE": "0",
     "NYCODE_HEADLESS_LEFT_RUNNING": "0",
     "NYCODE_HEADLESS_LONG_RUN": "0",
+    "NYCODE_HEADLESS_RUN_CLOCK": "0",
     "NYCODE_MCP_TOOL_SEARCH": "1",
     "NYCODE_MCP_AUTO_CODEMODE": "0",
     "NYCODE_HEADLESS_TRIM": "0",
@@ -230,6 +233,7 @@ ARM_ENV = {
     "NYCODE_VERIFY_REMINDER": "0",
     "NYCODE_TYPED_RESULT_CHECK": "0",
     "NYCODE_HEADLESS_REGRESSION_TEST": "0",
+    "NYCODE_SHELL_CPU_LIMIT": "0",
 }
 
 

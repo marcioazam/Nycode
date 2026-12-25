@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import { availableParallelism, cpus } from "node:os";
 import { delimiter, join, posix, resolve, sep, win32 } from "node:path";
 import { getBinDir } from "../config.ts";
 
@@ -276,6 +277,21 @@ const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
 	GIT_PAGER: "cat",
 };
 
+/**
+ * A container CPU quota limits CPU time, not the visible CPUs: `nproc` and OpenMP teams still count the whole machine.
+ * `nproc` and OpenMP follow OMP_NUM_THREADS; OMP_THREAD_LIMIT also caps a program that asks for a fixed team (Tesseract
+ * asks for 4), whose extra threads would spend the quota of the ones that work. Both or none (see getShellEnv): the
+ * limit would undo a count the user chose. CPU affinity lowers the available count too; harmless, `nproc` and OpenMP
+ * already respect it.
+ */
+export function cpuLimitEnv(available: number, visible: number): Record<string, string> {
+	if (available >= visible) return {};
+	return { OMP_NUM_THREADS: String(available), OMP_THREAD_LIMIT: String(available) };
+}
+
+// Computed at the first command, not at import: os.cpus() reads several files per CPU and startup time is measured.
+let cpuLimitDefaults: Record<string, string> | undefined;
+
 export function getShellEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
 	const binDir = getBinDir();
 	const pathKey = Object.keys(baseEnv).find((key) => key.toLowerCase() === "path") ?? "PATH";
@@ -285,13 +301,16 @@ export function getShellEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.Pr
 	const updatedPath = hasBinDir ? currentPath : [binDir, currentPath].filter(Boolean).join(delimiter);
 
 	const env = process.env.NYCODE_SHELL_ENV_FILTER === "1" ? withoutSecretEnv(baseEnv) : baseEnv;
-	const merged: NodeJS.ProcessEnv = {
-		...NON_INTERACTIVE_ENV_DEFAULTS,
-		...env,
-		[pathKey]: updatedPath,
-	};
-	if (baseEnv.PAGER === undefined) merged.PAGER = NON_INTERACTIVE_ENV_DEFAULTS.PAGER;
-	if (baseEnv.GIT_PAGER === undefined) merged.GIT_PAGER = NON_INTERACTIVE_ENV_DEFAULTS.GIT_PAGER;
+	const merged: NodeJS.ProcessEnv = { ...env, [pathKey]: updatedPath };
+	for (const [name, value] of Object.entries(NON_INTERACTIVE_ENV_DEFAULTS)) merged[name] ??= value;
+	if (
+		process.env.NYCODE_SHELL_CPU_LIMIT !== "0" &&
+		merged.OMP_NUM_THREADS === undefined &&
+		merged.OMP_THREAD_LIMIT === undefined
+	) {
+		cpuLimitDefaults ??= cpuLimitEnv(availableParallelism(), cpus().length);
+		Object.assign(merged, cpuLimitDefaults);
+	}
 	return merged;
 }
 

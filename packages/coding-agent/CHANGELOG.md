@@ -20,12 +20,14 @@
 - OTLP exporter settings from the standard variables: `OTEL_EXPORTER_OTLP_{PROTOCOL,TIMEOUT,COMPRESSION}` and their per-signal forms, `OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE`, `OTEL_METRIC_EXPORT_INTERVAL` and `OTEL_SDK_DISABLED`; `/doctor` warns about `grpc`, invalid values and the unsupported TLS file variables
 - OTLP export retries network errors and HTTP 408/429/502/503/504 with `Retry-After` or exponential backoff and jitter within the export timeout, sends gzip bodies on request and a `Nycode-OTLP-Exporter-JavaScript/<version>` User-Agent
 - `bash` and `powershell` commands get the `TRACEPARENT` of their `execute_tool` span; MCP `tools/call` requests carry `params._meta.traceparent` when OTLP trace export is configured
+- Shell commands run by Nycode get `OMP_NUM_THREADS` and `OMP_THREAD_LIMIT`, both set to the available CPU count, when a container CPU quota or affinity leaves fewer CPUs than the machine shows, so `nproc` and OpenMP programs do not plan for cores the quota does not give; added only when you set neither variable, and a program that asks for more threads than the limit gets the limit; `NYCODE_SHELL_CPU_LIMIT=0` turns it off
 - `nycode.llm.time_to_first_token` histogram and `nycode.llm.time_to_first_token_ms` on `chat` spans; `error.type` on failed spans; model-call log records carry the `EventName` `nycode.api_request` / `nycode.api_error`
 - [Observability](docs/observability.md) documents the trace model, the exported signals, the environment variables and the local files
 - A `bash` call with a pipeline says when a command other than the last ended with the status of a crash signal, with one line on the error output such as `[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]`; Bash itself prints nothing there, so `./app | tail -5` looked like a success. The exit code, `$?` and `PIPESTATUS` do not change; `NYCODE_BASH_PIPE_CRASH=0` turns it off
 - A `bash` result with Python's `TypeError: f() missing 1 required … argument` ends with a note that says to read what the argument, and the ones next to it, do before choosing a value; a placeholder made the call run and return a wrong result with no error. `NYCODE_BASH_ARG_NOTE=0` turns it off
 - `harness.headless.leftRunning` (default `true`, `NYCODE_HEADLESS_LEFT_RUNNING` takes precedence): in top-level headless runs on Linux, when a `bash` call leaves a process running with a relative path to a file that the request names by its absolute path, a reminder after the tool result asks to start it with the path of the request, unless a restart would lose or repeat work
 - `tui.app.debug` action (default `shift+ctrl+d`, the same chord as before) in `keybindings.json`, its schema, [Keybindings](docs/keybindings.md) and the shortcut editor, so the debug chord can be rebound or disabled
+- `harness.headless.runClock` (default `true`, `NYCODE_HEADLESS_RUN_CLOCK` takes precedence): in a top-level headless run, a `bash` call that asked for a long timeout gives the turn back at the 20th minute of the run (after 10 minutes of the call when that is later) and goes on in the background until that timeout or the end of the run, and a reminder says how long the run has taken and asks to stop a command that is only a further check of finished work
 - `harness.headless.longRun` (default `true`, `NYCODE_HEADLESS_LONG_RUN` takes precedence): in a top-level headless run, a `bash` command that the model bounded with the shell's `timeout N`, N over 120 s, gives the turn back after 120 s with its output so far and goes on in the background until that bound
 
 ### Changed
@@ -72,6 +74,7 @@
 
 ### Fixed
 
+- The note about a pipeline command killed by a crash signal no longer blocks Nycode for seconds on a very long line that repeats `trap` or `set`, no longer ends a `set -e` command whose stderr is closed, and leaves a command with a lowercase `trap ... debug` alone
 - The notice of a `bash` command left in the background says how to stop it with everything it started (`To stop it: kill <pids>`): the pid it gave is a subshell's, and killing that one left the program running
 - `npm run build:binary` builds `@nycode/schema`, `@nycode/codemode` and `@nycode/mcp` before `@nycode/ai`, in the order of the root build, so it works in a fresh checkout; before, `@nycode/ai` failed with "Cannot find module '@nycode/schema'"
 - `nycode-session start` returns the Nycode exit code when the process exits between the running check and the attach; before, the attach pre-check failed to list the clients of the vanished tmux server and the command exited 1 with "attach recusado" and a wrong "sessão segue viva".
@@ -84,6 +87,7 @@
 - Settings load while another process holds their lock instead of failing and keeping the file as a corrupt backup; a write still needs the lock. A new global settings directory is created owner-only (0700)
 - Concurrent appends to one session transcript run one at a time, so the session summary counts every entry
 - A nested tool call to a `concurrency: "exclusive"` tool waits for the other exclusive calls, as a call to a sequential tool already did
+- `read`, `grep`, `find` and `ls` now wait for the earlier calls of the same assistant message (`concurrency: "reader"`), and later calls that may change files wait for them; before, a `read` that followed a `bash` in the same message started before the command ended and could miss a file the command was about to write or read its old content
 - JSONL and HTML session exports, the `session_search` index and bug report archives are written owner-only (0600, new export directories 0700), like the session files they copy
 - LSP rename and code actions apply a server edit that carries both `changes` and `documentChanges` once, from `documentChanges` (LSP 3.17), instead of applying every replacement twice
 - `--worktree` with `--no-approve`, `--safe-mode` or `--restricted` prepares the worktree as for an untrusted project: no `.worktreeinclude` copies and no project worktree settings

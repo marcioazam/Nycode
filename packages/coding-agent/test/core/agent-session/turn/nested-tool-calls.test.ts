@@ -218,6 +218,30 @@ describe("NestedToolCallRunner", () => {
 		expect(maxShared).toBe(3);
 	});
 
+	it("keeps nested calls to reader tools parallel", async () => {
+		let active = 0;
+		let maxActive = 0;
+		const reader: AgentTool = {
+			name: "reader",
+			label: "reader",
+			description: "reader",
+			parameters: Type.Object({}),
+			concurrency: "reader",
+			async execute() {
+				active++;
+				maxActive = Math.max(maxActive, active);
+				await new Promise((resolve) => setTimeout(resolve, 5));
+				active--;
+				return { content: [], details: {} };
+			},
+		};
+		const { runner } = createRunner([reader]);
+
+		await Promise.all([1, 2, 3].map(() => runner.execute("call", "reader", {})));
+
+		expect(maxActive).toBe(3);
+	});
+
 	it("serializes concurrent sequential children below an exclusive parent without deadlocking reentrancy", async () => {
 		let active = 0;
 		let maxActive = 0;

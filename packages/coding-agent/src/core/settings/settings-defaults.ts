@@ -117,6 +117,7 @@ export const SETTINGS_DEFAULTS = {
 			missingTool: true,
 			leftRunning: true,
 			longRun: true,
+			runClock: true,
 			regressionTest: true,
 			ponytail: "full",
 		},
