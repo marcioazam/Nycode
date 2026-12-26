@@ -1,0 +1,41 @@
+R 7: ['bn-fit-modify', 'merge-diff-arc-agi-task', 'regex-log', 'sparql-university', 'sqlite-db-truncate', 'torch-tensor-parallelism', 'write-compressor']
+guard pool 26; guard ['cobol-modernization', 'constraints-scheduling', 'fix-code-vulnerability', 'hf-model-inference', 'openssl-selfsigned-cert', 'pypi-server']; wrote ab-hn11-suite.json
+  bn-fit-modify: cut 8.9% (high 11.0%), US$ 0.0234, CV 0.11, trial 59 s, gated 6/6, all rows 19/20, answered 40/42
+  merge-diff-arc-agi-task: cut 3.8% (high 4.8%), US$ 0.0361, CV 0.06, trial 100 s, gated 6/6, all rows 20/20, answered 41/42
+  regex-log: cut 27.5% (high 49.0%), US$ 0.0274, CV 0.15, trial 68 s, gated 6/6, all rows 20/20, answered 42/42
+  sparql-university: cut 21.0% (high 38.4%), US$ 0.0449, CV 0.15, trial 63 s, gated 6/6, all rows 20/20, answered 40/42
+  sqlite-db-truncate: cut 3.5% (high 5.8%), US$ 0.0514, CV 0.26, trial 54 s, gated 6/6, all rows 20/20, answered 42/42
+  torch-tensor-parallelism: cut 12.9% (high 22.4%), US$ 0.0311, CV 0.25, trial 149 s, gated 6/6, all rows 17/20, answered 41/42
+  write-compressor: cut 12.1% (high 36.8%), US$ 0.0662, CV 0.19, trial 96 s, gated 6/6, all rows 20/20, answered 42/42
+  cobol-modernization: cut 0.4% (high 0.9%), US$ 0.0395, CV 0.15, trial 56 s, gated 6/6, all rows 20/20, answered 42/42
+  constraints-scheduling: cut 0.0% (high 0.0%), US$ 0.0229, CV 0.08, trial 62 s, gated 6/6, all rows 20/20, answered 42/42
+  fix-code-vulnerability: cut 0.0% (high 0.0%), US$ 0.0274, CV 0.15, trial 48 s, gated 6/6, all rows 20/20, answered 42/42
+  hf-model-inference: cut 0.0% (high 0.0%), US$ 0.0190, CV 0.14, trial 75 s, gated 6/6, all rows 20/20, answered 42/42
+  openssl-selfsigned-cert: cut 0.0% (high 0.0%), US$ 0.0163, CV 0.08, trial 47 s, gated 6/6, all rows 20/20, answered 42/42
+  pypi-server: cut 0.0% (high 0.0%), US$ 0.0150, CV 0.14, trial 48 s, gated 6/6, all rows 20/20, answered 42/42
+build-pmars
+cancel-async-tasks
+circuit-fibsqrt
+cobol-modernization
+code-from-image
+constraints-scheduling
+count-dataset-tokens
+distribution-search
+extract-elf
+fix-code-vulnerability
+fix-git
+git-leak-recovery
+headless-terminal
+hf-model-inference
+log-summary-date-ranges
+mailman
+make-mips-interpreter
+modernize-scientific-stack
+multi-source-data-merger
+nginx-request-logging
+openssl-selfsigned-cert
+prove-plus-comm
+pypi-server
+pytorch-model-cli
+pytorch-model-recovery
+reshard-c4-data

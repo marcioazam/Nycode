@@ -1,0 +1,462 @@
+#!/usr/bin/env bash
+# Goal 2026-12-17/18 cycle 42, H-N22 A/B (hn22-ab-prereg.md, "Desenho"). WRITTEN, NEVER EXECUTED: PR_HEAD, BASE_SHA,
+# EXPECTED_PKG_DELTA and EXPECTED_BENCH_DELTA are placeholders until the PR exists (the script refuses, exit 2, until they are
+# set; ab-hn22-checkout.sh carries the same four; hn22-ab-analyze.py parses them from this file). Measurement checkout = the PR head alone (origin/feat/headless-check-first) plus one commit with
+# the suite `ab_hn22_tb` and the control arm `nycode-verify-after`: its switch in prompt.ts, its env passthrough and its staging (the delta
+# guard below; hn22-arm-asserts.py checks them). Its base (merge base with origin/main) must be BASE_SHA and the packages/
+# delta from the round (i) code RI_SHA to it exactly EXPECTED_PKG_DELTA, and its bench/ delta exactly EXPECTED_BENCH_DELTA (the
+# base guard below): the A/B runs round (i) + the packages delta + the bench delta + the PR.
+# SUITE_JSON = the part B suite written by `hn22-suite.py --repo <checkout> --out SUITE_JSON` (the 11 D2 tasks).
+# Two parts on one OUT, part A first (prereg: "Parte A antes da B"):
+#   A: the 50 internal tasks of round (i), arms nycode and nycode-verify-after interleaved by task, R = {s5/multi-timekit,
+#      s4/plan-people-store-v2} at k=20, the other 48 at k=3, --jobs 3 (hn22-ab-internal.py into $OUT/internal; resumes on a
+#      relaunch). ~US$ 17, ~1.2 h.
+#   B: `sota run --suite ab_hn22_tb --arms nycode,nycode-verify-after --k 8 --jobs 6 --no-early-stop --no-nycode-cache` into $OUT
+#      (arms interleaved per task by the orchestrator), infrastructure rows redone, then `sota audit` (must print
+#      SCORE_INTEGRITY: PASS). ~US$ 9, ~1.5 h (research/cycle27/ab-hours.py: `sota run` waits for the last trial of a repetition).
+# Phases: guards (the last one is the round (i) base check, zero cost, before the stage build) -> prep (stage, bundle,
+# manipulation check with the local fake server, `sota recommend`, `--dry-run` and the 3x budget rule: all before any paid call)
+# -> token + quiet machine -> part A -> token + quiet machine + attempts of part B -> `sota audit` -> archive. Token rule as
+# round (i) (round-i-tb-wave.sh): before every paid step estimate its length and, unless last refresh + 8 h - 45 min leaves room
+# for it, wait for a fresh token first (fresh-token.sh); the bench accounts stay out of the session pool: ma-disable.py is
+# idempotent and no exit of this script puts them back; re-enable them by hand after the A/B with `ma-disable.py <id> --remove`.
+# Flags as ab-hn6-run.sh (checked against bench/harbor/sota_cli.py): sota run --suite --arms --model --effort --k --jobs
+# --batch-size --budget-usd --verifier-mode --resume --no-early-stop --no-nycode-cache --dry-run --out; sota audit --round
+# --suite --json; sota recommend --goal.
+# Base check: `hn22-ab-analyze.py --check-base --round-i-int $ROUND_I_INT --round-i-tb $ROUND_I_TB --wt $ROUND_I_WT` (defaults:
+# the round (i) internal dir g18-round-i-int-7423f7fe2fa2, the TB dir g18-round-i-tb21-7423f7fe2fa2 and the checkout
+# ~/source/nycode-bench-g18, all overridable by env and recorded in the config snapshot) must succeed: a round (i) that the
+# analysis would refuse stops the A/B at once.
+# Manipulation check (zero tokens): hn22-manip-check.sh runs the bundle against the local fake server with each arm's env; its
+# output goes to $LAUNCH/manip-check.txt and must be `MANIP OK`, else exit 2 before any paid call.
+# One directory per launch: OUT/launches/<STAMP> (STAMP = date +%Y%m%dT%H%M%S; it must not exist) holds tools/ (+ SHA256SUMS),
+# config-snapshot.txt (hn22-ab-analyze.py checks its `overlay_sha=`, `sha=`, `PR_HEAD=`, `BASE_SHA=`, `packages-delta=` and
+# `bench-delta=` lines), manip-check.txt (which must be exactly `MANIP OK`), pre-recommend.txt,
+# pre-dry-run.txt, attempts/part-a and attempts/attempt-N (made right before each paid step, with load.txt: the time and the machine
+# load at both ends; hn22-ab-analyze.py reads attempts/ as "this launch paid"), so a relaunch of the same OUT never overwrites what an earlier launch recorded;
+# OUT/suite-ab_hn22_tb.json is copied once and compared byte for byte afterwards (never overwritten). The bundle and last-refresh
+# stay in OUT. The archive label is g18-ab-hn22-<sha12>-<STAMP> (archive-round.sh refuses an existing label).
+# Exit: 0 audit PASS and archived; 2 refused by a guard (a busy bench, the round (i) base check, the checkout delta and base,
+# a placeholder, the manipulation check, a launch dir or suite copy that exists and differs included, a part A design
+# refusal); 3 no quiet window or part B attempts exhausted; 4 token refresh failed; 5 stage build, dry run, budget check or
+# audit failed; 6 part A cells missing (relaunch: it resumes); 8 archive failed.
+# Budget: BUDGET_USD caps each attempt of part B (`sota run --resume` restarts its `spent` counter); the goal rule checked after
+# the dry run is BUDGET_USD >= 3x the plan's maximum estimate. Part A keeps the cap of hn22-ab-internal.py (100 per arm and group dir).
+# Usage: CHECKOUT=<measurement checkout> SUITE_JSON=<ab_hn22_tb suite json> [BUDGET_USD=300] ab-hn22-run.sh (as a unit, absolute
+# path: the unit's working directory is /tmp: goal11-tools/launch-unit.sh g18-ab-hn22 CHECKOUT=... SUITE_JSON=... -- bash
+# $HOME/.local/state/bench/goal18-tools/ab-hn22-run.sh; CHECKOUT from ab-hn22-checkout.sh)
+set -uo pipefail
+: "${CHECKOUT:?set CHECKOUT to the measurement checkout}"
+: "${SUITE_JSON:?set SUITE_JSON to the ab_hn22_tb suite json}"
+S=$HOME/.local/state/bench
+T11=$S/goal11-tools
+T18=$S/goal18-tools
+K=8
+JOBS=6                        # as round (i); hn3r-ab-guards.py requires it
+BUDGET_USD=${BUDGET_USD:-300} # goal rule: >= 3x the plan's maximum estimate (checked after the dry run)
+MAX_ATTEMPTS=${MAX_ATTEMPTS:-6}
+OVERLAY=4e2b061ce284eb72 # frozen owner layer of bench.env, the one round (i) measures under
+ARMS=nycode,nycode-verify-after
+# Load limit for wait-quiet.sh (prereg, amendment of 2026-12-22): 20 instead of its default 10, as in H-N10 and H-N11. The memory
+# rule and the "no other heavy work" rule stay at their defaults. Part A starts by the rule of H-N13 (amendment of 22:56).
+export MAX_LOAD15=20
+# Hours of wall clock at --jobs 6: part A ~1.2 h is scaled inside hn22-ab-internal.py --remaining-h; part B counts the repetitions
+# with a trial missing (remaining_h below): each ends with its longest trial, 0.20 h at P90 (ab-hours.py: 1.54 h / 8)
+HOURS_PER_REP=0.20
+# Constants, never overridable by env (a new head needs a review and an amendment; then both scripts change).
+# RI_SHA: round (i) git_sha (its meta.json). PR_HEAD / BASE_SHA: 40-hex shas of the PR head and of its merge base with
+# origin/main. EXPECTED_PKG_DELTA / EXPECTED_BENCH_DELTA: the files of `git diff --name-only RI_SHA BASE_SHA -- packages` and
+# `-- bench`. Placeholders until the PR exists.
+RI_SHA=7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab
+PR_HEAD=TBD
+BASE_SHA=TBD
+EXPECTED_PKG_DELTA=()
+EXPECTED_BENCH_DELTA=()
+# SUITE_SHA256: sha256 of ab-hn22-suite.json, the 11 tasks registered on 2026-12-21.
+SUITE_SHA256=bb0944d00947cb4ce6a734d3d4b5e74db375402fe25707ef898adbe831322a08
+for v in PR_HEAD BASE_SHA RI_SHA; do
+  [[ ${!v} =~ ^[0-9a-f]{40}$ ]] || {
+    echo "$v is not set to a full sha (${!v}): fill the placeholder after the PR exists" >&2
+    exit 2
+  }
+done
+[ "${#EXPECTED_PKG_DELTA[@]}" -gt 0 ] || {
+  echo "EXPECTED_PKG_DELTA is empty: fill it with the files of git diff --name-only RI_SHA BASE_SHA -- packages" >&2
+  exit 2
+}
+[ "${#EXPECTED_BENCH_DELTA[@]}" -gt 0 ] || {
+  echo "EXPECTED_BENCH_DELTA is empty: fill it with the files of git diff --name-only RI_SHA BASE_SHA -- bench" >&2
+  exit 2
+}
+
+# Never overlap another bench: any busy bench unit (g18-*, bench-*, bench-pr and bench-nycode timers and services, ab-hn4*;
+# this unit, g18-ab-hn22.service (launch-unit.sh g18-ab-hn22; ab-hn22.service too, should it be launched under that name), is
+# excepted), a held bench lock.
+bash "$T18/bench-busy.sh" --except g18-ab-hn22.service --except ab-hn22.service || {
+  echo "another bench is busy (or the units cannot be read); the A/B starts only when none is" >&2
+  exit 2
+}
+exec 8>>"$S/lock"
+flock -n 8 || {
+  echo "bench lock $S/lock is held by another bench run" >&2
+  exit 2
+}
+flock -u 8
+exec 8>&- # bench/run.py takes the queue lock itself: never hold it here
+
+[ -d "$CHECKOUT/bench" ] || {
+  echo "CHECKOUT $CHECKOUT is not a bench checkout" >&2
+  exit 2
+}
+[ -f "$SUITE_JSON" ] || {
+  echo "missing SUITE_JSON $SUITE_JSON" >&2
+  exit 2
+}
+# >>> suite guard
+# only the registered suite runs, and before the re-exec and any cost
+suite_sha=$(sha256sum "$SUITE_JSON" | cut -d' ' -f1)
+[ "$suite_sha" = "$SUITE_SHA256" ] || {
+  echo "SUITE_JSON $SUITE_JSON has sha256 $suite_sha, not the registered $SUITE_SHA256" >&2
+  exit 2
+}
+# <<< suite guard
+if [ -z "${AB_HN22_INHIBITED:-}" ]; then # the host must not suspend while the A/B runs (incident of 2026-12-13)
+  AB_HN22_INHIBITED=1 exec systemd-inhibit --what=sleep:idle:handle-suspend-key:handle-hibernate-key:handle-lid-switch \
+    --mode=block --who=ab-hn22 --why="goal 2026-12-18 H-N22 A/B" bash "$0"
+fi
+
+python3 - "$SUITE_JSON" <<'PY' || exit 2
+import json, sys
+s = json.load(open(sys.argv[1]))
+tasks = s.get("tasks") or []
+bad = []
+if s.get("suite") != "ab_hn22_tb": bad.append("suite is not ab_hn22_tb")
+if len(tasks) != 11: bad.append("tasks are not the 11 D2 tasks")
+if len(set(tasks)) != len(tasks): bad.append("duplicate tasks")
+if s.get("n_official") != 11 or s.get("heldout") != []: bad.append("n_official is not 11 or heldout is not empty")
+if any(t not in (s.get("image_digests") or {}) for t in tasks): bad.append("a task has no image digest")
+if s.get("seed") != 20261113: bad.append("seed is not 20261113")
+print(f"suite: {len(tasks)} tasks" if not bad else f"bad suite: {bad}")
+sys.exit(1 if bad else 0)
+PY
+ROUND_I_INT=${ROUND_I_INT:-$S/g18-round-i-int-${RI_SHA:0:12}}
+ROUND_I_TB=${ROUND_I_TB:-$S/g18-round-i-tb21-${RI_SHA:0:12}}
+ROUND_I_WT=${ROUND_I_WT:-$HOME/source/nycode-bench-g18}
+python3 "$T18/hn22-ab-analyze.py" --check-base --round-i-int "$ROUND_I_INT" --round-i-tb "$ROUND_I_TB" --wt "$ROUND_I_WT" || {
+  echo "the round (i) base check failed (reason above; ROUND_I_INT=$ROUND_I_INT ROUND_I_TB=$ROUND_I_TB" \
+    "ROUND_I_WT=$ROUND_I_WT): no A/B" >&2
+  exit 2
+}
+cd "$CHECKOUT" || exit 2
+git diff --quiet HEAD || {
+  echo "measurement checkout is dirty" >&2
+  exit 2
+}
+# >>> delta guard
+# CHECKOUT is the top of its worktree (the relative paths and pathspecs below mean the repository root) and holds PR_HEAD
+# plus the one commit of ab-hn22-checkout.sh, which adds only the suite and the control arm: the A/B measures nothing else
+top=$(git rev-parse --show-toplevel 2>/dev/null)
+parent=$(git rev-parse --verify --quiet 'HEAD^')
+names=$(git diff --name-only 'HEAD^' HEAD 2>/dev/null)
+if [ "$top" != "$(pwd -P)" ] || [ "$parent" != "$PR_HEAD" ] ||
+  [ -n "$(git status --porcelain --untracked-files=normal -- bench packages)" ] ||
+  [ "$names" != $'bench/arms.toml\nbench/harbor/nycode_agent.py\nbench/harbor/sota_cli.py\nbench/stage/__init__.py\nbench/tasks/ab-hn22-tb.json\npackages/coding-agent/src/extensions/headless-lean/prompt.ts' ]; then
+  echo "CHECKOUT $CHECKOUT is not PR_HEAD $PR_HEAD plus only the local commit of ab-hn22-checkout.sh at the top of" \
+    "its worktree, with no untracked file in bench/ or packages/ (top ${top:-none}, parent ${parent:-none}, changed:" \
+    "${names//$'\n'/ })" >&2
+  exit 2
+fi
+# <<< delta guard
+# >>> base guard
+# the checkout's base (merge base with origin/main) must be BASE_SHA, the packages/ and bench/ deltas from the round (i) code
+# RI_SHA to it exactly EXPECTED_PKG_DELTA and EXPECTED_BENCH_DELTA, as ab-hn22-checkout.sh checks, and ROUND_I_WT must sit at
+# RI_SHA: the --check-base call above
+# verified that it is clean at the git_sha of the round (i) dirs, so they are a round of that code
+delta=$(git diff --name-only "$RI_SHA" "$BASE_SHA" -- packages | LC_ALL=C sort)
+want=$(printf '%s\n' "${EXPECTED_PKG_DELTA[@]}" | LC_ALL=C sort)
+bdelta=$(git diff --name-only "$RI_SHA" "$BASE_SHA" -- bench | LC_ALL=C sort)
+bwant=$(printf '%s\n' "${EXPECTED_BENCH_DELTA[@]}" | LC_ALL=C sort)
+if ! wt=$(git -C "$ROUND_I_WT" rev-parse HEAD) || [ "$wt" != "$RI_SHA" ] ||
+  ! base=$(git merge-base HEAD origin/main) || [ "$base" != "$BASE_SHA" ] || [ "$delta" != "$want" ] || [ "$bdelta" != "$bwant" ]; then
+  echo "CHECKOUT $CHECKOUT (base ${base:-unchecked}, want $BASE_SHA; packages delta ${delta//$'\n'/ }, want" \
+    "${want//$'\n'/ }; bench delta ${bdelta//$'\n'/ }, want ${bwant//$'\n'/ }) or ROUND_I_WT $ROUND_I_WT (at ${wt:-unknown}," \
+    "want $RI_SHA) differs from the pinned base" >&2
+  exit 2
+fi
+# <<< base guard
+# without the control arm, the passthrough into the container, the staging or the PR code the treatment arm would equal the
+# control
+python3 "$T18/hn22-arm-asserts.py" || exit 2
+# the guard above compares file names; this one the content: the treatment is the PR, byte for byte
+python3 "$T18/hn22-control-arm.py" --verify || exit 2
+git grep -q NYCODE_AB_OLD_VERIFY HEAD -- packages/coding-agent/src || {
+  echo "the checkout lacks the PR code (build it with ab-hn22-checkout.sh)" >&2
+  exit 2
+}
+SHA=$(git rev-parse HEAD)
+OUT=$S/g18-ab-hn22-${SHA:0:12}
+# the suite's task file is the one the checkout's `ab_hn22_tb` entry names; a different file there is refused, not overwritten
+TF=$(python3 -c 'from bench.harbor import sota_cli; print(sota_cli.load_suites_cfg()["ab_hn22_tb"]["tasks_file"])') || {
+  echo "the checkout has no suite ab_hn22_tb (build it with ab-hn22-checkout.sh)" >&2
+  exit 2
+}
+if [ -f "bench/$TF" ]; then
+  cmp -s "$SUITE_JSON" "bench/$TF" || {
+    echo "bench/$TF exists and differs from $SUITE_JSON" >&2
+    exit 2
+  }
+else
+  cp "$SUITE_JSON" "bench/$TF"
+fi
+set -a
+# shellcheck disable=SC1091
+. "$HOME/.config/nycode/bench.env"
+set +a
+# a host NYCODE_AB_OLD_VERIFY (or any other arm switch the adapter passes into the container) would reach the treatment
+# arm too and make it equal the control: refused, as in the H-N7 A/B and round (ii)
+bash "$T18/round-ii-armenv.sh" "$CHECKOUT" || exit 2
+export NYCODE_BUNDLE=$OUT/nycode-bundle.tgz
+VH=$(cat "$S/tb21-verifier-hosts")
+# the bench accounts stay out of the pool: each id must be a member of the printed list. ma-disable.py is idempotent and no
+# exit of this script re-enables them: do it by hand with --remove
+for a in anthropic anthropic2; do
+  out=$(python3 "$T11/ma-disable.py" "$a") || {
+    echo "ma-disable.py refused for $a" >&2
+    exit 2
+  }
+  python3 - "$a" "$out" <<'PY' || exit 2
+import ast, sys
+
+acct, out = sys.argv[1:3]
+lines = [x for x in out.splitlines() if x.startswith("disabled now: ")]
+disabled = ast.literal_eval(lines[-1].removeprefix("disabled now: ")) if lines else []
+if acct not in disabled:  # exact member: `anthropic` is a prefix of other ids
+    print(f"{acct} is not in the disabled list {disabled}", file=sys.stderr)
+    sys.exit(1)
+PY
+done
+
+echo "== ab-hn22 prep $(date -Is) sha=${SHA:0:12} out=$OUT"
+systemd-run --user --scope --slice=build.slice --quiet --collect -- bash bench/arms/nycode --version || {
+  echo "stage build (bench/arms/nycode --version) failed" >&2
+  exit 5
+}
+stage=$HOME/.cache/bench/bench-nycode-$(git rev-parse --short=12 HEAD)
+got=$(cat "$stage/.overlay-sha")
+[ "$got" = "$OVERLAY" ] || {
+  echo "stage overlay is $got, not the frozen $OVERLAY (bench.env not sourced?)" >&2
+  exit 2
+}
+mkdir -p "$OUT"
+# >>> launch dir
+# one directory per launch; the snapshot of the tools and of the data-affecting inputs (they live outside git) goes into it.
+# No secret values.
+STAMP=$(date +%Y%m%dT%H%M%S)
+LAUNCH=$OUT/launches/$STAMP
+mkdir -p "$OUT/launches"
+mkdir "$LAUNCH" || {
+  echo "launch dir $LAUNCH already exists (two launches in one second?)" >&2
+  exit 2
+}
+if [ -f "$OUT/suite-ab_hn22_tb.json" ]; then
+  cmp -s "$SUITE_JSON" "$OUT/suite-ab_hn22_tb.json" || {
+    echo "$OUT/suite-ab_hn22_tb.json exists and differs from $SUITE_JSON (a relaunch of this OUT needs the same suite)" >&2
+    exit 2
+  }
+else
+  cp -p "$SUITE_JSON" "$OUT/suite-ab_hn22_tb.json"
+fi
+mnode=$("$T18/node22/node" -p 'process.versions.node') || mnode=
+muv=$("$T18/node22/node" -p 'process.versions.uv') || muv=
+if [ -z "$mnode" ] || [ -z "$muv" ]; then
+  echo "$T18/node22/node does not run: the manipulation check needs it (Node 22)" >&2
+  exit 2
+fi
+mkdir "$LAUNCH/tools"
+for f in ab-hn22-run.sh wait-bench.sh wait-host.sh ab-hn22-checkout.sh hn22-ab-analyze.py hn22-ab-guards.py hn3r-ab-guards.py test_hn22_analyze.py test_hn22_guards.py \
+  hn22-suite.py hn22-manip-check.sh hn22-manip-diff.py hn22-control-arm.py hn22-with-tests.mjs hn8-manip-diff.py \
+  hn22-arm-asserts.py test_hn22_manip.py hn22-ab-internal.py test_hn22_internal.py hn22-ab-prereg.md round-i-analyze.py \
+  round-i-resume.py internal-interleaved.py ratelimit.py fresh-token.sh archive-round.sh bench-busy.sh round-ii-armenv.sh \
+  probe/run-probe2.sh probe/stub-script.py wait-own.sh own-work/pgrep; do
+  (cd "$T18" && cp -p --parents "$f" "$LAUNCH/tools/")
+done
+for f in transcript.py wait-quiet.sh ma-disable.py; do cp -p "$T11/$f" "$LAUNCH/tools/"; done
+(cd "$LAUNCH/tools" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$LAUNCH/.tools-sums.tmp")
+mv "$LAUNCH/.tools-sums.tmp" "$LAUNCH/tools/SHA256SUMS"
+{
+  echo "checkout=$CHECKOUT sha=$SHA overlay_sha=$got stamp=$STAMP"
+  echo "ROUND_I_INT=$ROUND_I_INT ROUND_I_TB=$ROUND_I_TB ROUND_I_WT=$ROUND_I_WT"
+  git log -3 --format='%H %P %s'
+  echo "origin/main=$(git rev-parse origin/main) merge-base=$base"
+  echo "RI_SHA=$RI_SHA PR_HEAD=$PR_HEAD BASE_SHA=$BASE_SHA"
+  echo "packages-delta=${delta//$'\n'/ }"
+  echo "bench-delta=${bdelta//$'\n'/ }"
+  printf 'OVERLAY=%s K=%s JOBS=%s BUDGET_USD=%s MAX_ATTEMPTS=%s ARMS=%s verifier_mode=%s\n' "$OVERLAY" "$K" "$JOBS" "$BUDGET_USD" \
+    "$MAX_ATTEMPTS" "$ARMS" "$VH"
+  echo "manip_node=$mnode manip_uv=$muv suite_sha256=$suite_sha"
+} >"$LAUNCH/config-snapshot.txt"
+# <<< launch dir
+if [ ! -f "$OUT/nycode-bundle.tgz" ]; then # a partial bundle is never reused: build to .part (overwritten), then rename
+  HOME=$stage bash bench/harbor/bundle.sh "$OUT/nycode-bundle.tgz.part" || {
+    echo "bundle build failed" >&2
+    exit 5
+  }
+  mv "$OUT/nycode-bundle.tgz.part" "$OUT/nycode-bundle.tgz"
+fi
+(cd "$OUT" && sha256sum nycode-bundle.tgz >bundle.sha256)
+# manipulation check, zero tokens: the bundle against the local fake server, treatment env then NYCODE_AB_OLD_VERIFY=1; the
+# `<headless>` block with the verification sentence alone must reach the first request's system prompt in the treatment only
+# (before any paid call)
+bash "$T18/hn22-manip-check.sh" "$OUT/nycode-bundle.tgz" "$stage" >"$LAUNCH/manip-check.txt" 2>&1
+[ "$(cat "$LAUNCH/manip-check.txt")" = "MANIP OK" ] || { # exactly one line: hn22-ab-analyze.py requires the same
+  echo "the manipulation check did not print exactly MANIP OK; see $LAUNCH/manip-check.txt" >&2
+  exit 2
+}
+sota_run() { # $@: extra flags (--dry-run)
+  python3 bench/run.py sota run --suite ab_hn22_tb --arms "$ARMS" --model claude-sonnet-5-5 --effort medium --k "$K" \
+    --jobs "$JOBS" --batch-size 100 --budget-usd "$BUDGET_USD" --verifier-mode "$VH" --no-early-stop \
+    --no-nycode-cache --out "$OUT" "$@"
+}
+python3 bench/run.py sota recommend --goal sota >"$LAUNCH/pre-recommend.txt" 2>&1
+sota_run --dry-run >"$LAUNCH/pre-dry-run.txt" 2>&1
+grep -q "nenhuma chamada de API ou container foi executado" "$LAUNCH/pre-dry-run.txt" || {
+  echo "dry run did not finish; see $LAUNCH/pre-dry-run.txt" >&2
+  exit 5
+}
+grep -E "Pré-registro|Tarefas|Execuções pagas" "$LAUNCH/pre-dry-run.txt"
+est_max=$(grep -oP 'Custo estimado: US\$ [0-9.]+ / [0-9.]+ / \K[0-9.]+' "$LAUNCH/pre-dry-run.txt" | head -1)
+python3 -c 'import sys; sys.exit(0 if float(sys.argv[1]) >= 3 * float(sys.argv[2]) else 1)' "$BUDGET_USD" "${est_max:-inf}" || {
+  echo "BUDGET_USD $BUDGET_USD is below 3x the plan's maximum estimate (${est_max:-none}): goal rule; raise it" >&2
+  exit 5
+}
+# part A's schedule (zero cost): the design assertions (50 pairs, both R pairs) fail here, before any paid call
+python3 "$T18/hn22-ab-internal.py" --wt "$CHECKOUT" --out "$OUT/internal" --dry-run >"$LAUNCH/schedule-dry.txt" || {
+  echo "part A design check failed; see $LAUNCH/schedule-dry.txt" >&2
+  exit 2
+}
+
+resume() { python3 "$T18/round-i-resume.py" "$OUT" --wt "$CHECKOUT" --k "$K" "$1"; } # strip | wait (arm-agnostic)
+complete() {                                                                         # exit 0 when both arms have a non-infra result for every (task, rep < K)
+  python3 - "$OUT" "$K" "$T18" "$CHECKOUT" <<'PY'
+import importlib.util, json, sys
+from pathlib import Path
+out, k, t18, wt = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4]
+sys.path.insert(0, wt)
+spec = importlib.util.spec_from_file_location("resume", f"{t18}/round-i-resume.py")
+res = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(res)
+from bench import runners
+pre = json.loads((out / "preregistration.json").read_text())
+tasks = {str(t if isinstance(t, str) else t.get("task_id") or t.get("id")) for t in pre["tasks"]}
+ok = True
+for arm in ("nycode", "nycode-verify-after"):
+    p = out / "arms" / arm / "runs.jsonl"
+    rows = res.rows_of(p) if p.is_file() else []
+    have = {(str(r["task_id"]), int(r["rep"])) for r in rows if not runners.is_infra(r) and res.reason(arm, r) is None}
+    missing = sorted({(t, rep) for t in tasks for rep in range(k)} - have)
+    if missing:
+        ok = False
+        print(f"complete: {arm} misses {len(missing)}: {missing[:6]}")
+sys.exit(0 if ok and tasks else 1)
+PY
+}
+remaining_h() { # part B hours left: the repetitions in which any task of any arm has no paid row yet, HOURS_PER_REP each
+  python3 - "$OUT" "$K" "$SUITE_JSON" "$HOURS_PER_REP" <<'PY'
+import json, sys
+from pathlib import Path
+out, k, suite, hours = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3]), float(sys.argv[4])
+want = {(arm, str(t)) for arm in ("nycode", "nycode-verify-after") for t in json.loads(suite.read_text())["tasks"]}
+done = {rep: set() for rep in range(k)}
+for arm in ("nycode", "nycode-verify-after"):
+    p = out / "arms" / arm / "runs.jsonl"
+    for line in p.read_text().splitlines() if p.is_file() else []:
+        r = json.loads(line) if line.strip() else {}
+        if r.get("cost_usd") and int(r["rep"]) < k:
+            done[int(r["rep"])].add((arm, str(r["task_id"])))
+print(f"{hours * sum(not want <= got for got in done.values()):.2f}")
+PY
+}
+fits() { # exit 0 when last refresh + 8 h - 45 min leaves room for a step of $1 hours from now
+  [ -f "$OUT/last-refresh" ] || return 1
+  python3 - "$(cat "$OUT/last-refresh")" "$1" <<'PY'
+import sys
+from datetime import datetime, timedelta
+t, need = datetime.fromisoformat(sys.argv[1]), float(sys.argv[2])
+sys.exit(0 if datetime.now(t.tzinfo) + timedelta(hours=need) <= t + timedelta(hours=8, minutes=-45) else 1)
+PY
+}
+ensure_token() { # $1: label, $2: hours the next step needs; waits for a fresh token unless it fits, then for a quiet machine (WAIT)
+  bash "${WAIT:-$T18/wait-bench.sh}" || exit 3
+  if ! fits "$2"; then
+    echo "== ab-hn22: $1 needs ${2} h, which does not fit the token life; waiting for a refresh $(date -Is)"
+    local line
+    line=$(bash "$T18/fresh-token.sh" "$CHECKOUT") || exit 4
+    echo "$line"
+    # the refresh happened up to ~3 min before fresh-token.sh returned
+    date -Is -d '-3 minutes' >"$OUT/last-refresh"
+    bash "${WAIT:-$T18/wait-bench.sh}" || exit 3
+  fi
+}
+keep_artifacts() { # copies of the files each sota run rewrites, before the next attempt overwrites them
+  local d=$LAUNCH/attempts/attempt-$1 a f
+  mkdir -p "$d"
+  for f in preregistration.json meta.json verdict.json; do
+    if [ -f "$OUT/$f" ]; then cp -p "$OUT/$f" "$d/"; fi
+  done
+  for a in nycode nycode-verify-after; do
+    if [ -f "$OUT/arms/$a/meta.json" ]; then cp -p "$OUT/arms/$a/meta.json" "$d/$a.meta.json"; fi
+  done
+}
+
+# ---- part A: the internal suites (hn22-ab-internal.py: its own retry loop for infra and limit rows; a relaunch resumes)
+need=$(python3 "$T18/hn22-ab-internal.py" --wt "$CHECKOUT" --out "$OUT/internal" --remaining-h) || exit 2
+# the internal runs take 5 to 180 s of the 600 to 900 s they have (research/cycle39/int-slack.out): they do not run against the clock
+WAIT=$T18/wait-host.sh MAX_LOAD15=60 ensure_token "part A" "$need"
+echo "== ab-hn22 part A start $(date -Is) sha=${SHA:0:12} need=${need}h refresh=$(cat "$OUT/last-refresh") load=$(cut -d' ' -f1-3 /proc/loadavg)"
+# before the paid step: hn3r-ab-guards.py reads attempts/ as "this launch paid" and the report cites the load at each end
+a=$LAUNCH/attempts/part-a
+mkdir -p "$a" || exit 2
+echo "start=$(date -Is) load=$(cut -d' ' -f1-3 /proc/loadavg)" >"$a/load.txt" || exit 2
+python3 "$T18/hn22-ab-internal.py" --wt "$CHECKOUT" --out "$OUT/internal"
+rc=$?
+echo "end=$(date -Is) load=$(cut -d' ' -f1-3 /proc/loadavg)" >>"$a/load.txt"
+echo "== ab-hn22 part A exit=$rc $(date -Is)"
+case $rc in
+0) ;;
+2) exit 2 ;; # design refusal: another schedule in $OUT/internal, or the pair set is not the 50 of the prereg
+*) exit 6 ;; # cells missing (paused or still incomplete): relaunch to resume
+esac
+
+# ---- part B: TB 2.1, the 11 D2 tasks
+resume strip # rows an earlier attempt or a crash left
+for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+  resume wait
+  need=$(remaining_h) || exit 5
+  ensure_token "part B attempt $attempt" "$need"
+  echo "== ab-hn22 attempt $attempt start $(date -Is) sha=${SHA:0:12} need=${need}h refresh=$(cat "$OUT/last-refresh") load=$(cut -d' ' -f1-3 /proc/loadavg)"
+  a=$LAUNCH/attempts/attempt-$attempt
+  mkdir -p "$a" || exit 2
+  echo "start=$(date -Is) load=$(cut -d' ' -f1-3 /proc/loadavg)" >"$a/load.txt" || exit 2
+  sota_run --resume
+  rc=$?
+  echo "end=$(date -Is) load=$(cut -d' ' -f1-3 /proc/loadavg)" >>"$a/load.txt"
+  echo "== ab-hn22 attempt $attempt exit=$rc $(date -Is)"
+  keep_artifacts "$attempt"
+  resume strip
+  complete && break
+done
+complete || {
+  echo "== ab-hn22 incomplete after $MAX_ATTEMPTS attempts $(date -Is)"
+  exit 3
+}
+echo "== ab-hn22 complete $(date -Is)"
+python3 bench/run.py sota audit --round "$OUT" --suite ab_hn22_tb --json "$OUT/audit.json" 2>&1 | tee "$OUT/audit.txt"
+grep -qx "SCORE_INTEGRITY: PASS" "$OUT/audit.txt" || {
+  echo "== ab-hn22 sota audit did not print SCORE_INTEGRITY: PASS" >&2
+  exit 5
+}
+bash "$T18/archive-round.sh" "$OUT" "g18-ab-hn22-${SHA:0:12}-$STAMP" || {
+  echo "== ab-hn22 archive FAILED; the round dir stays in $OUT until archived by hand"
+  exit 8
+}
+echo "== ab-hn22 done $(date -Is) out=$OUT"

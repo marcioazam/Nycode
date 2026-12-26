@@ -1,0 +1,8 @@
+D2 treatment: 44 runs readable, reminder found in 44; extra per fired run mean 0.0160 median 0.0105
+r = extra / last pre-reminder step cost: mean 2.38 median 1.80 (n 44)
+round (i) Nycode TB, 324 runs, mean r 2.38: TB-wide cost ratio 1.222
+round (i) Nycode TB, 324 runs, median r 1.80: TB-wide cost ratio 1.167
+  cost quartile 1: mean cost 0.0166, ratio 1.709
+  cost quartile 2: mean cost 0.0306, ratio 1.521
+  cost quartile 3: mean cost 0.0553, ratio 1.311
+  cost quartile 4: mean cost 0.2432, ratio 1.130

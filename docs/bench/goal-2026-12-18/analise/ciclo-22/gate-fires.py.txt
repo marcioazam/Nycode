@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, exploratory, decides nothing): where the existing completion gate fired in the
+Nycode TB runs of round (i), and what the model did after it.
+
+The gate is a user message starting with "Completion gate:" in the session (ATIF steps with source user). For each
+run where it fired: agent steps before/after it, shell calls after it, installs after it, pass. Prints totals, the
+per-task pass rate with and without a fire, and every failed run with a fire.
+Usage: gate-fires.py <round (i) TB dir> [arm]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+INSTALL = re.compile(
+    r"\b(pip3?|uv pip|apt-get|apt|npm|cargo|gem|conda|mamba|pipx|apk|dnf|yum|micromamba)\s+(-\S+\s+)*(install|add)\b"
+    r"|\buv add\b|\buvx\b|\buv run --with\b"
+)
+
+
+def text_of(content: object) -> str:
+    return content if isinstance(content, str) else json.dumps(content)
+
+
+def main() -> None:
+    root = Path(sys.argv[1])
+    arm = sys.argv[2] if len(sys.argv) > 2 else "nycode"
+    per: dict[str, list[tuple[bool, bool]]] = defaultdict(list)
+    fails = []
+    fired_n = after_bash = after_inst = 0
+    sources: dict[str, int] = defaultdict(int)
+    for line in open(root / "arms" / arm / "runs.jsonl"):
+        r = json.loads(line)
+        task = str(r["task_id"]).split("/")[-1]
+        steps = json.loads((Path(r["trial_dir"]) / "agent" / "trajectory.json").read_text())["steps"]
+        at = None
+        for i, s in enumerate(steps):
+            sources[str(s.get("source"))] += 1
+            if s.get("source") != "agent" and "Completion gate:" in text_of(s.get("message") or ""):
+                at = i
+                break
+        per[task].append((at is not None, bool(r["passed"])))
+        if at is None:
+            continue
+        fired_n += 1
+        before = sum(s.get("source") == "agent" for s in steps[:at])
+        tail = [s for s in steps[at + 1 :] if s.get("source") == "agent"]
+        cmds = [
+            str((c.get("arguments") or {}).get("command") or "")
+            for s in tail
+            for c in s.get("tool_calls") or []
+            if str(c.get("function_name")).lower() == "bash"
+        ]
+        inst = any(INSTALL.search(c) for c in cmds)
+        after_bash += bool(cmds)
+        after_inst += inst
+        if not r["passed"]:
+            last = next((str(s["message"]) for s in reversed(tail) if s.get("message")), "")
+            fails.append((task, r["rep"], before, len(tail), len(cmds), inst, " ".join(last.split())[:260]))
+    n = sum(len(v) for v in per.values())
+    print(f"{arm}: runs {n}, gate fired {fired_n}, then ran a shell command {after_bash}, installed {after_inst}")
+    print(f"step sources: {dict(sources)}")
+    fp = [ok for v in per.values() for f, ok in v if f]
+    np_ = [ok for v in per.values() for f, ok in v if not f]
+    print(f"pass with fire {sum(fp)}/{len(fp)}; without {sum(np_)}/{len(np_)}")
+    print("\nfailed runs with a fire (task, rep, agent steps before, after, shell calls after, install, last text):")
+    for f in sorted(fails):
+        print("  ", *f[:6], "|", f[6])
+    print("\ntasks with any fire (fires/runs, passes with fire):")
+    for t in sorted(per):
+        f = [ok for fired, ok in per[t] if fired]
+        if f:
+            print(f"  {t:36} {len(f)}/{len(per[t])}  pass {sum(f)}/{len(f)}")
+
+
+if __name__ == "__main__":
+    main()

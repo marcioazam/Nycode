@@ -1,0 +1,5 @@
+A/B counts | low90 | plan-people-store-v2 0.50, multi-timekit 0.83, beh-short-contract 0.81, sec-forged-run-notice 0.93 | cc acc 0.492  pi acc 0.985  (a) NI 0.03 0.013  (a) NI none 0.492
+check 20/29/29 of 30 | low90 | plan-people-store-v2 0.55, multi-timekit 0.88, beh-short-contract 0.88, sec-forged-run-notice 0.93 | cc acc 0.608  pi acc 0.993  (a) NI 0.03 0.025  (a) NI none 0.608
+check 20/30/30 of 30 | low90 | plan-people-store-v2 0.55, multi-timekit 0.93, beh-short-contract 0.93, sec-forged-run-notice 0.93 | cc acc 0.693  pi acc 0.995  (a) NI 0.03 0.035  (a) NI none 0.693
+check 17/28/28 of 30 | low90 | plan-people-store-v2 0.45, multi-timekit 0.84, beh-short-contract 0.84, sec-forged-run-notice 0.93 | cc acc 0.480  pi acc 0.990  (a) NI 0.03 0.005  (a) NI none 0.480
+check 40/58/58 of 60 | low90 | plan-people-store-v2 0.58, multi-timekit 0.92, beh-short-contract 0.92, sec-forged-run-notice 0.93 | cc acc 0.703  pi acc 0.995  (a) NI 0.03 0.037  (a) NI none 0.703

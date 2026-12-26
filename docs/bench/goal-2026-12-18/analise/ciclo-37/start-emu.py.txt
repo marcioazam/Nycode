@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Cycle 37, probe A: whole emulator runs of a Terminal-Bench task with a <system-reminder> block right after the request, in the first user
+message. Arms: see STARTS. Texts, prediction and rule: 2026-12-22-ciclo-37-regra-junto-do-pedido.md, written before. The verifier of
+mteb-retrieve is the short form of ../cycle31/arg-emu.py. Usage: start-emu.py --n 10 --label <name> [--task mteb-retrieve]
+[--configs start,start3] [--jobs 4]"""
+
+import argparse
+import importlib.util
+import json
+import subprocess
+import sys
+import time
+import types
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T18 = HERE.parents[1]
+MEASURING = T18 / "helpers/ab-measuring.sh"
+SRC = T18 / "emu/emu.py"
+LINE = '''messages: list[dict] = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]'''
+source = SRC.read_text()
+assert source.count(LINE) == 1
+emu = types.ModuleType("emu_start")
+emu.__file__ = str(SRC)
+exec(compile(source.replace(LINE, LINE[:-3] + ', *start_blocks(cfg)]}]'), str(SRC), "exec"), emu.__dict__)
+
+spec = importlib.util.spec_from_file_location("arg_emu", HERE.parent / "cycle31/arg-emu.py")
+assert spec and spec.loader
+arg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(arg)
+RULE = arg.RULE.removeprefix("- ")
+STARTS = {
+    "none": "",
+    "start": RULE,
+    "start3": f"{RULE} If the library has a setting for your kind of input, use it even when the task does not mention it.",
+}
+SH = emu.Box.sh
+
+
+def start_blocks(cfg: dict) -> list[dict]:
+    text = STARTS.get(cfg.get("arm", ""), "")
+    return [{"type": "text", "text": f"<system-reminder>\n{text}\n</system-reminder>"}] if text else []
+
+
+def sh(self, command, limit, stdin=None):
+    return SH(self, arg.VERIFY if command == "bash /tests/test.sh" and self.short else command, limit, stdin)
+
+
+emu.start_blocks, emu.Box.sh, emu.Box.short = start_blocks, sh, False
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", default="mteb-retrieve")
+    ap.add_argument("--configs", default="start,start3")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    emu.Box.short = a.task == "mteb-retrieve"
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["config"], r["i"]) for r in map(json.loads, rows)}
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arm": n} for n in a.configs.split(",")]
+    tok = emu.token()
+
+    def one(job: tuple[dict, int]) -> None:
+        while subprocess.run(["bash", str(MEASURING)], capture_output=True, check=False).returncode == 0:
+            time.sleep(60)
+        emu.episode(a.task, job[0], job[1], tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, [(c, i) for i in range(a.n) for c in cfgs if (c["name"], i) not in done]))
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for c in cfgs:
+        rs = [r for r in rows if r["config"] == c["name"]]
+        print(f"SUMMARY {a.task} [{c['name']}]: pass {sum((r.get('reward') or 0) >= 1 for r in rs)}/{len(rs)}, US$ {sum(r['cost'] for r in rs):.3f}, "
+              f"{sum(r['turns'] for r in rs) / max(1, len(rs)):.1f} messages")  # fmt: skip
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        assert start_blocks({"arm": "none"}) == [] and "placeholder" in start_blocks({"arm": "start"})[0]["text"]
+        print("self-test ok")
+        sys.exit(0)
+    sys.exit(main())

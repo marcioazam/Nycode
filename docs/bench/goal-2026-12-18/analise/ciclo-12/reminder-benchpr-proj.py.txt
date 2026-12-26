@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Cycle 12 scouting 2026-12-21 (read-only, exploratory, decides nothing): would H-N1 (reminder on by default) pass the
+bench-pr per-task MEDIAN cost and turns ratios (limit 1.25, ADR-0060) on the PR tier groups (s1, s4, s5)?
+1. D2 treatment runs: agent steps after the reminder (extra turns) and r = cost after / last pre-reminder step cost.
+2. Round (i) internal Nycode runs (`runs.jsonl` turns/cost; `*.agent.out` for the last assistant message cost and
+   whether a tool was called): per task, projected turns ratio (turns + extra) / turns and cost ratio
+   (cost + r * last) / cost, with the D2 median extra turns and median r; then the median over tasks per group and
+   over s1+s4+s5 (the bench-pr shape: per-task ratio, then median).
+Usage: reminder-benchpr-proj.py <d2 dir> <round (i) internal dir>"""
+
+import json
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+MARK = "Before you finish: re-read the task"
+d2 = Path(sys.argv[1]) / "arms" / "nycode-verify-reminder" / "runs.jsonl"
+extra_turns, ratios = [], []
+for line in d2.open():
+    r = json.loads(line)
+    try:
+        steps = json.loads((Path(r["trial_dir"]) / "agent" / "trajectory.json").read_text())["steps"]
+    except (OSError, ValueError, KeyError):
+        continue
+    at = next((i for i, s in enumerate(steps) if MARK in str(s.get("message") or "")), None)
+    if at is None:
+        continue
+    agent = [(i, float((s.get("metrics") or {}).get("cost_usd") or 0.0)) for i, s in enumerate(steps)
+             if s.get("source") == "agent"]  # fmt: skip
+    after = [c for i, c in agent if i > at]
+    before = [c for i, c in agent if i < at]
+    extra_turns.append(len(after))
+    if before and before[-1] > 0:
+        ratios.append(sum(after) / before[-1])
+et, rr = statistics.median(extra_turns), statistics.median(ratios)
+print(f"D2: extra agent steps after the reminder: median {et} mean {statistics.mean(extra_turns):.2f} "
+      f"dist {sorted(extra_turns)}; median r {rr:.2f}")  # fmt: skip
+
+root = Path(sys.argv[2]) / "nycode"
+per = defaultdict(lambda: defaultdict(lambda: [[], []]))  # group -> task -> [turn ratios, cost ratios]
+for g in ("s4", "s5", "s9", "s8", "s11"):
+    gdir = root / g
+    if not (gdir / "runs.jsonl").exists():
+        continue
+    for line in (gdir / "runs.jsonl").open():
+        r = json.loads(line)
+        task, rep = r["task_id"], r["rep"]
+        out = gdir / "artifacts" / f"{g}-{task}-{rep}.agent.out"
+        last, tool = None, False
+        if out.exists():
+            for ln in out.open(errors="replace"):
+                if '"type":"message_end"' not in ln:
+                    continue
+                try:
+                    m = json.loads(ln)["message"]
+                except (ValueError, KeyError):
+                    continue
+                if m.get("role") != "assistant":
+                    continue
+                last = float(((m.get("usage") or {}).get("cost") or {}).get("total") or 0.0)
+                tool |= any(isinstance(c, dict) and c.get("type") == "toolCall" for c in m.get("content") or [])
+        turns, cost = r.get("turns"), r.get("cost_usd")
+        if not turns or not cost or last is None:
+            continue
+        add_t = et if tool else 0
+        add_c = rr * last if tool else 0.0
+        per[g][task][0].append((turns + add_t) / turns)
+        per[g][task][1].append((cost + add_c) / cost)
+allt, allc = [], []
+for g in sorted(per):
+    tt = [statistics.median(v[0]) for v in per[g].values()]
+    cc = [statistics.median(v[1]) for v in per[g].values()]
+    if g in ("s4", "s5"):
+        allt += tt
+        allc += cc
+    print(f"{g:5} tasks {len(tt):3}: per-task turns ratio median {statistics.median(tt):.3f} "
+          f"(min {min(tt):.2f} max {max(tt):.2f}); cost ratio median {statistics.median(cc):.3f}")  # fmt: skip
+print(f"s4+s5 (bench-pr PR tier minus s1 and s2): turns median {statistics.median(allt):.3f}, "
+      f"cost median {statistics.median(allc):.3f}, tasks {len(allt)}")  # fmt: skip

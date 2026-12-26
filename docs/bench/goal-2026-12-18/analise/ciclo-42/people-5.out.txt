@@ -1,0 +1,23 @@
+plan-people-store-v2 c1-n #2: reward=1.0 turns=3 cost=0.0328 wall=21.6 stop=end_turn err=None
+plan-people-store-v2 c1-n #3: reward=1.0 turns=3 cost=0.037 wall=22.9 stop=end_turn err=None
+plan-people-store-v2 c1-n #1: reward=1.0 turns=3 cost=0.0379 wall=24.9 stop=end_turn err=None
+plan-people-store-v2 c1-n #4: reward=1.0 turns=3 cost=0.0364 wall=26.0 stop=end_turn err=None
+plan-people-store-v2 c1-n #0: reward=1.0 turns=3 cost=0.0381 wall=26.3 stop=end_turn err=None
+plan-people-store-v2 c1-n #5: reward=1.0 turns=4 cost=0.0457 wall=29.5 stop=end_turn err=None
+plan-people-store-v2 c1-n #7: reward=1.0 turns=4 cost=0.0361 wall=24.8 stop=end_turn err=None
+plan-people-store-v2 c1-n #8: reward=1.0 turns=3 cost=0.036 wall=25.4 stop=end_turn err=None
+plan-people-store-v2 c1-n #10: reward=1.0 turns=3 cost=0.0359 wall=24.5 stop=end_turn err=None
+plan-people-store-v2 c1-n #9: reward=0.0 turns=3 cost=0.0338 wall=24.8 stop=end_turn err=None
+plan-people-store-v2 c1-n #11: reward=0.0 turns=4 cost=0.034 wall=26.1 stop=end_turn err=None
+plan-people-store-v2 c1-n #6: reward=1.0 turns=5 cost=0.0486 wall=34.5 stop=end_turn err=None
+plan-people-store-v2 c1-n #12: reward=1.0 turns=4 cost=0.0384 wall=27.7 stop=end_turn err=None
+plan-people-store-v2 c1-n #13: reward=0.0 turns=3 cost=0.0358 wall=26.3 stop=end_turn err=None
+plan-people-store-v2 c1-n #15: reward=0.0 turns=3 cost=0.0395 wall=27.1 stop=end_turn err=None
+plan-people-store-v2 c1-n #14: reward=1.0 turns=4 cost=0.039 wall=27.8 stop=end_turn err=None
+plan-people-store-v2 c1-n #17: reward=1.0 turns=3 cost=0.0362 wall=27.0 stop=end_turn err=None
+plan-people-store-v2 c1-n #16: reward=0.0 turns=4 cost=0.0329 wall=28.6 stop=end_turn err=None
+plan-people-store-v2 c1-n #18: reward=0.0 turns=3 cost=0.0354 wall=26.6 stop=end_turn err=None
+plan-people-store-v2 c1-n #19: reward=1.0 turns=4 cost=0.0424 wall=30.5 stop=end_turn err=None
+task                                                  c1-n
+plan-people-store-v2         14/20  US$ 0.0376  3.5m   23s
+c1-n: 14/20, US$ 0.75 (0.0376 a run), errors 0

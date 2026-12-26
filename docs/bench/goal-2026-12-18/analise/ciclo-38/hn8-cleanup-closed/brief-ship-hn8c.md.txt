@@ -1,0 +1,74 @@
+Authorization, quoted verbatim from the owner's goal (file ~/.nycode/agent/goals/goal-2026-12-17-frente-cc-pi.md):
+"git só via git-delivery" and "Merge: decida você, só com CI verde, code review sem achado aberto e bench-pr sem
+waiver." Owner message 2026-12-21 ~09:45: "continue pq parou?" (keep cycling the goal). Standing authorization
+(~/.nycode/agent/AGENTS.md): "Autonomous commits, pushes, PR creation/closure and merges within requested repository
+delivery work; do not ask again for those Git actions."
+
+This brief asks you to commit a change on the branch of PR #662, integrate `origin/main` (fc9b1febe4), gate and push, WITHOUT merging the PR
+(the merge waits for an A/B on the PR head).
+
+- Worktree /home/marcio/source/nycode-h-n8, on the local branch `feat/headless-verify-sentence` at 462458d7540de4aa578c4b63e65269a5f20de099 (= the PR head). The change is
+  uncommitted: exactly the 20 paths in step 1's `--path` list. Check `git -C /home/marcio/source/nycode-h-n8 status --short` first; if any
+  other path shows up or one is missing, stop `blocked` with the list.
+- The merge of `origin/main` will conflict in ONE file, `docs/ADR.md` (both sides added an entry at its end). The resolved file is ready:
+  /home/marcio/.local/state/bench/goal18-tools/lanes/adr-hn8-merged.md. When ship stops with `NEEDS_LLM "conflict"` and its file list is exactly `docs/ADR.md`:
+  `cp /home/marcio/.local/state/bench/goal18-tools/lanes/adr-hn8-merged.md /home/marcio/source/nycode-h-n8/docs/ADR.md`, then
+  `git -C /home/marcio/source/nycode-h-n8 add docs/ADR.md`, then check that `git -C /home/marcio/source/nycode-h-n8 diff --name-only --diff-filter=U` prints
+  nothing, and run step 1's command again (same command; it concludes the merge and runs the gate). Any other file in the list: stop
+  `needs_sonnet` with it. Never `git merge --abort`.
+- Other git-delivery lanes may run in other worktrees; git-deliver locks per worktree. Never touch those worktrees or their processes.
+- The gate can take 25 to 40 minutes. If your turns run out while the detached git-deliver still runs, hand back `incomplete` with its
+  pid and the last lines of ship.out; never start a second `ship` while that pid lives.
+
+Run each command once; go to the next only when the previous one ends as named. Step 1 runs DETACHED.
+
+1. mkdir -p /tmp/goal18/lanes/ship-hn8c && rm -f /tmp/goal18/lanes/ship-hn8c/ship.out && cd /home/marcio/source/nycode && nohup ~/.nycode/agent/bin/git-deliver \
+     --repo /home/marcio/source/nycode-h-n8 ship --base main --no-merge \
+     --branch feat/headless-verify-sentence \
+     --path docs/ADR.md \
+     --path docs/research/2026-12-22-conferencia-e-sobras.md \
+     --path docs/specs/0002-headless-lean.md \
+     --path docs/specs/0013-suite-e2e.md \
+     --path packages/codemode/test/fixtures/worker-process-exit.ts \
+     --path packages/coding-agent/CHANGELOG.md \
+     --path packages/coding-agent/docs/settings.md \
+     --path packages/coding-agent/schemas/settings.schema.json \
+     --path packages/coding-agent/src/core/settings/settings-nycode-schema.ts \
+     --path packages/coding-agent/src/extensions/headless-lean/index.ts \
+     --path packages/coding-agent/src/extensions/headless-lean/prompt.ts \
+     --path packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs \
+     --path packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-lifecycle.test.ts \
+     --path packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-quota.test.ts \
+     --path packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts \
+     --path packages/coding-agent/test/e2e/settings/harness.e2e.test.ts \
+     --path packages/coding-agent/test/examples/extensions/rendering/tool-renderer-examples.test.ts \
+     --path packages/coding-agent/test/extensions/headless-lean/parity.test.ts \
+     --path packages/coding-agent/test/extensions/lsp/v2/lsp-v2.test.ts \
+     --path packages/coding-agent/test/modes/rpc/rpc-client/bidirectional-protocol.test.ts \
+     -m 'feat(coding-agent): the headless check also cleans up what it created, by name' \
+     --trailer 'Assisted-by: nycode:claude-opus-5-5' \
+     --title 'feat(coding-agent): the headless check also cleans up what it created, by name' \
+     --body-file /home/marcio/.local/state/bench/goal18-tools/pr-hn8-body.md \
+     --check 'deps=nice -n 19 ionice -c3 npm ci --ignore-scripts --no-audit --no-fund' \
+     --check 'hydrate=nice -n 19 npm run hydrate:model-data' \
+     --check 'model-data=nice -n 19 npm run check:model-data' \
+     --check 'verify-full=env TMPDIR=/tmp nice -n 5 bash scripts/harness/repo/verify-all.sh full' \
+     --main-checkout /home/marcio/source/nycode --timeout-min 50 --budget-min 49 \
+     > /tmp/goal18/lanes/ship-hn8c/ship.out 2>&1 &
+
+   Read ship.out every few minutes (short sleeps, under 30 s each, or one `tail`) until its last JSON line. Expected
+   ok true with PR 662. Refusal or conflict: stop needs_sonnet with the reason. A failing gate check: stop
+   `blocked` with its name and the FAIL lines; never retry, skip or --no-verify.
+
+2. bash /home/marcio/.local/state/bench/goal18-tools/pr-body-set.sh /home/marcio/source/nycode-h-n8 \
+     /home/marcio/.local/state/bench/goal18-tools/pr-hn8-body.md --with-verify-log
+
+3. Read-only: `gh pr view <N> --repo marcioazam/Nycode --json number,title,headRefOid,state`.
+
+Never merge. Never touch other worktrees (/home/marcio/source/nycode-h-n3, nycode-h-n8, nycode-h-n9,
+nycode-h-n10, nycode-h-n11, nycode-h-n12, nycode-h-n1b, nycode-ab-*, nycode-bench-g18). Never touch the
+bench-pr timer, any systemd unit, Docker or bench process. Never read `~/.nycode/agent/multi-accounts.json`,
+credentials or any `pre-dry-run.txt`.
+
+Handback (compact): step 1's last JSON line (no e-mail), PR number and head SHA, step 2's result, then
+`status: <complete|blocked|needs_sonnet|incomplete> - <reason>`.

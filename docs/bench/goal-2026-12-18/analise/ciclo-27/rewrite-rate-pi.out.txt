@@ -1,0 +1,9 @@
+arm pi-vanilla: pause since the previous request of the same model: requests, rewritten (rate), tokens, US$
+      0-30    s:  1782    0 ( 0.00%)        0 US$ 0.000
+     30-120   s:   193    0 ( 0.00%)        0 US$ 0.000
+    120-240   s:    67    0 ( 0.00%)        0 US$ 0.000
+    240-300   s:    12    0 ( 0.00%)        0 US$ 0.000
+    300-600   s:    19   15 (78.95%)    84733 US$ 0.203
+    600-1800  s:    11    8 (72.73%)    43817 US$ 0.105
+   1800-inf   s:     5    2 (40.00%)    32923 US$ 0.079
+  rewritten with the entry alive (task, pause, previous prompt, read, written):

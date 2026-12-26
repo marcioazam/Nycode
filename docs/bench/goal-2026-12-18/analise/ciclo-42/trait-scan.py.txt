@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Cycle 42 (2026-12-23; read-only, exploratory, decides nothing): which traits of a stored Nycode run of TB 2.1 go with failure INSIDE the same task?
+For each trait and task: failures among the runs that have it against the failure rate of the runs of that task that do not. `excess` is the sum over the
+tasks of (failures with it - runs with it x rate without it), as points of TB (each task weighs 1/81): what would be gained if the trait were the cause
+and a mechanism removed it. A task counts only when both groups have at least 3 runs. Many traits are read at once, so a high line is a lead to read,
+not a finding. Numbers only. Usage: trait-scan.py <calls.jsonl> [--by-task trait]"""
+
+import argparse
+import json
+import math
+import re
+from collections import defaultdict
+
+SEC = re.compile(r"feal|7z|filter-js|vulnerable|model-extraction|password|sanitize|^sec-|fix-code-vuln|crack")
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--by-task", default="")
+a = ap.parse_args()
+
+runs: dict[int, dict] = {}
+with open(a.calls, encoding="utf-8") as f:
+    for line in f:
+        c = json.loads(line)
+        r = runs.setdefault(c["r"], {"task": c["task"], "ok": c["ok"], "end": c["end"], "calls": []})
+        r["calls"].append((c["i"], c["name"], (c["args"] or {}).get("command") or "", bool(c["err"]), c["ms"] or 0, c["out"] or "", c["t"], c["pending"]))
+runs = {k: r for k, r in runs.items() if "answer" in r["end"]}  # a run cut by the deadline is another problem
+for r in runs.values():
+    r["calls"].sort()
+
+WRITE = re.compile(r"(?:^|[\s;&|])(?:cat|tee)\s*(?:<<|>)|<<\s*['\"]?\w+|(?:^|[^0-9&>])>{1,2}\s*[^&\s]|\bsed\s+-i|\bmv\b|\bcp\b")
+RUN = re.compile(r"\b(?:python3?|node|bash|sh|make|gcc|g\+\+|cargo|go|java|perl|ruby|Rscript|pytest|npm|curl|sqlite3|\./)\b|\./")
+BAD = re.compile(r"\b(?:error|failed|failure|traceback|exception|mismatch|assert|not ok|cannot|invalid)\b", re.I)
+WARN = re.compile(r"\bwarn(?:ing)?\b", re.I)
+
+
+def traits(r: dict) -> dict[str, bool]:
+    cs = [c for c in r["calls"] if c[1] == "bash"]
+    if not cs:
+        return {}
+    cmds, outs, errs = [c[2] for c in cs], [c[5] for c in cs], [c[3] for c in cs]
+    last3 = " ".join(cmds[-3:])
+    text = "\n".join(outs)
+    n = len(cs)
+    first = cmds[0]
+    writes = [i for i, x in enumerate(cmds) if WRITE.search(x)]
+    execs = [i for i, x in enumerate(cmds) if RUN.search(x)]
+    reads = sum(1 for x in cmds if re.match(r"\s*(?:cd [^;&]+&&\s*)?(?:cat|ls|head|find|file|sed -n|grep|wc|pwd)\b", x))
+    return {
+        "last command failed": errs[-1],
+        "last output has a word of failure": bool(BAD.search(outs[-1][-3000:])),
+        "last output has a warning": bool(WARN.search(outs[-1][-3000:])),
+        "any warning in the outputs": bool(WARN.search(text)),
+        "last command only looks": bool(re.match(r"\s*(?:cd [^;&]+&&\s*)?(?:cat|ls|head|tail|file|wc|stat)\b", cmds[-1])) and not RUN.search(cmds[-1]),
+        "last command writes and runs nothing": bool(WRITE.search(cmds[-1])) and not RUN.search(cmds[-1]),
+        "last command removes files": bool(re.search(r"\brm\b", cmds[-1])),
+        "no rm in the run": not any(re.search(r"\brm\b", x) for x in cmds),
+        "errors hidden in the last 3": bool(re.search(r"2>\s*/dev/null|\|\|\s*true", last3)),
+        "errors hidden anywhere": any(re.search(r"2>\s*/dev/null|\|\|\s*true", x) for x in cmds),
+        "output cut by head or tail in the last": bool(re.search(r"\|\s*(?:head|tail)\b", cmds[-1])),
+        "3 commands or less": n <= 3,
+        "4 to 7 commands": 4 <= n <= 7,
+        "8 to 15 commands": 8 <= n <= 15,
+        "more than 25 commands": n > 25,
+        "one command failed": any(errs),
+        "a third of the commands failed": sum(errs) * 3 >= n,
+        "two failures in a row": any(x and y for x, y in zip(errs, errs[1:], strict=False)),
+        "a command not found": bool(re.search(r"command not found|: not found", text)),
+        "a module not found": "ModuleNotFoundError" in text,
+        "a traceback": "Traceback (most recent call last)" in text,
+        "a crash or kill": bool(re.search(r"Segmentation fault|core dumped|\bKilled\b|MemoryError|exit code 1(?:37|39)", text)),
+        "a time limit": bool(re.search(r"timed out|exit code 124|Terminated", text)),
+        "own test file": any(re.search(r"\btest_\w+|/tmp/\w*test", x) for x in cmds),
+        "compares (diff, cmp, assert)": any(re.search(r"\bdiff\b|\bcmp\b|\bassert\b", x) for x in cmds),
+        "nothing compared, 4 or more commands": n >= 4 and not any(re.search(r"\bdiff\b|\bcmp\b|\bassert\b|==", x) for x in cmds),
+        "nothing ran after the last write": bool(writes) and (not execs or execs[-1] < writes[-1]),
+        "sleeps 10 s or more": any(int(m) >= 10 for x in cmds for m in re.findall(r"\bsleep\s+(\d+)", x)),
+        "leaves something in the background": any(re.search(r"&\s*(?:$|\n|echo|sleep)|\bnohup\b|\bsetsid\b", x) for x in cmds),
+        "installs with apt": any(re.search(r"\bapt(?:-get)?\s+(?:-\S+\s+)*install", x) for x in cmds),
+        "installs with pip": any(re.search(r"\bpip3?\s+install|uv pip install", x) for x in cmds),
+        "a version pinned by hand": any(re.search(r"pip3?\s+install[^\n;|&]*==", x) for x in cmds),
+        "searches the web (curl or wget)": any(re.search(r"\b(?:curl|wget)\s+[^\n]*https?://(?!localhost|127)", x) for x in cmds),
+        "first command reads no file": not re.search(r"\b(?:cat|head|sed -n|less|grep|file|xxd|strings)\b", first),
+        "reads half of the time or more": reads * 2 >= n,
+        "whole run in under 60 s of tools": sum(c[4] for c in cs) < 60_000,
+        "changed a file of the task (sed -i, patch)": any(re.search(r"\bsed\s+-i|\bpatch\b", x) for x in cmds),
+        "git commit": any("git commit" in x for x in cmds),
+        "random seed set": any(re.search(r"\bseed\b", x) for x in cmds),
+        "approximate answer (round, tolerance)": any(re.search(r"\bround\(|1e-\d|tolerance|isclose", x) for x in cmds),
+        "rewrote one file 3 times or more": any(sum(1 for x in cmds if re.search(rf">\s*{re.escape(p)}\b", x)) >= 3 for p in
+                                               {m for x in cmds for m in re.findall(r">\s*(/[\w./-]{4,80})", x)}),
+        "long last output (4,000 characters or more)": len(outs[-1]) >= 4000,
+        "empty last output": outs[-1].strip() in ("", "(no output)"),
+        "two calls or more in one message": len({c[6] for c in cs}) < n,
+    }  # fmt: skip
+
+
+table: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0, 0, 0]))  # trait -> task -> n1 f1 n0 f0
+for r in runs.values():
+    for k, v in traits(r).items():
+        c = table[k][r["task"]]
+        c[0 if v else 2] += 1
+        c[1 if v else 3] += not r["ok"]
+rows = []
+for k, by in table.items():
+    excess = var = 0.0
+    n1 = f1 = tasks = 0
+    for t, (a1, b1, a0, b0) in by.items():
+        if a1 < 3 or a0 < 3:
+            continue
+        tasks += 1
+        n1, f1 = n1 + a1, f1 + b1
+        n, m = a1 + a0, b1 + b0
+        excess += (b1 - a1 * b0 / a0) / n / 81 * 100
+        e = a1 * m / n
+        var += a1 * a0 * m * (n - m) / n / n / (n - 1)
+        by[t].append(b1 - e)
+    diff = sum(c[4] for c in by.values() if len(c) > 4)
+    rows.append((excess, k, tasks, n1, f1, diff / math.sqrt(var) if var > 0 else 0.0))
+print(f"runs that end with an answer: {len(runs)}\n")
+print("| trait | tasks | runs with it | fail | excess, points of TB | z (Mantel-Haenszel) |\n|---|---|---|---|---|---|")
+for e, k, tasks, n1, f1, z in sorted(rows, reverse=True):
+    print(f"| {k} | {tasks} | {n1} | {f1} | {e:+.2f} | {z:+.1f} |")
+if a.by_task:
+    print(f"\n{a.by_task}, by task (with: failures/runs; without: failures/runs):")
+    for t, c in sorted(table[a.by_task].items(), key=lambda x: -(x[1][4] if len(x[1]) > 4 else 0)):
+        if len(c) > 4 and abs(c[4]) >= 0.8:
+            print(f"  {'(security)' if SEC.search(t) else t}: {c[1]}/{c[0]} with, {c[3]}/{c[2]} without")

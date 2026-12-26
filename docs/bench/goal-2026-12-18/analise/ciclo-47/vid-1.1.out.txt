@@ -1,0 +1,29 @@
+made g18c46:video-processing
+video-processing h8 #1: reward=0.0 turns=5 cost=0.0341 wall=67.2 stop=end_turn err=None
+video-processing h8 #0: reward=0.0 turns=5 cost=0.0369 wall=75.2 stop=end_turn err=None
+video-processing oth2 #0: reward=0.0 turns=5 cost=0.0375 wall=75.5 stop=end_turn err=None
+video-processing oth2 #1: reward=1.0 turns=6 cost=0.0411 wall=75.5 stop=end_turn err=None
+video-processing h8 #3: reward=0.0 turns=5 cost=0.0343 wall=35.0 stop=end_turn err=None
+video-processing oth2 #3: reward=1.0 turns=5 cost=0.0384 wall=36.5 stop=end_turn err=None
+video-processing h8 #2: reward=1.0 turns=7 cost=0.051 wall=47.0 stop=end_turn err=None
+video-processing oth2 #2: reward=1.0 turns=6 cost=0.0529 wall=44.8 stop=end_turn err=None
+video-processing h8 #4: reward=0.0 turns=5 cost=0.0316 wall=32.6 stop=end_turn err=None
+video-processing oth2 #4: reward=1.0 turns=6 cost=0.0537 wall=45.1 stop=end_turn err=None
+video-processing h8 #5: reward=0.0 turns=6 cost=0.0451 wall=43.5 stop=end_turn err=None
+video-processing oth2 #5: reward=0.0 turns=9 cost=0.064 wall=60.8 stop=end_turn err=None
+video-processing #7: under 4 GB available, not run
+video-processing #8: under 4 GB available, not run
+video-processing #8: under 4 GB available, not run
+video-processing #9: under 4 GB available, not run
+video-processing #9: under 4 GB available, not run
+video-processing #10: under 4 GB available, not run
+video-processing #10: under 4 GB available, not run
+video-processing #11: under 4 GB available, not run
+video-processing #11: under 4 GB available, not run
+video-processing h8 #6: reward=0.0 turns=5 cost=0.0316 wall=43.4 stop=end_turn err=None
+video-processing oth2 #6: reward=1.0 turns=6 cost=0.0515 wall=57.2 stop=end_turn err=None
+video-processing h8 #7: reward=1.0 turns=7 cost=0.0506 wall=53.4 stop=end_turn err=None
+task                                                    h8                            oth2
+video-processing              2/8   US$ 0.0394  5.6m   34s    5/7   US$ 0.0484  6.1m   37s
+h8: 2/8, US$ 0.32 (0.0394 a run), errors 0
+oth2: 5/7, US$ 0.34 (0.0484 a run), errors 0

@@ -1,0 +1,20 @@
+{
+  "suite": "ab_hn28",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 2,
+  "tasks": [
+    "terminal-bench/mteb-leaderboard",
+    "terminal-bench/sparql-university"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/mteb-leaderboard": "mteb",
+    "terminal-bench/sparql-university": "sparql"
+  },
+  "image_digests": {
+    "terminal-bench/mteb-leaderboard": "alexgshaw/mteb-leaderboard@sha256:ddb76d0c81320e5fa091f0029ed2d7ca318316d812f0494d79b5890dcb081644",
+    "terminal-bench/sparql-university": "alexgshaw/sparql-university@sha256:92fa4304e51167f9fb4466144eba33ef9272a7df0ac1cab9fc3986bccd1ab708"
+  }
+}

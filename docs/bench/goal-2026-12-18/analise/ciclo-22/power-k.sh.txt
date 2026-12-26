@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Cycle 22: exploratory power (decides nothing, no decision-log line) of the TB part of criterion (a) for larger k and
+# smaller gains than the cycle 9 tables, with the cycle 9 tool unchanged. Niced and pinned to cores 22-23 (an A/B runs).
+# Usage: power-k.sh
+set -euo pipefail
+S=$HOME/.local/state/bench
+T=$S/goal18-tools
+OUT=$T/research/cycle22
+cd /tmp
+nice -n 19 taskset -c 22,23 python3 "$T/research/cycle9/power-design.py" \
+  --wt /home/marcio/source/nycode-bench-g18 \
+  --tb "$S/g18-round-i-tb21-7423f7fe2fa2" --int "$S/g18-round-i-int-7423f7fe2fa2" \
+  --only-tb --sims 300 --boot 500 --ks-tb 8,12,16,20,24 --tb-deltas 0.015,0.02,0.025,0.03 >"$OUT/power-k.out" 2>&1
+echo "exit $?"

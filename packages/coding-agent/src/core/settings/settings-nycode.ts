@@ -79,13 +79,19 @@ export interface NycodeSettings {
 			tools: "lean" | "all";
 			floor: boolean;
 			parity: boolean;
+			verify: boolean;
 			missingTool: boolean;
+			leftRunning: boolean;
+			longRun: boolean;
+			regressionTest: boolean;
 			ponytail: HeadlessPonytailSetting;
 		};
 		/** "auto" means on in interactive sessions only. */
 		prefixCache1h: boolean | "auto";
 		autoResume: boolean;
 		completionGate: boolean;
+		verifyReminder: boolean;
+		typedResultCheck: boolean;
 		instructionFiles: InstructionFilesSetting;
 	};
 	subagent: { respawn: boolean };
@@ -350,11 +356,25 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 				tools: pick(TOOLS, env.NYCODE_HEADLESS_TOOLS, h?.headless?.tools, d.harness.headless.tools),
 				floor: pick(BOOLEAN, env.NYCODE_HEADLESS_FLOOR, h?.headless?.floor, d.harness.headless.floor),
 				parity: pick(BOOLEAN, env.NYCODE_HEADLESS_PARITY, h?.headless?.parity, d.harness.headless.parity),
+				verify: pick(BOOLEAN, env.NYCODE_HEADLESS_VERIFY, h?.headless?.verify, d.harness.headless.verify),
 				missingTool: pick(
 					BOOLEAN,
 					env.NYCODE_HEADLESS_MISSING_TOOL,
 					h?.headless?.missingTool,
 					d.harness.headless.missingTool,
+				),
+				leftRunning: pick(
+					BOOLEAN,
+					env.NYCODE_HEADLESS_LEFT_RUNNING,
+					h?.headless?.leftRunning,
+					d.harness.headless.leftRunning,
+				),
+				longRun: pick(BOOLEAN, env.NYCODE_HEADLESS_LONG_RUN, h?.headless?.longRun, d.harness.headless.longRun),
+				regressionTest: pick(
+					BOOLEAN,
+					env.NYCODE_HEADLESS_REGRESSION_TEST,
+					h?.headless?.regressionTest,
+					d.harness.headless.regressionTest,
 				),
 				ponytail: pick(
 					HEADLESS_PONYTAIL,
@@ -366,6 +386,13 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 			prefixCache1h: pick(AUTO, env.NYCODE_PREFIX_CACHE_1H, h?.prefixCache1h, d.harness.prefixCache1h),
 			autoResume: pick(BOOLEAN, env.NYCODE_AUTO_RESUME, h?.autoResume, d.harness.autoResume),
 			completionGate: pick(BOOLEAN, env.NYCODE_COMPLETION_GATE, h?.completionGate, d.harness.completionGate),
+			verifyReminder: pick(BOOLEAN, env.NYCODE_VERIFY_REMINDER, h?.verifyReminder, d.harness.verifyReminder),
+			typedResultCheck: pick(
+				BOOLEAN,
+				env.NYCODE_TYPED_RESULT_CHECK,
+				h?.typedResultCheck,
+				d.harness.typedResultCheck,
+			),
 			instructionFiles: pick(
 				INSTRUCTION_FILES,
 				env.NYCODE_INSTRUCTION_FILES,

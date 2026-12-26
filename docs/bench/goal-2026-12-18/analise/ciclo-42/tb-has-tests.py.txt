@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Cycle 42 (H-N22, correction 1): in which Terminal-Bench 2.1 images the project of the session (the image's WORKDIR, or its git root) has a file that the
+rule calls a test. No task text, no solution; prints task names and the first match only. Usage: tb-has-tests.py [file for the names]"""
+import json, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+SRC = (Path.home() / "source/nycode-h-n21/packages/coding-agent/src/extensions/_shared/project/test-files.ts").read_text()  # the rule of the product
+rx = lambda name, flags=0: re.compile(re.search(rf"const {name} =\s*/(.+)/i?;", SRC)[1], flags)  # noqa: E731
+NAME, DIR, CODE = rx("TEST_NAME"), rx("TEST_DIR", re.I), rx("CODE", re.I)
+SKIPPED = set(re.search(r'"(node_modules [^"]+)"', SRC)[1].split(" "))
+
+
+def is_test(path: str) -> bool:
+    *dirs, name = path.split("/")
+    return not any(d.startswith(".") or d in SKIPPED for d in dirs) and bool(NAME.search(name) or (any(DIR.match(d) for d in dirs) and CODE.search(name)))
+
+
+SEC = re.compile(r"feal|7z|filter-js|vulnerable|model-extraction|password|sanitize|^sec-|fix-code-vuln|crack")
+import tomllib
+images = {}
+for t in sorted((Path.home() / ".cache/harbor/tasks/packages/terminal-bench").iterdir()):
+    for d in t.iterdir():
+        f = d / "task.toml"
+        if f.is_file():
+            images[t.name] = tomllib.loads(f.read_text()).get("environment", {}).get("docker_image")
+have = set(subprocess.run(["docker", "images", "--format", "{{.Repository}}:{{.Tag}}"], capture_output=True, text=True).stdout.split())
+cmd = 'w=$(pwd); r=$w; d=$w; while [ "$d" != / ] && [ -n "$d" ]; do [ -e "$d/.git" ] && { r=$d; break; }; d=$(dirname "$d"); done; echo "$w $r"; cd "$r"; [ "$r" = / ] || find . -maxdepth 8 -type f 2>/dev/null | head -n 20000'
+def one(item):
+    name, image = item
+    if not image or image not in have: return name, None, [], 0
+    p = subprocess.run(["docker", "run", "--rm", "--network", "none", "--cpuset-cpus=6-11,18-23", "--entrypoint", "", image, "sh", "-c", cmd], capture_output=True, text=True, timeout=120)
+    first, *files = p.stdout.splitlines() or [""]
+    files = [f[2:] for f in files]
+    return name, first, [f for f in files if is_test(f)], len(files)
+with ThreadPoolExecutor(3) as ex: rows = list(ex.map(one, images.items()))
+yes = [r for r in rows if r[2]]; none = [r for r in rows if r[1] is None]
+if len(sys.argv) > 1: Path(sys.argv[1]).write_text(",".join(r[0] for r in yes) + "\n")  # the names, for quote-emu.py
+print(f"{len(rows)} tasks, {len(none)} without a local image, {len(yes)} with a test file")
+for i, (n, w, f, k) in enumerate(yes): print("  ", f"(security {i})" if SEC.search(n) else n, w, len(f), "" if SEC.search(n) else f[0], "of", k)
+print("workdirs:", {w: sum(1 for r in rows if r[1] == w) for w in sorted({r[1] for r in rows if r[1]})})

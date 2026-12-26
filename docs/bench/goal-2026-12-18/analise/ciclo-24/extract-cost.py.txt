@@ -1,0 +1,54 @@
+"""Cycle 24, exploratory (read-only): cost and time split of every stored Pi-format run of one task, finished and timed
+out apart: US$ per run, seconds in calls that run the slow program before and after the first OMP_ variable, calls,
+assistant messages. The running A/B dirs are skipped. Usage: extract-cost.py <task> <regex of the slow program>"""
+
+import json
+import re
+import statistics
+import sys
+from collections import defaultdict
+from importlib import util
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+
+
+def load(name: str, file: str):
+    spec = util.spec_from_file_location(name, here / file)
+    assert spec and spec.loader
+    mod = util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+sc, cv = load("sc", "slow-calls.py"), load("cv", "cpu-view.py")
+
+
+def main() -> None:
+    task, slow = sys.argv[1], re.compile(sys.argv[2])
+    groups = defaultdict(list)
+    for round_, arm, kind, _, r in cv.rows(task):
+        if kind == "cc":
+            continue
+        cs = sc.calls(Path(str(r.get("trial_dir") or "")).expanduser())
+        if not cs:
+            continue
+        first = next((i for i, c in enumerate(cs) if cv.OMP.search(c["cmd"])), len(cs))
+        before = sum(c["s"] for c in cs[:first] if slow.search(c["cmd"]))
+        after = sum(c["s"] for c in cs[first:] if slow.search(c["cmd"]))
+        late = "AgentTimeoutError" in str(r.get("error"))
+        row = {"usd": r.get("cost_usd") or 0.0, "before": before, "after": after, "n": len(cs), "wall": r["wall_s"],
+               "ok": bool(r["passed"]), "bash": sum(c["s"] for c in cs)}  # fmt: skip
+        groups[kind, "late" if late else "ended"].append(row)
+        print(f"{round_[:32]:32} {arm[:22]:22} r{r['rep']} {'pass' if row['ok'] else 'FAIL'} "
+              f"{'late ' if late else 'ended'} US$ {row['usd']:.3f} wall {row['wall']:5.0f} bash {row['bash']:5.0f} "
+              f"slow before OMP_ {before:5.0f} after {after:5.0f} calls {row['n']:3}")  # fmt: skip
+    for (kind, how), rows in sorted(groups.items()):
+        m = {k: statistics.mean(x[k] for x in rows) for k in ("usd", "before", "after", "n", "wall", "bash")}
+        print(f"{kind} {how}: {len(rows)} runs, {sum(x['ok'] for x in rows)} pass; mean US$ {m['usd']:.3f}, wall "
+              f"{m['wall']:.0f} s, bash {m['bash']:.0f} s, slow before OMP_ {m['before']:.0f} s, after "
+              f"{m['after']:.0f} s, {m['n']:.0f} calls")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

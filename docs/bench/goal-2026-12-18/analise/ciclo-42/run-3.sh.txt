@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Cycle 42, screen 3: `ft2` against `h8` on the six cases outside the bench and the other 34 internal tasks.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+internal=$(find ../cycle38/internal/tasks -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -vxE 'plan-people-store-v2|multi-timekit' | sort | paste -sd, -)
+nice -n 10 python3 quote-emu.py --label heldout-3 --n 6 --dir "$PWD/heldout" --arms h8,ft2 --jobs 5 >heldout-3.out 2>&1
+nice -n 10 python3 quote-emu.py --label internal-3 --n 2 --tasks "$internal" --arms h8,ft2 --jobs 5 >internal-3.out 2>&1
+for f in heldout-3 internal-3; do
+  echo "== $f"
+  sed -n '/^task  /,$p' "$f.out"
+done

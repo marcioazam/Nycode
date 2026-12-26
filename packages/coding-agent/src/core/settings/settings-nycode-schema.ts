@@ -104,11 +104,27 @@ const HarnessSettingsSchema = Type.Object({
 			),
 			floor: flag("Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.", true),
 			parity: flag(
-				"Top-level headless runs drop the mcp_servers, ponytail and headless prompt sections, two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
+				"Top-level headless runs drop the mcp_servers and ponytail prompt sections, all of the headless one but its verification sentence (see verify), two rules lines, all but the two safety lines of the working contract, the web_fetch tool and the pages and allow_large parameters of read. NYCODE_HEADLESS_PARITY takes precedence.",
+				true,
+			),
+			verify: flag(
+				"Under parity, keep the headless prompt section with its verification sentence only (check the result against the request line by line; where no test is involved, with each rule copied above its assertion; for a past date in the request, go back to that date) instead of dropping the section. NYCODE_HEADLESS_VERIFY takes precedence.",
 				true,
 			),
 			missingTool: flag(
 				"In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
+				true,
+			),
+			leftRunning: flag(
+				"In top-level headless runs, when a bash call leaves a process running with a relative path to a file that the request names by its absolute path, send a reminder after the tool result to start it with the path of the request (Linux). NYCODE_HEADLESS_LEFT_RUNNING takes precedence.",
+				true,
+			),
+			longRun: flag(
+				"In top-level headless runs, a bash command that the model bounded with the shell's `timeout N`, N over 120 s, gives the turn back after 120 s and goes on in the background. NYCODE_HEADLESS_LONG_RUN takes precedence.",
+				true,
+			),
+			regressionTest: flag(
+				"In a project where a test file is found, top-level headless runs add a working-contract rule: when the task asks for a fix of a failing test or a reported bug, also add a new test that fails without the fix. NYCODE_HEADLESS_REGRESSION_TEST takes precedence.",
 				true,
 			),
 			ponytail: Type.Optional(
@@ -130,6 +146,14 @@ const HarnessSettingsSchema = Type.Object({
 	autoResume: flag("Resume a turn cut short by a transient failure. NYCODE_AUTO_RESUME takes precedence.", true),
 	completionGate: flag(
 		"Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
+		true,
+	),
+	verifyReminder: flag(
+		"In a top-level headless run, ask once before the final answer for a check against the task's requirements, with the files the run created. NYCODE_VERIFY_REMINDER takes precedence.",
+		true,
+	),
+	typedResultCheck: flag(
+		"In a top-level headless run that typed its result into a file and ran no program, ask once before the final answer to work it out again with a program. NYCODE_TYPED_RESULT_CHECK takes precedence.",
 		true,
 	),
 	instructionFiles: Type.Optional(

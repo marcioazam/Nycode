@@ -1,0 +1,31 @@
+"""Cycle 27 (read-only): `usage` entries of the stored sessions by source, kind and task, with their cost."""
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+seen: dict[int, tuple[str, str, str]] = {}
+for line in open("/tmp/goal18/c27/calls.jsonl", encoding="utf-8"):
+    c = json.loads(line)
+    if c["r"] not in seen:
+        seen[c["r"]] = (c["src"], c["task"], c["trial"])
+tab: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0, 0.0])
+tasks: dict[tuple[str, str], set[str]] = defaultdict(set)
+sample = None
+for src, task, trial in seen.values():
+    for f in Path(trial, "agent").glob("**/sessions/**/*.jsonl"):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            if '"type":"usage"' not in x:
+                continue
+            e = json.loads(x)
+            if e.get("type") != "usage":
+                continue
+            k = (src, str(e.get("kind")))
+            tab[k][0] += 1
+            tab[k][1] += float(((e.get("usage") or {}).get("cost") or {}).get("total") or 0)
+            tasks[k].add(task)
+            if e.get("kind") == "web_fetch" and sample is None:
+                sample = {a: b for a, b in e.items() if a != "id"}
+for k, (n, usd) in sorted(tab.items()):
+    print(f"{k[0]:44} {k[1]:12} {n:4.0f}  US$ {usd:.4f}  tasks {len(tasks[k])}: {sorted(tasks[k])[:6]}")
+print(sample)

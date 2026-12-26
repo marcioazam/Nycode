@@ -1,0 +1,54 @@
+"""Cycle 27 (read-only, exploratory): does the machine load change the outcome of the tasks of the H-N8, H-N9 and H-N10 A/Bs?
+Stored Nycode runs are split by their round: rounds without the load gate (goal11-tb21-h7, goal11-tb21-r3, goal11-final 98d8b53)
+and rounds that started behind wait-quiet.sh (goal11-final 5b6cf97, g18-round-i, g18-diag-d2, g18-ab-hn4). Per task: passes, agent
+timeouts and the time the tools took. Nothing of the running or future A/Bs is read (g18-ab-hn6 is left out as well).
+Usage: load-effect.py <calls.jsonl> <task>..."""
+
+import json
+import statistics as st
+import sys
+from collections import defaultdict
+
+runs: dict[int, dict] = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    if c["src"].startswith("g18-ab-hn6"):
+        continue
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": int(c["ok"]), "end": c["end"], "src": c["src"], "ms": 0, "pend": False})
+    r["ms"] += c["ms"] or 0
+    r["pend"] = r["pend"] or bool(c.get("pending"))
+LOADED = ("goal11-tb21-h7", "goal11-tb21-r3", "goal11-final-tb21-98d8b53")
+QUIET = ("goal11-final-tb21-5b6cf97", "g18-round-i", "g18-diag-d2", "g18-ab-hn4")
+
+
+def group(src: str) -> str:
+    if src.startswith(LOADED):
+        return "loaded"
+    if src.startswith(QUIET):
+        return "gated"
+    return "other"
+
+
+tab: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+for r in runs.values():
+    tab[r["task"]][group(r["src"])].append(r)
+want = sys.argv[2:] or sorted(tab)
+tot = defaultdict(lambda: [0, 0, 0])
+print(f"{'task':32} | loaded: pass, cut runs, tool s median/max | gated: same | other")
+for t in want:
+    cells = []
+    for g in ("loaded", "gated", "other"):
+        xs = tab[t][g]
+        if not xs:
+            cells.append("-".ljust(30))
+            continue
+        cut = sum(r["end"] != "answer" for r in xs)
+        s = [r["ms"] / 1000 for r in xs]
+        ok = sum(r["ok"] for r in xs)
+        tot[g][0] += ok
+        tot[g][1] += len(xs)
+        tot[g][2] += cut
+        cells.append(f"{ok}/{len(xs)} cut {cut} {st.median(s):.0f}/{max(s):.0f} s".ljust(30))
+    print(f"{t:32} | " + " | ".join(cells))
+for g, (ok, n, cut) in tot.items():
+    print(g, f"{ok}/{n} = {ok / n:.3f}, cut {cut}")

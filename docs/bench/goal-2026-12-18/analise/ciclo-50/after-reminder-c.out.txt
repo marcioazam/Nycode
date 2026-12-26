@@ -1,0 +1,21 @@
+task                               runs reminded worked after   passed: worked / only looked / not reminded
+build-pmars                           4        3            3   2/3  0/0  1/1
+build-pov-ray                         4        4            4   4/4  0/0  0/0
+crack-7z-hash                         4        4            1   1/1  3/3  0/0
+financial-document-processor          4        4            0   0/0  4/4  0/0
+fix-ocaml-gc                          4        4            4   4/4  0/0  0/0
+gcode-to-text                         4        4            0   0/0  4/4  0/0
+gpt2-codegolf                         4        4            4   2/4  0/0  0/0
+largest-eigenval                      4        2            2   2/2  0/0  2/2
+llm-inference-batching-scheduler      4        2            2   2/2  0/0  2/2
+mailman                               4        4            4   4/4  0/0  0/0
+make-mips-interpreter                 4        4            4   4/4  0/0  0/0
+merge-diff-arc-agi-task               4        4            4   4/4  0/0  0/0
+overfull-hbox                         4        4            4   4/4  0/0  0/0
+password-recovery                     4        3            1   1/1  2/2  1/1
+path-tracing                          4        4            4   4/4  0/0  0/0
+path-tracing-reverse                  4        2            2   2/2  0/0  2/2
+schemelike-metacircular-eval          4        2            2   2/2  0/0  2/2
+vulnerable-secret                     4        4            4   4/4  0/0  0/0
+winning-avg-corewars                  4        2            2   2/2  0/0  2/2
+{'runs': 76, 'reminded': 64, 'worked': 51}

@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read e8ce249045c99ea08d490efcdf93c8930f430a27989746f453e82019ec62dff1 /home/marcio/.local/state/bench/g18-ab-hn9-b066953292f8/arms/nycode-cpu-limit-off/runs.jsonl
+read 36482f611788fc965fe9d0b67a0828b40ffa3b01e34e3e76143b8d91b1c93c02 /home/marcio/.local/state/bench/g18-ab-hn9-b066953292f8/arms/nycode/runs.jsonl
+H-N9: 8 TB tasks, 80 + 80 runs; extra outside them: none; own: extract-moves-from-video, feal-linear-cryptanalysis
+{"name": "H-N9", "pr": 664, "delta_acc_tb": 0.011111, "cost_per_run_ratio": 1.069932, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 1.036, IC90 [0.931; 1.145], extra -0.382 last calls; registered (no extra outside) 1.070
+internal suites: not measured, 1.0 assumed

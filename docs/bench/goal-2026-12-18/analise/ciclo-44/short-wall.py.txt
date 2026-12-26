@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Cycle 44, zero tokens: where the short Terminal-Bench tasks of round (i) lose time against Pi. Tasks are binned by the geometric mean of the two arms (binning
+by one of them favours it). Per run, from the session log of both arms (same format): time from the first to the last entry, model calls, output tokens, time of
+the tools (sum of the gaps between a call and its result), and what is left outside the session (start and end of the process). Usage: short-wall.py [max s]"""
+
+import json
+import math
+import statistics as st
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+R = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms"
+SKIP = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret", "feal-differential-cryptanalysis"}
+TOP = float(sys.argv[1]) if len(sys.argv) > 1 else 45
+when = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()  # noqa: E731
+
+
+def facts(trial: Path) -> dict | None:
+    logs = sorted((trial / "agent").rglob("sessions/**/*.jsonl"))
+    if not logs:
+        return None
+    first = last = pending = None
+    calls = out = 0
+    tools = 0.0
+    for line in logs[0].open(errors="replace"):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        t = when(e["timestamp"]) if isinstance(e.get("timestamp"), str) else None
+        if t is None:
+            continue
+        first, last = first or t, t
+        m = e.get("message") or {}
+        if m.get("role") == "assistant":
+            calls += 1
+            out += (m.get("usage") or {}).get("output", 0)
+            pending = t
+        elif m.get("role") == "toolResult" and pending:
+            tools += t - pending
+            pending = t
+    return {"session": last - first, "calls": calls, "out": out, "tools": tools} if first else None
+
+
+data: dict = {a: defaultdict(list) for a in ("nycode", "pi-vanilla")}
+for arm, by in data.items():
+    for line in (R / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        if r.get("wall_s") and r["wall_s"] < 8000 and r.get("trial_dir"):
+            f = facts(Path(r["trial_dir"]))
+            if f:
+                by[r["task_id"].split("/")[-1]].append({**f, "wall": r["wall_s"], "outside": r["wall_s"] - f["session"]})
+rows = []
+for t in data["nycode"]:
+    if t in SKIP or t not in data["pi-vanilla"]:
+        continue
+    med = {a: {k: st.median(x[k] for x in data[a][t]) for k in ("wall", "session", "calls", "out", "tools", "outside")} for a in data}
+    if math.sqrt(med["nycode"]["wall"] * med["pi-vanilla"]["wall"]) < TOP:
+        rows.append(med)
+print(f"{len(rows)} tasks under {TOP:.0f} s; medians over the tasks, Nycode, Pi, and the median of the differences")
+for k in ("wall", "outside", "session", "tools", "calls", "out"):
+    a, b = [r["nycode"][k] for r in rows], [r["pi-vanilla"][k] for r in rows]
+    print(f"  {k:8} {st.median(a):8.1f} {st.median(b):8.1f} {st.median(x - y for x, y in zip(a, b)):+8.2f}")
+model = [(r["nycode"]["session"] - r["nycode"]["tools"], r["pi-vanilla"]["session"] - r["pi-vanilla"]["tools"], r) for r in rows]
+print(f"  model time per call: Nycode {st.median(x / max(1, r['nycode']['calls']) for x, _, r in model):.2f} s, Pi {st.median(y / max(1, r['pi-vanilla']['calls']) for _, y, r in model):.2f} s")
+print(f"  geometric ratio of the wall {math.exp(st.mean(math.log(r['nycode']['wall'] / r['pi-vanilla']['wall']) for r in rows)):.3f}, of the output tokens "
+      f"{math.exp(st.mean(math.log(max(1, r['nycode']['out']) / max(1, r['pi-vanilla']['out'])) for r in rows)):.3f}, of the calls "
+      f"{math.exp(st.mean(math.log(r['nycode']['calls'] / r['pi-vanilla']['calls']) for r in rows)):.3f}")  # fmt: skip

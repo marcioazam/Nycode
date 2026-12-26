@@ -1,0 +1,36 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): which programs and Python modules the stored Nycode TB 2.1 runs found
+missing (`X: command not found`, `No module named 'X'`), by number of runs and of tasks. Names only.
+Usage: missing-names.py <calls.jsonl> [--min-tasks 2]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+
+MIN = int(sys.argv[sys.argv.index("--min-tasks") + 1]) if "--min-tasks" in sys.argv else 2
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"No module named '?([A-Za-z0-9_]+)")
+runs: dict[str, set[int]] = defaultdict(set)
+tasks: dict[str, set[str]] = defaultdict(set)
+n = set()
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    n.add(c["r"])
+    for x in (c["out"] or "").split("\n"):
+        if "not found" in x:
+            m = CMD.search(x)
+            name = m.group(1).split("/")[-1] if m else None
+        elif "No module named" in x:
+            m = MOD.search(x)
+            name = "py:" + m.group(1) if m else None
+        else:
+            continue
+        if name:
+            runs[name].add(c["r"])
+            tasks[name].add(c["task"])
+print(f"{len(n)} runs")
+for kind, sel in (("programs", lambda k: not k.startswith("py:")), ("python modules", lambda k: k.startswith("py:"))):
+    print(f"== {kind} missing in {MIN}+ tasks: runs / tasks")
+    for k in sorted(filter(sel, runs), key=lambda k: (-len(tasks[k]), -len(runs[k]))):
+        if len(tasks[k]) >= MIN:
+            print(f"  {k:22} {len(runs[k]):5d} {len(tasks[k]):3d}")

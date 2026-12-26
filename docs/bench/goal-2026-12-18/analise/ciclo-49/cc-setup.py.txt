@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost: how long the install of each agent takes in round (i), and the spread (the logs of the install are read for the names of its steps only). Usage: cc-setup.py"""
+
+import json
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+RI = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+t = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()  # noqa: E731
+by = defaultdict(list)
+for f in RI.glob("arms/*/harbor/**/result.json"):
+    d = json.loads(f.read_text() or "{}")
+    s = d.get("agent_setup") or {}
+    if s.get("finished_at"):
+        by[f.relative_to(RI / "arms").parts[0]].append((t(s["finished_at"]) - t(s["started_at"]), f.parent))
+for arm, xs in by.items():
+    v = sorted(x for x, _ in xs)
+    print(f"{arm:12} {len(v)} installs: median {v[len(v) // 2]:.0f} s, p10 {v[len(v) // 10]:.0f}, p90 {v[9 * len(v) // 10]:.0f}, max {v[-1]:.0f}")
+slow = sorted(by["cc-vanilla"], key=lambda x: x[0])[len(by["cc-vanilla"]) // 2][1]
+for p in sorted((slow / "agent").glob("setup*/**/*"))[:12]:
+    print("  ", p.relative_to(slow), p.stat().st_size if p.is_file() else "")
+print("   phases logged:", [p.name for p in sorted((slow / "agent").iterdir())][:15])

@@ -1,0 +1,68 @@
+window-max h8 #0: reward=1.65 turns=3 cost=0.0155 wall=15.5 stop=end_turn err=None
+close-pairs best #0: reward=1.001 turns=4 cost=0.0223 wall=29.6 stop=end_turn err=None
+close-pairs h8 #0: reward=0.995 turns=3 cost=0.0136 wall=17.6 stop=end_turn err=None
+top-words h8 #0: reward=1.038 turns=3 cost=0.0168 wall=16.8 stop=end_turn err=None
+window-max best #0: reward=1.487 turns=5 cost=0.0387 wall=51.9 stop=end_turn err=None
+top-words best #0: reward=1.017 turns=4 cost=0.0303 wall=27.4 stop=end_turn err=None
+prime-list best #0: reward=2.899 turns=4 cost=0.0206 wall=19.1 stop=end_turn err=None
+prime-list h8 #0: reward=3.341 turns=3 cost=0.0126 wall=14.0 stop=end_turn err=None
+close-pairs h8 #1: reward=0.892 turns=3 cost=0.0108 wall=10.9 stop=end_turn err=None
+window-max h8 #1: reward=1.875 turns=3 cost=0.0197 wall=14.4 stop=end_turn err=None
+close-pairs best #1: reward=0.911 turns=3 cost=0.0149 wall=14.0 stop=end_turn err=None
+window-max best #1: reward=1.694 turns=5 cost=0.0304 wall=30.6 stop=end_turn err=None
+top-words best #1: reward=0.965 turns=3 cost=0.0205 wall=15.7 stop=end_turn err=None
+top-words h8 #1: reward=0.926 turns=3 cost=0.014 wall=13.7 stop=end_turn err=None
+prime-list h8 #1: reward=2.947 turns=4 cost=0.0221 wall=18.0 stop=end_turn err=None
+prime-list best #1: reward=3.098 turns=4 cost=0.019 wall=17.5 stop=end_turn err=None
+window-max h8 #2: reward=1.545 turns=3 cost=0.0154 wall=13.3 stop=end_turn err=None
+close-pairs h8 #2: reward=1.017 turns=3 cost=0.0092 wall=11.3 stop=end_turn err=None
+close-pairs best #2: reward=0.94 turns=4 cost=0.0203 wall=17.9 stop=end_turn err=None
+window-max best #2: reward=1.893 turns=4 cost=0.0312 wall=23.1 stop=end_turn err=None
+top-words h8 #2: reward=1.004 turns=3 cost=0.0159 wall=13.6 stop=end_turn err=None
+prime-list best #2: reward=2.912 turns=4 cost=0.0207 wall=15.4 stop=end_turn err=None
+top-words best #2: reward=1.032 turns=4 cost=0.0284 wall=20.7 stop=end_turn err=None
+prime-list h8 #2: reward=2.786 turns=3 cost=0.0132 wall=10.6 stop=end_turn err=None
+window-max h8 #3: reward=1.804 turns=3 cost=0.015 wall=11.9 stop=end_turn err=None
+close-pairs h8 #3: reward=0.611 turns=3 cost=0.0105 wall=10.4 stop=end_turn err=None
+close-pairs best #3: reward=1.112 turns=4 cost=0.0232 wall=21.3 stop=end_turn err=None
+top-words h8 #3: reward=0.961 turns=3 cost=0.0156 wall=17.4 stop=end_turn err=None
+prime-list h8 #3: reward=2.164 turns=4 cost=0.0179 wall=15.2 stop=end_turn err=None
+top-words best #3: reward=1.012 turns=4 cost=0.027 wall=23.6 stop=end_turn err=None
+prime-list best #3: reward=3.019 turns=4 cost=0.0214 wall=18.2 stop=end_turn err=None
+window-max h8 #4: reward=1.788 turns=3 cost=0.0184 wall=14.2 stop=end_turn err=None
+close-pairs best #4: reward=0.948 turns=4 cost=0.0219 wall=21.0 stop=end_turn err=None
+close-pairs h8 #4: reward=0.916 turns=3 cost=0.0106 wall=9.8 stop=end_turn err=None
+top-words h8 #4: reward=0.982 turns=3 cost=0.0164 wall=14.5 stop=end_turn err=None
+window-max best #3: reward=1.794 turns=4 cost=0.0347 wall=114.5 stop=end_turn err=None
+prime-list h8 #4: reward=2.143 turns=3 cost=0.0138 wall=11.6 stop=end_turn err=None
+prime-list best #4: reward=3.266 turns=4 cost=0.0224 wall=19.3 stop=end_turn err=None
+top-words best #4: reward=1.245 turns=7 cost=0.045 wall=34.8 stop=end_turn err=None
+window-max h8 #5: reward=1.805 turns=3 cost=0.0178 wall=13.9 stop=end_turn err=None
+close-pairs h8 #5: reward=0.573 turns=3 cost=0.0106 wall=11.3 stop=end_turn err=None
+window-max best #4: reward=1.824 turns=4 cost=0.0265 wall=109.7 stop=end_turn err=None
+window-max best #5: reward=1.498 turns=6 cost=0.0318 wall=40.0 stop=end_turn err=None
+top-words h8 #5: reward=1.023 turns=3 cost=0.0173 wall=16.7 stop=end_turn err=None
+top-words best #5: reward=1.053 turns=3 cost=0.0194 wall=17.1 stop=end_turn err=None
+prime-list best #5: reward=2.865 turns=3 cost=0.015 wall=15.2 stop=end_turn err=None
+prime-list h8 #5: reward=2.037 turns=3 cost=0.0138 wall=14.3 stop=end_turn err=None
+close-pairs best #5: reward=0.0 turns=4 cost=0.0217 wall=320.4 stop=end_turn err=None
+Traceback (most recent call last):
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle46/tb-emu.py", line 74, in <module>
+    qe.HERE = HERE
+                 ^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle42/quote-emu.py", line 178, in main
+    list(ex.map(one, plan))
+    ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 445, in result
+    self._condition.wait(timeout)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/threading.py", line 369, in wait
+    waiter.acquire()
+    ~~~~~~~~~~~~~~^^
+KeyboardInterrupt

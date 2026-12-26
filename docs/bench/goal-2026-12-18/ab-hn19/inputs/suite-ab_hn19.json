@@ -1,0 +1,23 @@
+{
+  "suite": "ab_hn19",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 3,
+  "tasks": [
+    "terminal-bench/chess-best-move",
+    "terminal-bench/constraints-scheduling",
+    "terminal-bench/torch-tensor-parallelism"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/chess-best-move": "chess",
+    "terminal-bench/constraints-scheduling": "constraints",
+    "terminal-bench/torch-tensor-parallelism": "torch"
+  },
+  "image_digests": {
+    "terminal-bench/chess-best-move": "alexgshaw/chess-best-move@sha256:bb447f94d9e2a8ed879f85c85a514b213b7418f9fe11fd7b2428a0b0e436e647",
+    "terminal-bench/constraints-scheduling": "alexgshaw/constraints-scheduling@sha256:567ce5a189f8d11ac461790876e934cc7af38391baf89a78f95f4dafc1fec3b0",
+    "terminal-bench/torch-tensor-parallelism": "alexgshaw/torch-tensor-parallelism@sha256:c50ac169e11465f41b49749fe87e4487f24d31a0c39c0906cd3242cc5499c690"
+  }
+}

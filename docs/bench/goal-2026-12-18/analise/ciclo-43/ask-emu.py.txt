@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Cycle 43: ../cycle42/quote-emu.py with one more sentence, `h8c`, and its output here. Same options, and `--cwd`: the project is at the path that the
+internal runner gives it, /tmp/bench-<case>-<8 letters>, in the container and in the request, instead of /app."""
+
+import hashlib
+import importlib.util
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("quote_emu", HERE.parent / "cycle42/quote-emu.py")
+assert spec and spec.loader
+qe = importlib.util.module_from_spec(spec)
+sys.modules["quote_emu"] = qe
+spec.loader.exec_module(qe)
+A = "Before the final reply, check the result against the request line by line: "
+assert qe.H8.startswith(A)
+qe.TEXTS["h8c"] = "If you changed files, check the result against the request line by line before the final reply: " + qe.H8.removeprefix(A)
+# `h8r`: the sentence of H-N8 plus the working-contract rule of H-N3r (#670), where its branch puts it: after the two safety lines of the contract
+_src = (Path.home() / "source/nycode-h-n3/packages/coding-agent/src/extensions/headless-lean/parity.ts").read_text()
+RULE = "".join(re.findall(r'"([^"]*)"', _src.split("export const REGRESSION_TEST_RULE =")[1].split('";\n')[0] + '"'))
+assert RULE.startswith("- When the task asks you to fix a failing test or a reported bug") and RULE.endswith("forbids changing other files.")
+qe.TEXTS["h8r"] = qe.H8
+qe.TEXTS["ft2r"], qe.TEXTS["ft4r"] = qe.TEXTS["ft2"], qe.TEXTS["ft4"]  # cycle 45
+qe.TEXTS["r"] = ""
+_template = qe.emu.template
+
+
+def with_rule(cfg: dict) -> tuple[dict, dict, list, list]:
+    params, headers, system, tools = _template(cfg)
+    if cfg["arm"] in ("h8r", "r", "ft2r", "ft4r"):
+        end = "\n</project_instructions>\n</project_context>"
+        assert sum(b["text"].count(end) for b in system) == 1
+        system = [{**b, "text": b["text"].replace(end, f"\n{RULE}{end}")} for b in system]
+    return params, headers, system, tools
+
+
+qe.emu.template = with_rule
+qe.HERE = HERE
+
+
+def place(case: str) -> str:
+    return f"/tmp/bench-{case}-{hashlib.md5(case.encode()).hexdigest()[:8]}"
+
+
+def product_cwd() -> None:
+    template, prepare = qe.emu.template, qe.be.prepare
+
+    def with_path(cfg: dict) -> tuple[dict, dict, list, list]:
+        params, headers, system, tools = template(cfg)
+        assert sum(b["text"].count("<cwd>\n/app\n</cwd>") for b in system) == 1
+        return params, headers, [{**b, "text": b["text"].replace("<cwd>\n/app\n</cwd>", f"<cwd>\n{place(cfg['task'])}\n</cwd>")} for b in system], tools
+
+    def prepared(*args) -> None:
+        prepare(*args)
+
+        class Placed(qe.emu.Box):  # type: ignore[name-defined,misc]
+            def __init__(self, task: dict):
+                super().__init__(task)
+                w = place(Path(task["environment"]["files"]).parents[1].name)
+                subprocess.run(["docker", "exec", "-w", "/", self.name, "bash", "-c", f"mkdir -p {w} && cp -a /app/. {w}/ && rm -r /app && ln -s {w} /app"],
+                               check=True, capture_output=True, timeout=60)  # fmt: skip
+                assert self.sh("pwd -P && git status --porcelain", 30)[1].strip() == w
+
+        qe.emu.Box = Placed
+
+    qe.emu.template, qe.be.prepare = with_path, prepared
+
+
+if __name__ == "__main__":
+    if "--cwd" in sys.argv:
+        sys.argv.remove("--cwd")
+        product_cwd()
+    sys.exit(qe.read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else qe.main())

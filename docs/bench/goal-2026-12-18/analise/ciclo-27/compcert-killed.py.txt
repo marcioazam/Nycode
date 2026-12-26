@@ -1,0 +1,23 @@
+"""compile-compcert: around each Killed line show the command and 3 lines of context."""
+import json, re
+from collections import defaultdict
+runs = defaultdict(list)
+for line in open("/tmp/goal18/c27/calls.jsonl"):
+    c = json.loads(line)
+    if c["task"] == "compile-compcert" and c["name"] == "bash":
+        runs[c["r"]].append(c)
+n = 0
+for r, cs in sorted(runs.items()):
+    cs.sort(key=lambda c: c["i"])
+    for k, c in enumerate(cs):
+        out = (c["out"] or "").split("\n")
+        hit = [i for i, l in enumerate(out) if re.search(r"(?:^|\s|:)Killed(?:\s|$)", l)]
+        if not hit: continue
+        n += 1
+        cmd = str((c["args"] or {}).get("command") or "")
+        print("=" * 20, r, c["src"][-45:], "call", k + 1, "of", len(cs), "ms", c["ms"], "timeout", (c["args"] or {}).get("timeout"))
+        print("CMD:", cmd[:300].replace("\n", " ⏎ "))
+        for i in hit[:2]:
+            for l in out[max(0, i - 4): i + 3]:
+                print("   |", l[:200])
+print(n)

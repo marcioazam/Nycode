@@ -1,0 +1,24 @@
+"""How often a stored Nycode TB bash call lists processes and its result shows the calling shell's own `bash -c` line.
+Usage: ps-noise.py <tokens.jsonl>"""
+import json, re, sys
+from collections import Counter
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+PS = re.compile(r"\bps\s+[-a]|\bpgrep\s+-\w*a|/proc/\S*cmdline")
+c = Counter(); chars = 0
+for line in open(sys.argv[1]):
+    r = json.loads(line); calls = {}
+    for m in messages(Path(r["trial"])):
+        if m.get("role") == "assistant":
+            for b in m["content"]:
+                if b.get("type") == "toolCall" and b["name"] == "bash": calls[b["id"]] = b["arguments"].get("command", "")
+        elif m.get("role") == "toolResult" and m.get("toolCallId") in calls:
+            cmd = calls[m["toolCallId"]]; c["bash"] += 1
+            if not PS.search(cmd): continue
+            c["lists processes"] += 1
+            text = "".join(b.get("text", "") for b in m["content"])
+            own = [x for x in text.split("\n") if re.search(r"bash -c\b", x)]
+            if re.search(r"(?<!\|)\|(?!\|)", cmd): c["lists processes, with a pipe"] += 1
+            if own: c["shows a bash -c line"] += 1; c["bash -c lines"] += len(own)
+print(dict(c))

@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Cycle 39: P(ADOTA) of the H-N1' A/B with make-doom-for-mips in R (5 tasks, k 16) and the whole end-of-run treatment, by simulation.
+Control = stored rates; treatment = control + e x reached failures in the four tasks of the reminder, and `doom` in make-doom-for-mips; guard of
+18 tasks x k 4 at 0.95 with a uniform harm d. Condition 1 (P(delta R > 0) >= 0.80, normal approximation of the bootstrap), condition 5 (net sum
+over the 23 tasks >= 0) and the guard veto (6 behind of 72); costs and internals taken as passed. Usage: hn1b-power-5.py [sims]"""
+
+import sys
+
+import numpy as np
+
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 40_000
+K, KG = 16, 4
+C = np.array([0.20, 0.24, 0.04, 0.26])  # raman-fitting, mteb-leaderboard, dna-insert, video-processing
+REACH = np.array([0.80, 0.60, 0.37, 0.15])
+DOOM = 5 / 42
+rng = np.random.default_rng(20270125)
+
+
+def adopts(e: float, doom: float, d: float) -> tuple[float, float]:
+    pc, pt = np.append(C, DOOM), np.append(C + e * REACH, doom)
+    c, t = rng.binomial(K, pc, (N, 5)) / K, rng.binomial(K, pt, (N, 5)) / K
+    delta = (t - c).mean(1)
+    se = np.sqrt(((t * (1 - t) + c * (1 - c)) / K).sum(1)) / 5
+    one = (delta > 0) & (delta >= 0.8416 * se)
+    gc, gt = rng.binomial(KG, 0.95, (N, 18)), rng.binomial(KG, 0.95 - d, (N, 18))
+    five = (t - c).sum(1) + (gt - gc).sum(1) / KG >= -1e-9
+    veto = gt.sum(1) <= gc.sum(1) - 6
+    return float((one & five & ~veto).mean()), float(one.mean())
+
+
+print("| conserto do lembrete (e) | `make-doom` com o tratamento | d = 0 | d = 0,03 | d = 0,05 |\n|---|---|---|---|---|")
+for e in (0.0, 0.10, 0.20, 0.30):
+    for doom in (DOOM, 0.40, 0.60, 0.85):
+        cells = [adopts(e, doom, d) for d in (0.0, 0.03, 0.05)]
+        print(f"| {e:.2f} | {doom:.2f} | {cells[0][0]:.2f} ({cells[0][1]:.2f}) | {cells[1][0]:.2f} | {cells[2][0]:.2f} |".replace(".", ","))

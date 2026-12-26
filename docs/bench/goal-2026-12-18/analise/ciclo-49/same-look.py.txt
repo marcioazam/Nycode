@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Does the second version of `testFilesOf` (after the code review of 2026-12-23) say the same as the first about every task of the bench? The first is the one of
+the A/B snapshot of H-N28 (git show 797db5808d). Internal tasks: the repository of each case; Terminal-Bench 2.1: the working directory of each local image, no
+network, one container at a time. Names of tasks only, no contents. Usage: same-look.py"""
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+H25 = Path.home() / "source/nycode-h-n25"
+REL = "packages/coding-agent/src/extensions/_shared/project"
+SUITES = Path.home() / "source/nycode-bench-g18/bench/suites"
+MAN = json.loads((Path.home() / "source/nycode-bench-g18/bench/tasks/tb21.json").read_text())
+work = Path(tempfile.mkdtemp(prefix="same-look."))
+for name in ("old", "new"):
+    (work / name).mkdir()
+    shutil.copy2(H25 / REL / "project-root.ts", work / name)
+(work / "old/test-files.ts").write_bytes(subprocess.run(["git", "show", f"797db5808d:{REL}/test-files.ts"], cwd=H25, capture_output=True, check=True).stdout)
+shutil.copy2(H25 / REL / "test-files.ts", work / "new")
+work.chmod(0o755)
+SEC = re.compile(r"feal|7z|filter-js|vulnerable|model-extraction|password|sanitize|^sec-|fix-code-vuln|crack|dna-")
+JS = "import * as a from '{0}/old/test-files.ts'; import * as b from '{0}/new/test-files.ts'; console.log('LOOK', a.testFilesOf(process.cwd()), b.testFilesOf(process.cwd()))"
+
+
+def said(out: str) -> tuple[str, str]:
+    m = re.search(r"^LOOK (\w+) (\w+)$", out, re.MULTILINE)
+    return (m[1], m[2]) if m else ("?", "?")
+
+
+got: dict[str, tuple[str, str]] = {}
+for case in sorted(SUITES.glob("*/*/case.json")):
+    repo = case.parent / "repo"
+    if not repo.is_dir():
+        continue
+    with tempfile.TemporaryDirectory(prefix="same-look-w.") as d:
+        w = Path(d) / "w"
+        shutil.copytree(repo, w, symlinks=True)
+        (w / ".git").mkdir(exist_ok=True)
+        p = subprocess.run([str(T18 / "node22/node"), "--input-type=module", "-e", JS.format(work)], cwd=w, capture_output=True, text=True, check=False)
+        got[f"int {case.parent.parent.name}/{case.parent.name}"] = said(p.stdout)
+for task, image in sorted((t, MAN["image_digests"][t]) for t in MAN["tasks"]):
+    p = subprocess.run(["docker", "run", "--rm", "--network", "none", "--cpuset-cpus=6-11,18-23", "--entrypoint", "", "-v", f"{T18 / 'node22'}:/n22:ro", "-v", f"{work}:/probe:ro",
+                        image, "/n22/node", "--input-type=module", "-e", JS.format("/probe")], capture_output=True, text=True, timeout=180, check=False)  # fmt: skip
+    got[f"tb {task}"] = said(p.stdout)
+for kind in ("int", "tb"):
+    rows = {k: v for k, v in got.items() if k.startswith(kind)}
+    count = lambda i: {x: sum(v[i] == x for v in rows.values()) for x in sorted({v[i] for v in rows.values()})}  # noqa: B023
+    print(f"{kind}: {len(rows)} tasks, first version {count(0)}, second {count(1)}")
+    for k, v in rows.items():
+        if v[0] != v[1]:
+            print("  changed:", "(security task)" if SEC.search(k) else k, v)
+shutil.rmtree(work)

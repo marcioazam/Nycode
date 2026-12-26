@@ -1,0 +1,22 @@
+"""custom-memory-heap-crash: how did each stored nycode run execute the release binary, and what did it learn?"""
+import json, re, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+rows=[json.loads(x) for x in open("/tmp/goal18/c26/tokens.jsonl")]
+v=[r for r in rows if r["task"]=="custom-memory-heap-crash"]
+v.sort(key=lambda r:(r["ok"], r["src"]))
+RUN=re.compile(r"\./release\b[^\n;&]*")
+for r in v:
+    cmds=[]; seen=""
+    for m in messages(Path(r["trial"])):
+        for b in m.get("content") or [] if not isinstance(m.get("content"), str) else []:
+            if b.get("type")=="toolCall" and b.get("name")=="bash":
+                c=b["arguments"].get("command","")
+                for x in RUN.finditer(c):
+                    tail=c[x.end():x.end()+14].replace("\n"," ")
+                    cmds.append((x.group(0).strip()+" «"+tail.strip()+"»")[:80])
+            if m.get("role")=="toolResult" and b.get("type")=="text":
+                t=b["text"]
+                if re.search(r"Segmentation fault|SIGSEGV|\b139\b|core dumped", t): seen="seen"
+    print("P" if r["ok"] else "f", r["src"].replace("goal11-","").replace("-7423f7fe2fa2",""), "|", seen or "NOT seen", "|", len(cmds), "runs |", " ## ".join(cmds[:5]))

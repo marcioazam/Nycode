@@ -1,0 +1,5 @@
+A/B of H-N7, treated arm, first 3 runs of 1 task(s): 3 records
+the tasks of the A/B (the rule)                      cc-vanilla  n 1 p 1.0 -> passa
+the tasks of the A/B (the rule)                      pi-vanilla  n 1 p 1.0 -> passa
+all ten tasks, that one from the A/B (information)   cc-vanilla  n 10 p 1.0 -> passa
+all ten tasks, that one from the A/B (information)   pi-vanilla  n 10 p 1.0 -> passa

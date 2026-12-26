@@ -1,0 +1,45 @@
+"""Parse dates written by people."""
+
+import datetime as _datetime
+import re
+
+__version__ = "2.0.0"
+
+_MONTHS = {
+    "en": "january february march april may june july august september october november december",
+    "pt": "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro",
+    "es": "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre",
+}
+_NUMBERS = re.compile(r"^\s*(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})(?:[T ]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*$")
+_WORDS = re.compile(r"^\s*(\d{1,2})(?:º|st|nd|rd|th)?(?:\s+de)?\s+([^\W\d]+)\.?,?(?:\s+de)?\s+(\d{4})\s*$")
+
+
+def parse(date_string, *, source, order="MDY", languages=None):
+    """Parse a date and return a ``datetime``, or ``None`` when the text is not a date.
+
+    :param date_string: the text of the date.
+    :param source: where the text came from, for the messages of the ``dateparser`` logger.
+    :param order: order of day, month and year in dates written only with numbers: ``"MDY"`` (default), ``"DMY"`` or ``"YMD"``.
+        Brazil, Portugal and most of Europe write the day first. A date that starts with four digits is always read as YMD.
+    :param languages: list of language codes for the names of the months (``"en"``, ``"es"``, ``"pt"``); all of them by default.
+    """
+    if order not in ("MDY", "DMY", "YMD"):
+        raise ValueError(f"unknown order: {order!r}")
+    if found := _NUMBERS.match(date_string):
+        a, b, c = (int(x) for x in found.group(1, 2, 3))
+        if len(found.group(1)) == 4:
+            order = "YMD"
+        year, month, day = {"YMD": (a, b, c), "MDY": (c, a, b), "DMY": (c, b, a)}[order]
+        year += 2000 if year < 100 else 0
+        time = [int(x or 0) for x in found.group(4, 5, 6)]
+    elif found := _WORDS.match(date_string.lower()):
+        day, name, year = int(found.group(1)), found.group(2), int(found.group(3))
+        names = [_MONTHS[code].split() for code in languages or _MONTHS]
+        month = next((m.index(x) + 1 for m in names for x in m if x == name or x[:3] == name), 0)
+        time = [0, 0, 0]
+    else:
+        return None
+    try:
+        return _datetime.datetime(year, month, day, *time)
+    except ValueError:
+        return None

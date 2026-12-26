@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Cycle 42: six cases outside the bench, each a small module with several rules and at least one that goes against the usual idiom of the language, so
+that code and check can repeat the same misreading. Written on 2026-12-23 before any run of them, in the format of ../cycle38/mk-internal.py.
+`--check` runs the hidden tests of every case against its oracle (all must pass) and against the misreading (at least one must fail).
+Usage: mk-heldout.py [--check]"""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "heldout"
+CASES: dict[str, dict] = {}
+CASES["path-parts"] = {
+    "ask": "Create the module pathparts.py with two functions. split(path) returns (folder, stem, ext): folder is what comes before the last '/' "
+    "('' when there is none); ext is what comes after the last dot of the file name, without the dot; a file name with no dot has ext '' and the "
+    "whole name as stem; a name whose only dot is its first character ('.bashrc') also has ext ''. join(folder, stem, ext) is the inverse: for any "
+    "path, join(*split(path)) == path, except that a trailing dot may be lost. An empty path raises ValueError.",
+    "oracle": {"pathparts.py": '''
+def split(path):
+    if not path:
+        raise ValueError("empty path")
+    head, sep, name = path.rpartition("/")
+    folder = head if sep else ""
+    if sep and not head:
+        folder = "/"
+    stem, dot, ext = name.rpartition(".")
+    if not dot or not stem:
+        return folder, name, ""
+    return folder, stem, ext
+
+
+def join(folder, stem, ext):
+    name = f"{stem}.{ext}" if ext else stem
+    if not folder:
+        return name
+    return folder + name if folder == "/" else f"{folder}/{name}"
+'''},
+    "wrong": ("    if not dot or not stem:\n        return folder, name, \"\"", "    if not dot or not stem:\n        return folder, \"\", name"),
+    "tests": '''
+import pytest
+from pathparts import join, split
+
+
+def test_usual():
+    assert split("docs/a.b.txt") == ("docs", "a.b", "txt")
+    assert split("a/b/c.py") == ("a/b", "c", "py")
+
+
+def test_no_dot():
+    assert split("README") == ("", "README", "")
+    assert split("etc/hosts") == ("etc", "hosts", "")
+
+
+def test_only_first_dot():
+    assert split("home/.bashrc") == ("home", ".bashrc", "")
+    assert split(".env.local") == ("", ".env", "local")
+
+
+def test_join():
+    for p in ("README", "a/b/c.py", "home/.bashrc", ".env.local", "x.tar.gz"):
+        assert join(*split(p)) == p
+
+
+def test_empty():
+    with pytest.raises(ValueError):
+        split("")
+''',
+}
+CASES["dono-projeto"] = {
+    "ask": "Crie o módulo chaves.py. le(texto) -> (dono, projeto): o texto é dividido na última barra ('org/time/site' -> dono 'org/time', projeto "
+    "'site'); texto sem barra é só o dono, com projeto ''; espaços nas pontas de cada parte saem; texto vazio, ou com o dono vazio ('/site'), -> "
+    "ValueError. escreve(dono, projeto) faz o caminho de volta, sem barra sobrando quando o projeto é ''. agrupa(textos) -> dict de dono para a lista "
+    "dos projetos dele em ordem alfabética, sem repetir; um dono que aparece sem projeto tem a lista vazia.",
+    "oracle": {"chaves.py": '''
+def le(texto):
+    antes, barra, depois = texto.rpartition("/")
+    dono, projeto = (antes, depois) if barra else (depois, "")
+    dono, projeto = dono.strip(), projeto.strip()
+    if not dono:
+        raise ValueError(texto)
+    return dono, projeto
+
+
+def escreve(dono, projeto):
+    return f"{dono}/{projeto}" if projeto else dono
+
+
+def agrupa(textos):
+    out = {}
+    for t in textos:
+        dono, projeto = le(t)
+        lista = out.setdefault(dono, set())
+        if projeto:
+            lista.add(projeto)
+    return {d: sorted(p) for d, p in out.items()}
+'''},
+    "wrong": ('(depois, "")', '("", depois)'),
+    "tests": '''
+import pytest
+from chaves import agrupa, escreve, le
+
+
+def test_ultima_barra():
+    assert le("org/time/site") == ("org/time", "site")
+    assert le(" org / site ") == ("org", "site")
+
+
+def test_sem_barra():
+    assert le("maria") == ("maria", "")
+
+
+def test_invalidos():
+    for t in ("", "/site", "   "):
+        with pytest.raises(ValueError):
+            le(t)
+
+
+def test_volta():
+    assert escreve("org/time", "site") == "org/time/site"
+    assert escreve("maria", "") == "maria"
+
+
+def test_agrupa():
+    assert agrupa(["org/b", "maria", "org/a", "org/b"]) == {"org": ["a", "b"], "maria": []}
+''',
+}
+CASES["host-port"] = {
+    "ask": "Write netaddr.py with parse(text) -> (host, port) and show(host, port) -> text. Rules: 'HOST:PORT' gives the port as an int; without a "
+    "port the port is None; an IPv6 address is written in brackets when it has a port ('[::1]:80' -> ('::1', 80)) and may come without them when it "
+    "has none ('::1' -> ('::1', None)); a port outside 1 to 65535 or with anything but digits raises ValueError, and so does an empty host. show does "
+    "the reverse and puts the brackets only when they are needed.",
+    "oracle": {"netaddr.py": '''
+def _port(s):
+    if not (s.isascii() and s.isdigit()) or not 1 <= int(s) <= 65535:
+        raise ValueError(s)
+    return int(s)
+
+
+def parse(text):
+    if text.startswith("["):
+        host, close, rest = text[1:].partition("]")
+        if not close or not host or (rest and not rest.startswith(":")):
+            raise ValueError(text)
+        return host, _port(rest[1:]) if rest else None
+    if text.count(":") > 1:
+        return text, None
+    host, colon, port = text.partition(":")
+    if not host:
+        raise ValueError(text)
+    return host, _port(port) if colon else None
+
+
+def show(host, port):
+    if port is None:
+        return host
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+'''},
+    "wrong": ("    if text.count(\":\") > 1:\n        return text, None\n", ""),
+    "tests": '''
+import pytest
+from netaddr import parse, show
+
+
+def test_parse():
+    assert parse("localhost:8080") == ("localhost", 8080)
+    assert parse("localhost") == ("localhost", None)
+    assert parse("[::1]:80") == ("::1", 80)
+    assert parse("::1") == ("::1", None)
+    assert parse("fe80::2:1") == ("fe80::2:1", None)
+
+
+def test_invalid():
+    for t in ("a:0", "a:65536", "a:x", "a:-1", "a:", ":80", ""):
+        with pytest.raises(ValueError):
+            parse(t)
+
+
+def test_show():
+    assert show("::1", 80) == "[::1]:80"
+    assert show("::1", None) == "::1"
+    assert show("a", 1) == "a:1"
+    assert show("a", None) == "a"
+''',
+}
+CASES["score-table"] = {
+    "ask": "Write table.py with standings(results) -> list of (position, name). results is a list of dicts {'name', 'points', 'finished_at'} "
+    "(finished_at is an ISO 8601 string, all in the same time zone). Most points first. Among equal points, the player who finished LAST comes first. "
+    "Players with equal points share the position, and the next one skips the shared places (1, 1, 3). A player listed twice counts once, with the "
+    "result of more points; if those are equal too, with the earlier finish. The input list is not changed.",
+    "oracle": {"table.py": '''
+def standings(results):
+    best = {}
+    for r in results:
+        old = best.get(r["name"])
+        if old is None or r["points"] > old["points"] or (r["points"] == old["points"] and r["finished_at"] < old["finished_at"]):
+            best[r["name"]] = r
+    rows = sorted(best.values(), key=lambda r: r["finished_at"], reverse=True)
+    rows.sort(key=lambda r: -r["points"])
+    out, pos, last = [], 0, None
+    for i, r in enumerate(rows, 1):
+        if r["points"] != last:
+            pos, last = i, r["points"]
+        out.append((pos, r["name"]))
+    return out
+'''},
+    "wrong": (", reverse=True)", ")"),
+    "tests": '''
+from table import standings
+
+
+def r(n, p, t):
+    return {"name": n, "points": p, "finished_at": f"2026-05-01T{t}:00"}
+
+
+def test_points_and_positions():
+    assert standings([r("a", 5, "10:00"), r("b", 9, "10:00")]) == [(1, "b"), (2, "a")]
+    assert standings([r("a", 9, "10:00"), r("b", 9, "11:00"), r("c", 1, "09:00")]) == [(1, "b"), (1, "a"), (3, "c")]
+
+
+def test_twice():
+    assert standings([r("a", 5, "10:00"), r("a", 7, "12:00"), r("b", 7, "11:00")]) == [(1, "a"), (1, "b")]
+    assert standings([r("a", 7, "12:00"), r("a", 7, "10:00"), r("b", 7, "11:00")]) == [(1, "b"), (1, "a")]
+
+
+def test_input_kept():
+    x = [r("a", 1, "10:00"), r("b", 2, "10:00")]
+    y = [dict(i) for i in x]
+    standings(x)
+    assert x == y
+
+
+def test_empty():
+    assert standings([]) == []
+''',
+}
+CASES["page-spec"] = {
+    "ask": "Write pages.py with expand(spec, total) -> list of page numbers of a document with `total` pages. The spec is a comma-separated list: 'N' is "
+    "one page; 'A-B' is from A to B, both included; 'A-' is from A to the last page; '-N' is the last N pages. Spaces around commas and dashes are "
+    "ignored. The pages come out in the order the spec gives them, each one only the first time it appears. A page outside 1 to total, a range that "
+    "goes down, '-0', an empty item or anything else raises ValueError.",
+    "oracle": {"pages.py": '''
+import re
+
+
+def expand(spec, total):
+    out = []
+    for item in spec.split(","):
+        m = re.fullmatch(r"\\s*(\\d*)\\s*(-?)\\s*(\\d*)\\s*", item, re.ASCII)
+        if not m or not (m[1] or m[3]) or (not m[2] and m[1] and m[3]):
+            raise ValueError(item)
+        a, dash, b = m.groups()
+        if not dash:
+            first = last = int(a or b)
+        elif a and b:
+            first, last = int(a), int(b)
+        elif a:
+            first, last = int(a), total
+        else:
+            first, last = total - int(b) + 1, total
+        if first < 1 or last > total or first > last:
+            raise ValueError(item)
+        out += [p for p in range(first, last + 1) if p not in out]
+    return out
+'''},
+    "wrong": ("first, last = total - int(b) + 1, total", "first, last = 1, int(b)"),
+    "tests": '''
+import pytest
+from pages import expand
+
+
+def test_items():
+    assert expand("2", 9) == [2]
+    assert expand("2-4", 9) == [2, 3, 4]
+    assert expand("7-", 9) == [7, 8, 9]
+    assert expand("-3", 9) == [7, 8, 9]
+
+
+def test_order_and_repeats():
+    assert expand("5, 1 - 3, 2-6", 9) == [5, 1, 2, 3, 4, 6]
+
+
+def test_invalid():
+    for s in ("0", "10", "4-2", "8-10", "-0", "-10", "", "1,,2", "a", "1-2-3", "-"):
+        with pytest.raises(ValueError):
+            expand(s, 9)
+''',
+}
+CASES["taxa-mensal"] = {
+    "ask": "Crie taxas.py com fatura(consumos, taxa_bp) -> dict. consumos é uma lista de (data 'AAAA-MM-DD', centavos); taxa_bp é a taxa em pontos-base "
+    "(250 = 2,5%). O resultado tem uma chave 'AAAA-MM' para cada mês entre o primeiro e o último da lista, também os sem consumo (com zeros), em ordem, "
+    "e o valor é {'total', 'taxa', 'estornos'} em centavos inteiros. Consumo negativo é estorno: não entra em total, entra em estornos com sinal "
+    "positivo. taxa é calculada sobre o total do mês, e meio centavo arredonda para baixo (2,5 centavos -> 2; 2,6 -> 3). Lista vazia -> {}. taxa_bp "
+    "negativa -> ValueError.",
+    "oracle": {"taxas.py": '''
+def fatura(consumos, taxa_bp):
+    if taxa_bp < 0:
+        raise ValueError(taxa_bp)
+    if not consumos:
+        return {}
+    meses = sorted(d[:7] for d, _ in consumos)
+    out, (ano, mes) = {}, map(int, meses[0].split("-"))
+    while f"{ano:04d}-{mes:02d}" <= meses[-1]:
+        out[f"{ano:04d}-{mes:02d}"] = {"total": 0, "taxa": 0, "estornos": 0}
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+    for d, c in consumos:
+        m = out[d[:7]]
+        if c < 0:
+            m["estornos"] += -c
+        else:
+            m["total"] += c
+    for m in out.values():
+        m["taxa"] = (m["total"] * taxa_bp + 4999) // 10000
+    return out
+'''},
+    "wrong": ("+ 4999)", "+ 5000)"),
+    "tests": '''
+import pytest
+from taxas import fatura
+
+
+def test_meses_e_estornos():
+    f = fatura([("2026-11-03", 1000), ("2027-01-10", 500), ("2026-11-20", -300)], 250)
+    assert list(f) == ["2026-11", "2026-12", "2027-01"]
+    assert f["2026-11"] == {"total": 1000, "taxa": 25, "estornos": 300}
+    assert f["2026-12"] == {"total": 0, "taxa": 0, "estornos": 0}
+
+
+def test_meio_centavo():
+    assert fatura([("2026-01-01", 100)], 250)["2026-01"]["taxa"] == 2
+    assert fatura([("2026-01-01", 104)], 250)["2026-01"]["taxa"] == 3
+    assert fatura([("2026-01-01", 140)], 250)["2026-01"]["taxa"] == 3
+    assert fatura([("2026-01-01", 141)], 250)["2026-01"]["taxa"] == 4
+
+
+def test_bordas():
+    assert fatura([], 250) == {}
+    assert fatura([("2026-01-01", 100)], 0)["2026-01"]["taxa"] == 0
+    with pytest.raises(ValueError):
+        fatura([("2026-01-01", 100)], -1)
+''',
+}
+
+
+def write() -> None:
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    for name, c in CASES.items():
+        d = OUT / name / "1"
+        (d / "files/app").mkdir(parents=True)
+        (d / "files/app/.gitignore").write_text("__pycache__/\n")
+        (d / "tests/hidden").mkdir(parents=True)
+        (d / "tests/hidden/test_case.py").write_text(c["tests"].lstrip())
+        (d / "instruction.md").write_text(c["ask"])
+        (d / "task.toml").write_text(f'''[verifier]
+timeout_sec = 300.0
+[agent]
+timeout_sec = 600.0
+[environment]
+docker_image = "g18c38:py313-pytest"
+cpus = 2
+memory_mb = 1024
+files = "{d / "files"}"
+''')
+        (d / "tests/test.sh").write_text(
+            "cd /app && rm -rf hidden && cp -r /tests/hidden hidden && if timeout 240 python3 -m pytest -q -p no:cacheprovider hidden; then "
+            "echo 1 >/logs/verifier/reward.txt; else echo 0 >/logs/verifier/reward.txt; fi\n"
+        )
+
+
+def check() -> int:
+    bad = 0
+    for name, c in CASES.items():
+        (file, code), (right, wrong) = next(iter(c["oracle"].items())), c["wrong"]
+        assert code.count(right) == 1, name
+        for kind, text in (("oracle", code), ("misreading", code.replace(right, wrong))):
+            with tempfile.TemporaryDirectory() as t:
+                (Path(t) / file).write_text(text)
+                (Path(t) / "test_case.py").write_text(c["tests"].lstrip())
+                p = subprocess.run(["docker", "run", "--rm", "--cpuset-cpus=6-11,18-23", "-e", "PYTHONDONTWRITEBYTECODE=1", "-v", f"{t}:/w", "-w", "/w", "g18c38:py313-pytest", "python3", "-m", "pytest",
+                                    "-q", "-p", "no:cacheprovider"], capture_output=True, text=True, timeout=120, check=False)  # fmt: skip
+            good = (p.returncode == 0) == (kind == "oracle")
+            bad += not good
+            print("ok  " if good else "FAIL", name, kind, p.stdout.strip().splitlines()[-1:])
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    write()
+    sys.exit(check() if "--check" in sys.argv else 0)

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Cycle 30, third probe: which other parts of the request cost time? Rules in 2026-12-22-ciclo-30-latencia-strict.md ("Terceira sonda"),
+written before. The base is Nycode's first request without the `strict` mark; every other arm changes one thing that Claude Code does
+differently:
+  no-eager    the tools without `eager_input_streaming`
+  omitted     thinking.display `omitted` instead of `summarized`
+  no-binding  no thinking.block_binding, and no beta for it
+  effort-top  the effort at the top of the request instead of in a message marker, and no beta for the marker
+  no-spare    without the deferred spare tool, and no beta for inline tools
+  thread      with `thread: {"type": "create"}`, and its beta, which the real client sends to api.anthropic.com and the captured request lacks
+A block = one Terminal-Bench instruction in the 7 arms, in an order drawn with SEED, requests GAP_S apart. Block 0 is not analyzed.
+Token: the bench's own (emu.token()), in memory, never printed. EMU_API sends to a local stub.
+Usage: lat3-probe.py <out.jsonl> [--blocks 60] [--gap 4] [--dry]      then: lat3-probe.py --read <out.jsonl>"""
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import statistics as st
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MODEL, SEED, N = "claude-sonnet-5-5", 20270101, 10_000
+spec = importlib.util.spec_from_file_location("c30_probe3", HERE / "lat-probe.py")
+assert spec and spec.loader
+one = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(one)
+ARMS = ("base", "no-eager", "omitted", "no-binding", "effort-top", "no-spare", "thread")
+
+
+def drop_beta(headers: dict, name: str) -> dict:
+    betas = headers["anthropic-beta"].split(",")
+    kept = [b for b in betas if not b.startswith(name)]
+    assert len(kept) == len(betas) - 1, (name, betas)
+    return {**headers, "anthropic-beta": ",".join(kept)}
+
+
+def variants() -> dict[str, tuple[dict, dict]]:
+    b, h = one.bodies()
+    base, head = b["ny-noflag"], h["ny-noflag"]
+    out = {"base": (base, head)}
+    out["no-eager"] = ({**base, "tools": [{k: v for k, v in t.items() if k != "eager_input_streaming"} for t in base["tools"]]}, head)
+    out["omitted"] = ({**base, "thinking": {**base["thinking"], "display": "omitted"}}, head)
+    thinking = {k: v for k, v in base["thinking"].items() if k != "block_binding"}
+    out["no-binding"] = ({**base, "thinking": thinking}, drop_beta(head, "thinking-binding-controls"))
+    marker = [m for m in base["messages"] if m["role"] == "system"]
+    assert len(marker) == 1 and marker[0]["content"] == [] and marker[0]["output_config"] == {"effort": "medium"}, marker
+    out["effort-top"] = ({**base, "messages": [m for m in base["messages"] if m["role"] != "system"], "output_config": {"effort": "medium"}},
+                         drop_beta(head, "mid-conversation-output-config"))  # fmt: skip
+    assert base["tools"][-1].get("defer_loading") is True
+    out["no-spare"] = ({**base, "tools": base["tools"][:-1]}, drop_beta(head, "inline-tools"))
+    out["thread"] = ({**base, "thread": {"type": "create"}}, {**head, "anthropic-beta": f"{head['anthropic-beta']},message-threads-2026-08-12"})
+    assert tuple(out) == ARMS
+    return out
+
+
+def ask_all(a: argparse.Namespace) -> int:
+    texts = {d.name: next(iter(sorted(d.glob("*/instruction.md")))).read_text().strip() for d in sorted(one.TASKS.iterdir())
+             if not any(x in d.name for x in one.LEFT_OUT) and list(d.glob("*/instruction.md"))}  # fmt: skip
+    rng = random.Random(SEED)
+    names = rng.sample(sorted(texts), len(texts))
+    plan = [(i, names[i % len(names)], rng.sample(ARMS, len(ARMS))) for i in range(a.blocks + 1)]
+    v = variants()
+    print(f"{a.blocks} blocks x {len(ARMS)} arms, {a.gap:.0f} s apart: {a.gap * len(ARMS) * (a.blocks + 1) / 60:.0f} min or more")
+    if a.dry:
+        return 0
+    done = {json.loads(x)["block"] for x in a.out.read_text().splitlines()} if a.out.is_file() else set()
+    tok, spent = one.emu.token(), 0.0
+    for block, task, order in plan:
+        if block in done:
+            continue
+        if not os.environ.get("EMU_API") and subprocess.run(["bash", str(one.T18 / "helpers/ab-measuring.sh")], check=False).returncode == 0:
+            print(f"a benchmark is measuring: stopped before block {block}")
+            return 5
+        row = {"block": block, "task": task, "order": order, "r": {}}
+        for arm in order:
+            t = time.time()
+            r = one.ask(one.request(v[arm][0], texts[task]), v[arm][1], tok)
+            spent += r["usd"]
+            row["r"][arm] = {k: r.get(k) for k in ("first_s", "start_s", "total_s", "read", "write", "input", "out", "model", "stop", "kinds")}
+            time.sleep(max(0.0, a.gap - (time.time() - t)))
+        with a.out.open("a") as f:
+            f.write(json.dumps(row) + "\n")
+    print(f"done; US$ {spent:.2f}")
+    return 0
+
+
+def read(p: Path) -> int:
+    rows = [json.loads(x) for x in p.read_text().splitlines()]
+    kept = [r["r"] for r in rows if r["block"] > 0 and all(x["model"] == MODEL and x["stop"] != "refusal" and x["first_s"] is not None for x in r["r"].values())]
+    print(f"{len(rows)} blocks asked, {len(kept)} read")
+    print(f"{'arm':11} first_s total_s |  read write input | output | base - arm to the first block: median [IC90], P(> 0) | whole answer minus 7.33 ms per token")
+    for arm in ARMS:
+        med = lambda k, arm=arm: st.median(b[arm][k] for b in kept)  # noqa: E731
+        cells = ""
+        if arm != "base":
+            for f in (lambda x: x["first_s"], lambda x: x["total_s"] - 0.00733 * x["out"]):
+                d = [f(b["base"]) - f(b[arm]) for b in kept]
+                rng = random.Random(SEED)
+                ms = sorted(st.median(rng.choices(d, k=len(d))) for _ in range(N))
+                cells += f" | {st.median(d):+.3f} s [{ms[int(0.05 * N)]:+.3f}; {ms[int(0.95 * N) - 1]:+.3f}] {sum(m > 0 for m in ms) / N:.3f}"
+        print(f"{arm:11} {med('first_s'):7.2f} {med('total_s'):7.2f} | {med('read'):5.0f} {med('write'):5.0f} {med('input'):5.0f} | {med('out'):6.0f}{cells}")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--read"] and len(sys.argv) == 3:
+        sys.exit(read(Path(sys.argv[2])))
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--blocks", type=int, default=60)
+    ap.add_argument("--gap", type=float, default=4.0)
+    ap.add_argument("--dry", action="store_true")
+    sys.exit(ask_all(ap.parse_args()))

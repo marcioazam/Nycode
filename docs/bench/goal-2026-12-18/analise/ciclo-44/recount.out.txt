@@ -1,0 +1,26 @@
+H-N10 TB: 6 tasks, treated 118/120, control 111/120, mean cost per task 0.0620 / 0.0619 = 1.0003
+    custom-memory-heap-crash: 20/20 against 13/20
+    pypi-server: 20/20 against 20/20
+    (security): 20/20 against 20/20
+H-N13 TB: 1 tasks, treated 19/20, control 0/20, mean cost per task 0.0188 / 0.0123 = 1.5229
+    mteb-retrieve: 19/20 against 0/20
+H-N8 TB: 11 tasks, treated 53/88, control 53/88, mean cost per task 0.0490 / 0.0502 = 0.9760
+    configure-git-webserver: 4/8 against 6/8
+    overfull-hbox: 8/8 against 6/8
+    polyglot-c-py: 8/8 against 6/8
+H-N8 internal: 50 tasks, treated 172/184, control 149/184, mean cost per task 0.0581 / 0.0508 = 1.1453
+    multi-timekit: 19/20 against 3/20
+    plan-people-store-v2: 13/20 against 5/20
+    plan-ask-merge-payments: 2/3 against 3/3
+H-N3r TB: 17 tasks, treated 101/136, control 98/136, mean cost per task 0.0477 / 0.0450 = 1.0601
+    chess-best-move: 4/8 against 0/8
+    db-wal-recovery: 6/8 against 8/8
+    overfull-hbox: 8/8 against 6/8
+H-N3r internal: 50 tasks, treated 154/157, control 143/157, mean cost per task 0.0542 / 0.0511 = 1.0598
+    beh-short-contract: 10/10 against 0/10
+    plan-people-store-v2: 3/3 against 2/3
+    (security): 3/3 against 3/3
+H-N19 TB: 3 tasks, treated 58/60, control 40/60, mean cost per task 0.0339 / 0.0219 = 1.5518
+    chess-best-move: 19/20 against 2/20
+    torch-tensor-parallelism: 19/20 against 18/20
+    constraints-scheduling: 20/20 against 20/20

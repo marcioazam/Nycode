@@ -1,0 +1,36 @@
+"""Efficiency of the waves of a finished sota round: per wave, span vs sum of the trial times / jobs. Usage: wave-eff.py <round> <jobs>"""
+
+import json
+import re
+import statistics as st
+import sys
+from datetime import datetime
+from pathlib import Path
+
+root, jobs = Path(sys.argv[1]), int(sys.argv[2])
+
+
+def ts(x: str) -> float:
+    return datetime.fromisoformat(x.replace("Z", "+00:00")).timestamp()
+
+
+w: dict[int, list[tuple[float, float]]] = {}
+for f in root.glob("arms/*/harbor/wave-*/*/result.json"):
+    d = json.loads(f.read_text())
+    if not (d.get("started_at") and d.get("finished_at")) or "task_name" not in d:
+        continue
+    n = int(re.match(r"wave-(\d+)-", f.parents[1].name)[1])
+    w.setdefault(n, []).append((ts(d["started_at"]), ts(d["finished_at"])))
+eff, spans, longest = [], [], []
+order = sorted(w)
+for n in order:
+    a, b = min(x for x, _ in w[n]), max(y for _, y in w[n])
+    work = sum(y - x for x, y in w[n])
+    eff.append(work / jobs / (b - a))
+    spans.append(b - a)
+    longest.append(max(y - x for x, y in w[n]))
+print(f"waves {len(w)}, trials per wave {st.fmean(len(v) for v in w.values()):.1f}")
+print(f"span mean {st.fmean(spans):.0f} s, longest trial mean {st.fmean(longest):.0f} s, efficiency (work/jobs/span) mean {st.fmean(eff):.2f}")
+gaps = [min(x for x, _ in w[b]) - max(y for _, y in w[a]) for a, b in zip(order, order[1:])]
+print("gap between waves (start of next - end of this): median", round(st.median(gaps)), "min", round(min(gaps)), "max", round(max(gaps)))
+print(f"whole: {(max(y for v in w.values() for _, y in v) - min(x for v in w.values() for x, _ in v)) / 3600:.2f} h; work/jobs {sum(y - x for v in w.values() for x, y in v) / jobs / 3600:.2f} h")

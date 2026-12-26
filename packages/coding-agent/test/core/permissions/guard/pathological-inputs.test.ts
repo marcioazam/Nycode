@@ -1,5 +1,6 @@
 // The permission engine reads text the model wrote: no input of the size limit may make it slow (no polynomial regular
-// expression, no quadratic loop). Each pathological 256 KB shape must be judged in a few seconds, in every mode.
+// expression, no quadratic loop). Each pathological 256 KB shape must be judged in a few seconds, in every mode: seconds of
+// processor, because the clock also counts what a loaded machine gives to others.
 import { describe, expect, it } from "vitest";
 import { decide } from "../../../../src/core/permissions/guard/decide.ts";
 
@@ -35,7 +36,7 @@ const SHAPES: Array<[string, string]> = [
 describe("pathological inputs of the size limit", () => {
 	for (const [name, text] of SHAPES) {
 		it.each([undefined, "default", "acceptEdits"])(`${name} (mode %s)`, (mode) => {
-			const start = Date.now();
+			const start = process.cpuUsage();
 			const verdict = decide({
 				tool: "Bash",
 				input: { command: text },
@@ -45,7 +46,8 @@ describe("pathological inputs of the size limit", () => {
 				mode,
 			});
 			expect(["allow", "ask", "deny"]).toContain(verdict.kind);
-			expect(Date.now() - start).toBeLessThan(8000);
+			const { user, system } = process.cpuUsage(start);
+			expect((user + system) / 1000).toBeLessThan(8000);
 		});
 	}
 

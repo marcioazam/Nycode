@@ -1,0 +1,39 @@
+window-max ft4 #0: reward=1.429 turns=3 cost=0.0178 wall=19.8 stop=end_turn err=None
+Traceback (most recent call last):
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle46/tb-emu.py", line 80, in <module>
+    sys.argv.append("--tb")
+         ^^^^^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle42/quote-emu.py", line 178, in main
+    list(ex.map(one, plan))
+    ~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 639, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 311, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/concurrent/futures/_base.py", line 395, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/usr/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle42/quote-emu.py", line 175, in one
+    emu.episode(job[0], {**job[1], "task": job[0]}, job[2], tok, out)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/emu/emu.py", line 424, in episode
+    params, headers, system, tools = template(cfg)
+                                     ~~~~~~~~^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle43/ask-emu.py", line 52, in with_path
+    params, headers, system, tools = template(cfg)
+                                     ~~~~~~~~^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle43/ask-emu.py", line 32, in with_rule
+    params, headers, system, tools = _template(cfg)
+                                     ~~~~~~~~~^^^^^
+  File "/home/marcio/.local/state/bench/goal18-tools/research/cycle42/quote-emu.py", line 90, in template
+    text = project_text(cfg["task"]) if name == "w1" else TEXTS[name]
+                                                          ~~~~~^^^^^^
+KeyError: 'ft4b'

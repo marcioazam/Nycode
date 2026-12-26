@@ -1,0 +1,9 @@
+close-pairs  ft4   scores 0.92 0.96 0.96 0.99 1.05 1.23  geo 1.01  wrong 0  US$ 0.0127  messages 3.0
+close-pairs  ft4b  scores 0.98 0.99 1.00 1.00 1.01 1.13  geo 1.02  wrong 0  US$ 0.0188  messages 3.8
+prime-list   ft4   scores 0.99 1.00 1.02 1.11 1.47 1.73  geo 1.19  wrong 0  US$ 0.0136  messages 3.2
+prime-list   ft4b  scores 2.68 2.94 2.96 3.05 3.15 3.28  geo 3.00  wrong 0  US$ 0.0235  messages 4.3
+top-words    ft4   scores 0.92 0.97 0.99 0.99 1.01 1.01  geo 0.98  wrong 0  US$ 0.0201  messages 3.2
+top-words    ft4b  scores 1.02 1.40 1.53 1.55 1.62 1.63  geo 1.44  wrong 0  US$ 0.0308  messages 4.7
+window-max   ft4   scores 0.99 1.43 1.56 1.63 1.71 1.72  geo 1.48  wrong 0  US$ 0.0158  messages 3.0
+window-max   ft4b  scores 1.57 1.60 1.76 1.83 1.83 1.83  geo 1.73  wrong 0  US$ 0.0318  messages 4.5
+geometric mean of ft4b / ft4: 1.444 (10th percentile 1.377, 90th 1.513); cost 1.69

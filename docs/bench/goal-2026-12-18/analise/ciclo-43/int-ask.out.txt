@@ -1,0 +1,9 @@
+exploratory: decides nothing
+ask 20/20 | cost x1.26 | half | cc acc 0.060  cc cps 1.000  pi acc 0.850  pi cps 1.000  (a) NI 0.03 0.000  (a) NI none 0.060
+ask 20/20 | cost x1.26 | face | cc acc 0.803  cc cps 1.000  pi acc 1.000  pi cps 1.000  (a) NI 0.03 0.123  (a) NI none 0.803
+ask 19/20 | cost x1.26 | half | cc acc 0.057  cc cps 1.000  pi acc 0.787  pi cps 1.000  (a) NI 0.03 0.000  (a) NI none 0.050
+ask 19/20 | cost x1.26 | face | cc acc 0.653  cc cps 1.000  pi acc 0.997  pi cps 1.000  (a) NI 0.03 0.063  (a) NI none 0.653
+ask 18/20 | cost x1.26 | half | cc acc 0.027  cc cps 1.000  pi acc 0.647  pi cps 1.000  (a) NI 0.03 0.000  (a) NI none 0.027
+ask 18/20 | cost x1.26 | face | cc acc 0.537  cc cps 1.000  pi acc 0.993  pi cps 1.000  (a) NI 0.03 0.020  (a) NI none 0.537
+ask 17/20 | cost x1.26 | half | cc acc 0.003  cc cps 1.000  pi acc 0.510  pi cps 1.000  (a) NI 0.03 0.000  (a) NI none 0.003
+ask 17/20 | cost x1.26 | face | cc acc 0.337  cc cps 1.000  pi acc 0.937  pi cps 1.000  (a) NI 0.03 0.000  (a) NI none 0.337

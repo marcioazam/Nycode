@@ -1,0 +1,24 @@
+== g18-diag-hn3-s9-54e547d8fe6b
+beh-coupled-modules: treatment 3410 control 3354 diff +56
+beh-effort-mix: treatment 3408 control 3350 diff +58
+beh-long-checklist: treatment 3398 control 3343 diff +55
+beh-long-context: treatment 3404 control 3348 diff +56
+beh-review-subtle: treatment 3419 control 3362 diff +57
+beh-short-contract: treatment 3359 control 3302 diff +57
+tasks 6; distinct diffs [(56, 2), (57, 2), (58, 1), (55, 1)]
+== g18-diag-hn3-s9-ec6a6754569b
+beh-coupled-modules: treatment 3434 control 3355 diff +79
+beh-effort-mix: treatment 3430 control 3351 diff +79
+beh-long-checklist: treatment 3422 control 3343 diff +79
+beh-long-context: treatment 3425 control 3348 diff +77
+beh-review-subtle: treatment 3442 control 3363 diff +79
+beh-short-contract: treatment 3380 control 3302 diff +78
+tasks 6; distinct diffs [(79, 4), (77, 1), (78, 1)]
+== g18-diag-hn3-s9-d01ba51dafe2
+beh-coupled-modules: treatment 3434 control 3354 diff +80
+beh-effort-mix: treatment 3429 control 3351 diff +78
+beh-long-checklist: treatment 3423 control 3343 diff +80
+beh-long-context: treatment 3426 control 3348 diff +78
+beh-review-subtle: treatment 3442 control 3362 diff +80
+beh-short-contract: treatment 3381 control 3302 diff +79
+tasks 6; distinct diffs [(80, 3), (78, 2), (79, 1)]

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Ad hoc 2026-12-21 cycle 7 (read-only): timeline of nycode trials of one TB task in round (i): per session entry the
+elapsed seconds since the first entry, the kind (assistant: output tokens and stream s; toolResult: tool name and
+seconds since the call) and, for bash calls, the timeout and the first 90 chars of the command. The tail after the
+last entry (to the 900 s agent timeout) is the pending call. Usage: timeline.py <TB dir> <task> [rep]"""
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+
+def ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+root, task = Path(sys.argv[1]), sys.argv[2]
+want = int(sys.argv[3]) if len(sys.argv) > 3 else None
+for line in (root / "arms/nycode/runs.jsonl").read_text().splitlines():
+    r = json.loads(line)
+    if not r["task_id"].endswith(task) or (want is not None and r["rep"] != want):
+        continue
+    print(f"== rep {r['rep']} passed {r['passed']} wall {r['wall_s']}")
+    t0, last_call = None, {}
+    for f in sorted((Path(r["trial_dir"]) / "agent/pi/sessions").glob("*.jsonl")):
+        for x in f.read_text(errors="replace").splitlines():
+            o = json.loads(x)
+            if o.get("type") != "message":
+                continue
+            t = ts(o["timestamp"])
+            t0 = t0 or t
+            m = o["message"]
+            if m.get("role") == "assistant":
+                u = m.get("usage") or {}
+                calls = [c for c in m.get("content") or [] if c.get("type") == "toolCall"]
+                desc = ""
+                for c in calls:
+                    a = c.get("arguments") or {}
+                    last_call[c.get("id")] = t
+                    desc += f" {c.get('name')}(to={a.get('timeout')}) {str(a.get('command') or a.get('path') or '')[:90]!r}"
+                print(f"{t - t0:7.1f} A out {u.get('output', 0):5} stream {(u.get('streamMs') or 0) / 1000:5.1f}s{desc}")
+            elif m.get("role") == "toolResult":
+                dt = t - last_call.get(m.get("toolCallId"), t)
+                print(f"{t - t0:7.1f} T {m.get('toolName')} {dt:6.1f}s err={m.get('isError')}")
+    print(f"   end of session at {t - t0:.1f}s")

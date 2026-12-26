@@ -1,0 +1,24 @@
+killed: no arm check
+killed: no tier check
+killed: no head check
+killed: no errors check
+killed: no verified check
+killed: no overlay check
+killed: no model check
+killed: no effort check
+killed: short sha allowed
+killed: limit 166
+killed: limit strict
+killed: spread 20
+killed: two tasks enough
+killed: ab: sign ignored
+killed: cut: sign ignored
+killed: negative tokens allowed
+killed: infinite tokens allowed
+killed: round (i) pin ignored
+killed: sides swapped
+killed: same arm allowed
+killed: 0 is False
+killed: linked runs.jsonl allowed
+killed: linked meta.json allowed
+23 of 23 killed

@@ -1,0 +1,23 @@
+plan-people-store-v2 h8 #1: reward=1.0 turns=3 cost=0.0321 wall=17.7 stop=end_turn err=None
+plan-people-store-v2 h8 #2: reward=1.0 turns=3 cost=0.0317 wall=19.5 stop=end_turn err=None
+plan-people-store-v2 h8 #3: reward=1.0 turns=3 cost=0.0347 wall=19.7 stop=end_turn err=None
+plan-people-store-v2 h8 #0: reward=0.0 turns=3 cost=0.0357 wall=22.3 stop=end_turn err=None
+plan-people-store-v2 h8 #4: reward=1.0 turns=3 cost=0.0299 wall=21.6 stop=end_turn err=None
+plan-people-store-v2 h8 #6: reward=0.0 turns=3 cost=0.032 wall=19.8 stop=end_turn err=None
+plan-people-store-v2 h8 #5: reward=1.0 turns=4 cost=0.0382 wall=21.6 stop=end_turn err=None
+plan-people-store-v2 h8 #7: reward=1.0 turns=4 cost=0.0386 wall=23.6 stop=end_turn err=None
+plan-people-store-v2 h8 #10: reward=1.0 turns=3 cost=0.0306 wall=18.6 stop=end_turn err=None
+plan-people-store-v2 h8 #9: reward=1.0 turns=3 cost=0.0325 wall=20.6 stop=end_turn err=None
+plan-people-store-v2 h8 #8: reward=1.0 turns=4 cost=0.039 wall=22.2 stop=end_turn err=None
+plan-people-store-v2 h8 #11: reward=1.0 turns=3 cost=0.0317 wall=20.5 stop=end_turn err=None
+plan-people-store-v2 h8 #12: reward=0.0 turns=3 cost=0.0299 wall=17.5 stop=end_turn err=None
+plan-people-store-v2 h8 #13: reward=0.0 turns=3 cost=0.0316 wall=19.9 stop=end_turn err=None
+plan-people-store-v2 h8 #14: reward=1.0 turns=3 cost=0.0326 wall=20.6 stop=end_turn err=None
+plan-people-store-v2 h8 #15: reward=1.0 turns=4 cost=0.0457 wall=28.6 stop=end_turn err=None
+plan-people-store-v2 h8 #16: reward=1.0 turns=3 cost=0.033 wall=21.3 stop=end_turn err=None
+plan-people-store-v2 h8 #17: reward=0.0 turns=4 cost=0.0328 wall=21.3 stop=end_turn err=None
+plan-people-store-v2 h8 #18: reward=1.0 turns=3 cost=0.0356 wall=23.6 stop=end_turn err=None
+plan-people-store-v2 h8 #19: reward=1.0 turns=3 cost=0.0326 wall=21.1 stop=end_turn err=None
+task                                                    h8
+plan-people-store-v2         15/20  US$ 0.0340  3.2m   20s
+h8: 15/20, US$ 0.68 (0.0340 a run), errors 0

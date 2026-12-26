@@ -1,0 +1,11 @@
+"""Cycle 24: libuv version of the newest releases of each Node line (nodejs.org/dist/index.json, fetched before)."""
+
+import json
+from pathlib import Path
+
+seen: dict[str, int] = {}
+for x in json.loads(Path("/tmp/goal18/c24/node-index.json").read_text()):
+    line = x["version"].split(".")[0]
+    seen[line] = seen.get(line, 0) + 1
+    if line in ("v20", "v22", "v24") and (seen[line] <= 3 or x.get("uv") in ("1.49.0", "1.49.1", "1.49.2")):
+        print(x["version"], x["date"], "libuv", x.get("uv"))

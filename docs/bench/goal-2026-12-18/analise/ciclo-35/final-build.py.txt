@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Cycle 35, step 1 (zero cost): the request Nycode would send right after a message that follows the final answer, for every stored run of
+one task that ended with an answer. The session is cut at that answer and opened by the CLI against the local fake server, as
+../cycle28/ok-probe-req.py; the last user message is the probe's own prompt, whose text step 2 replaces.
+Usage: final-build.py <calls.jsonl> <task> <out dir> [--limit N]"""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+CLI = Path.home() / "source/nycode-bench-g18/packages/coding-agent/dist/bundle/cli.js"
+STAGE = Path.home() / ".cache/bench/bench-nycode-9dc7842596d3"
+calls, task, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+limit = int(sys.argv[sys.argv.index("--limit") + 1]) if "--limit" in sys.argv else 10**9
+app = out / "app"
+app.mkdir(parents=True, exist_ok=True)
+trials = {}
+with open(calls, encoding="utf-8") as f:
+    for line in f:
+        if task in line:
+            c = json.loads(line)
+            if c["task"] == task:
+                trials[c["r"]] = (c["trial"], bool(c["ok"]), c["src"])
+done = 0
+for run, (trial, ok, src) in sorted(trials.items()):
+    if done >= limit:
+        break
+    files = sorted((Path(trial) / "agent").glob("**/sessions/**/*.jsonl"))
+    entries = [json.loads(x) for f in files for x in f.read_text(encoding="utf-8").split("\n") if x.strip()]
+    cut = n = None
+    count = 0
+    for i, e in enumerate(entries):
+        m = e.get("message") or {}
+        if e.get("type") == "message" and m.get("role") == "assistant":
+            count += 1
+            if m.get("stopReason") == "stop" and not any(b.get("type") == "toolCall" for b in m["content"]):
+                cut, n = entries[: i + 1], count
+                break
+    if cut is None:
+        continue
+    cut[0] = {**cut[0], "cwd": str(app)}
+    key = f"s{run}"
+    s = out / f"{key}.session.jsonl"
+    s.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in cut), encoding="utf-8")
+    (out / "script.json").write_text("[]")
+    env = {**os.environ, "NY_CLI": str(CLI), "STAGE": str(STAGE), "SCRIPT": str(out / "script.json")}
+    p = subprocess.run(["bash", str(T18 / "probe/run-probe2.sh"), "nycode", f"c35/{key}", "--", "--session", str(s)], env=env, capture_output=True,
+                       text=True, timeout=200, check=False)  # fmt: skip
+    got = T18 / "probe/out/c35" / key
+    if not (got / "req-0.json").is_file():
+        print("no request:", key, p.stdout.strip()[-200:])
+        continue
+    body = json.loads((got / "req-0.json").read_text().replace(str(app), "/app"))
+    (out / f"{key}.json").write_text(json.dumps({"run": run, "src": src, "ok": ok, "n": n, "task": task, "body": body,
+                                                 "headers": json.loads((got / "hdr-0.json").read_text())}))  # fmt: skip
+    s.unlink()
+    done += 1
+print(f"{len(trials)} stored runs, {done} requests written")

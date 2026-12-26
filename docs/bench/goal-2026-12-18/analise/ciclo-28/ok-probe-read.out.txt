@@ -1,0 +1,5 @@
+states 48; first answer calls a tool: A (current text) 48, B (accepts OK) 48
+rule: B >= 90% (43.2) and B >= A - 2: the OK text goes into H-N1'
+A: calls in the first answer 1.06 on average; output tokens median 396; US$ 0.85; stop {'tool_use': 48}; without a tool: 0, of them only OK 0: []
+B: calls in the first answer 1.00 on average; output tokens median 261; US$ 0.62; stop {'tool_use': 48}; without a tool: 0, of them only OK 0: []
+states where only one text called a tool: []

@@ -1,0 +1,24 @@
+## arm nycode
+arm nycode: 324 runs, US$ 28.01
+  gap > 300 s        24 requests  rewritten       221k tokens  US$ 0.531  1.90% of the cost
+  other model        12 requests  rewritten         0k tokens  US$ 0.067  0.24% of the cost
+runs with a rewrite after a gap > 300 s: 17
+    train-fasttext                       7  US$ 0.181
+    rstan-to-pystan                      5  US$ 0.110
+    extract-moves-from-video             5  US$ 0.101
+    make-mips-interpreter                1  US$ 0.044
+    schemelike-metacircular-eval         1  US$ 0.043
+    feal-linear-cryptanalysis            2  US$ 0.036
+    compile-compcert                     3  US$ 0.016
+## arm pi-vanilla
+arm pi-vanilla: 324 runs, US$ 26.71
+  gap > 300 s        25 requests  rewritten       161k tokens  US$ 0.388  1.45% of the cost
+runs with a rewrite after a gap > 300 s: 20
+    extract-moves-from-video             5  US$ 0.066
+    rstan-to-pystan                      3  US$ 0.057
+    feal-linear-cryptanalysis            3  US$ 0.056
+    train-fasttext                       5  US$ 0.056
+    regex-chess                          2  US$ 0.051
+    path-tracing                         1  US$ 0.040
+    schemelike-metacircular-eval         1  US$ 0.032
+    compile-compcert                     5  US$ 0.029

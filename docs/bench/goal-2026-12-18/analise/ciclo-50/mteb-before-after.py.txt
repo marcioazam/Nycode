@@ -1,0 +1,32 @@
+# Cycle 50: mteb-leaderboard in the A/B of H-N1': the values written to the result file, in order, with the place of the reminder, and the reward. Usage: mteb-before-after.py <task> <pattern>
+import json, re, sys
+from pathlib import Path
+AB=Path.home()/'.local/state/bench/g18-ab-hn1b-71d37f11cfbc/part-b/arms'
+task=sys.argv[1]; pat=re.compile(sys.argv[2])
+def texts(o):
+    if isinstance(o,str): yield o
+    elif isinstance(o,dict):
+        for v in o.values(): yield from texts(v)
+    elif isinstance(o,list):
+        for v in o: yield from texts(v)
+for arm in ('nycode','nycode-verify-reminder-off'):
+    print('==',arm)
+    for t in sorted((AB/arm/'harbor').glob(f'*/{task}__*')):
+        rw=(t/'verifier/reward.txt'); r=rw.read_text().strip() if rw.is_file() else '?'
+        ses=sorted((t/'agent/pi/sessions').rglob('*.jsonl'))
+        seq=[]; n=0
+        for f in ses:
+            for l in f.read_text().splitlines():
+                d=json.loads(l); m=d.get('message') or d
+                role=m.get('role') or d.get('type')
+                if role=='assistant':
+                    n+=1
+                    for c in m.get('content') or []:
+                        if isinstance(c,dict) and c.get('type') in('toolCall','tool_use'):
+                            a=c.get('arguments') or c.get('input') or {}
+                            for s in texts(a):
+                                for x in pat.findall(s): seq.append((n,x if isinstance(x,str) else ''.join(x)))
+                elif role in('user','custom','custom_message') or d.get('type') in('custom_message','custom'):
+                    s=' '.join(texts(m))
+                    if n and len(s)>60: seq.append((n,'<<REMINDER>>' if ('verif' in s.lower() or 'check' in s.lower()) else '<<msg>>'))
+        print(r, t.name[-7:], 'turns',n, seq)

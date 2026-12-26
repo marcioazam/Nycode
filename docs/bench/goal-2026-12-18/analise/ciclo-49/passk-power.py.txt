@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost, exploratory: the chance that the reliability measure of criterion (b) (pass^k on Terminal-Bench: a task counts when all its k runs pass; margin 0.03, P >= 0.80,
+task bootstrap) passes against each reference, for k 4, 10 and 16. Truths as in alloc-power.py (per-task rates of round (i), smoothed; Nycode shifted by a gain). The measure
+published by the round is read by bench/dimensions/rule.py; here it is written again in numpy. Usage: passk-power.py"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.argv = ["x"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).with_name("alloc-power.py"))
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+SIMS, BOOT, MARGIN = 2000, 1000, 0.03
+
+
+def chance(p: np.ndarray, k: int, rng: np.random.Generator) -> tuple[float, float, float, list[float]]:
+    n, ok = len(ap.T), np.zeros((SIMS, 2), bool)
+    w = rng.multinomial(n, np.full(n, 1 / n), size=BOOT).astype(np.float32) / n
+    mean = np.zeros(3)
+    for i in range(SIMS):
+        all_k = (rng.binomial(k, p) == k).astype(float)
+        mean += all_k.mean(axis=1) / SIMS
+        for j in (0, 1):
+            ok[i, j] = np.mean(w @ (all_k[0] - all_k[j + 1] + MARGIN) > 0) >= 0.80
+    return ok[:, 0].mean(), ok[:, 1].mean(), ok.all(1).mean(), [round(float(x), 3) for x in mean]
+
+
+print("chance that pass^k passes against (CC, Pi, both); mean pass^k of (Nycode, CC, Pi)")
+for kind in ("jeffreys", "eb"):
+    for gain in (0.0, 0.0136, 0.0272, 0.045):
+        for k in (4, 10, 16):
+            a, b, c, m = chance(ap.truth(kind, gain), k, np.random.default_rng(11))
+            print(f"{kind:8} gain {100 * gain:+.1f} pp  k {k:2}: {a:.2f} {b:.2f} both {c:.2f}   {m}", flush=True)

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Cycle 46, H-N27: reads the cases outside the bench. Per case and arm: the scores (time of the first design / time of the solution; 0 = wrong result), cost and
+messages; then the ratio of the geometric means `best` / `h8` over the cases, with a bootstrap of the runs inside each case (20,000, seed 27). Wrong results are
+counted apart and left out of the means. Usage: read-held.py <label> [other arm [base arm]]"""
+
+import json
+import math
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+label, arm, base = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "best", sys.argv[3] if len(sys.argv) > 3 else "h8"
+rows = defaultdict(list)
+for r in map(json.loads, (Path(__file__).resolve().parent / f"out/{label}/results.jsonl").read_text().splitlines()):
+    if r["reward"] is not None:
+        rows[r["task"], r["config"]].append(r)
+cases = sorted({t for t, _ in rows})
+geo = lambda v: math.exp(sum(math.log(x) for x in v) / len(v))  # noqa: E731
+good = {k: [r["reward"] for r in v if r["reward"] > 0] for k, v in rows.items()}
+for t in cases:
+    for a in (base, arm):
+        v = rows[t, a]
+        print(f"{t:12} {a:5} scores {' '.join(f'{r['reward']:.2f}' for r in sorted(v, key=lambda r: r['reward']))}  geo {geo(good[t, a]):.2f}  wrong {sum(r['reward'] == 0 for r in v)}"
+              f"  US$ {sum(r['cost'] for r in v) / len(v):.4f}  messages {sum(r['turns'] for r in v) / len(v):.1f}")
+ratio = lambda g: math.exp(sum(math.log(geo(g[t, arm]) / geo(g[t, base])) for t in cases) / len(cases))  # noqa: E731
+rng = random.Random(27)
+b = sorted(ratio({k: rng.choices(v, k=len(v)) for k, v in good.items()}) for _ in range(20_000))
+cost = {a: sum(sum(r["cost"] for r in rows[t, a]) / len(rows[t, a]) for t in cases) for a in (base, arm)}
+print(f"geometric mean of {arm} / {base}: {ratio(good):.3f} (10th percentile {b[2000]:.3f}, 90th {b[18000]:.3f}); cost {cost[arm] / cost[base]:.2f}")

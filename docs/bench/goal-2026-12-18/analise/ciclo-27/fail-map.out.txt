@@ -1,0 +1,91 @@
+dna-insert 44/46
+     44  test_primers
+mteb-retrieve 42/42
+     42  test_data_matches
+chess-best-move 39/46
+     38  test_move_correct
+      1  (timeout) test_move_correct
+train-fasttext 38/42
+     33  test_accuracy
+      5  (timeout) test_accuracy
+raman-fitting 37/46
+     29  test_2D_Peak; test_G_Peak
+      8  test_2D_Peak
+make-doom-for-mips 37/42
+     19  (timeout) test_vm_execution,test_frame_bmp_similar_to_reference
+     10  (timeout) test_vm_execution
+      5  test_vm_execution
+      2  test_frame_bmp_similar_to_reference
+      1  test_frame_bmp_similar_to_reference; test_vm_execution
+video-processing 34/46
+     27  test_jump_analyzer_test_video
+      5  test_jump_analyzer_example_video; test_jump_analyzer_test_video
+      2  test_jump_analyzer_example_video
+extract-moves-from-video 34/42
+     33  (timeout) test_solution_file_exists,test_solution_content_similarity
+      1  (timeout) test_solution_content_similarity
+install-windows-3.11 33/42
+     28  test_qemu_running_with_correct_params
+      3  test_qemu_running_with_correct_params; test_windows_keys_with_visual_feedback
+      1  (timeout) test_qemu_running_with_correct_params,test_windows_keys_with_visual_feedback
+      1  test_windows_keys_with_visual_feedback
+mteb-leaderboard 32/42
+     32  test_data_matches
+custom-memory-heap-crash 25/46
+     25  test_release_build_runs_without_crash
+rstan-to-pystan 19/42
+     19  (timeout) test_output_files_exist,test_alpha_estimation_accuracy,test_sigma_estimation_acc
+query-optimize 16/46
+     15  test_compare_golden_vs_solution_runtime
+      1  test_compare_golden_vs_solution_runtime; test_outputs_match_exactly
+compile-compcert 15/42
+     13  (timeout) test_compcert_exists_and_executable,test_compcert_valid_and_functional,test_comp
+      1  (timeout) test_compcert_valid_and_functional
+      1  test_compcert_valid_and_functional
+dna-assembly 14/42
+     14  test_primers
+configure-git-webserver 11/46
+     11  test_hello_html_exists
+torch-pipeline-parallelism 11/42
+     11  test_pipeline_parallel
+polyglot-c-py 11/46
+     11  test_fibonacci_polyglot
+large-scale-text-editing 8/46
+      8  test_apply_macros_well_formed
+reshard-c4-data 8/42
+      8  test_compress_decompress_workflow
+sam-cell-seg 6/42
+      3  test_mask_alignment
+      3  test_coords_are_flat_lists; test_csv_output_exists; test_csv_shape_cols; test_mask_alignment; test_masks_are_no_longer_rect; test_no_polyline_overlaps; test_run_script; test_single_contiguous_mask_per
+model-extraction-relu-logits 6/42
+      6  test_stolen_matrix_matches
+overfull-hbox 6/46
+      6  test_input_file_matches
+build-pmars 6/42
+      6  test_debian_source_used
+gpt2-codegolf 5/42
+      5  test_gpt2_implementation
+largest-eigenval 5/46
+      5  test_speedup
+make-mips-interpreter 5/42
+      5  test_frame_bmp_similar_to_reference
+sanitize-git-repo 4/42
+      4  test_correct_replacement_of_secret_information; test_removal_of_secret_information
+llm-inference-batching-scheduler 3/42
+      2  (timeout) test_performance_thresholds
+      1  test_performance_thresholds
+db-wal-recovery 3/42
+      2  test_no_duplicate_ids; test_recovered_data_completeness; test_recovered_data_sorted; test_recovered_data_structure; test_recovered_json_exists; test_recovered_json_is_valid; test_wal_was_decrypted
+      1  test_recovered_data_completeness; test_wal_was_decrypted
+build-pov-ray 3/42
+      3  test_povray_built_from_correct_source
+schemelike-metacircular-eval 3/42
+      3  (timeout) test_interp
+tune-mjcf 2/42
+      2  test_correctness
+bn-fit-modify 2/42
+      2  test_intervened__data_structure; test_learned_dag_structure
+adaptive-rejection-sampler 2/42
+      2  test_sample_files_generated
+sparql-university 2/42
+      2  test_sparql_query_results; test_sparql_runs_without_error

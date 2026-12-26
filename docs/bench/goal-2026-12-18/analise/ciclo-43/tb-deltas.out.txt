@@ -1,0 +1,21 @@
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 200, boot 400, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=12: cc acc 0.130  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.130
+TB T6 shrink k=12: cc acc 0.230  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.230
+TB T+0.008 shrink k=12: cc acc 0.230  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.230
+TB T+0.016 shrink k=12: cc acc 0.335  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.335
+TB T+0.024 shrink k=12: cc acc 0.515  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.515
+TB T+0.032 shrink k=12: cc acc 0.585  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.585
+TB T+0.04 shrink k=12: cc acc 0.710  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.710
+TB T0 noshrink k=12: cc acc 0.130  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.130
+TB T6 noshrink k=12: cc acc 0.345  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.345
+TB T+0.008 noshrink k=12: cc acc 0.335  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.335
+TB T+0.016 noshrink k=12: cc acc 0.585  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.585
+TB T+0.024 noshrink k=12: cc acc 0.810  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.810
+TB T+0.032 noshrink k=12: cc acc 0.935  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.935
+TB T+0.04 noshrink k=12: cc acc 0.970  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.970
+
+real	0m56.215s
+user	0m54.512s
+sys	0m0.366s

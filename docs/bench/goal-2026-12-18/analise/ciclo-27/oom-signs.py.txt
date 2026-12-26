@@ -1,0 +1,59 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): signs that a container ran out of memory in the stored Nycode runs: a bash
+output with exit code 137, "Killed", "out of memory", "Cannot allocate memory", "MemoryError" or "std::bad_alloc"; and whether the
+model read the machine's memory (`free`, /proc/meminfo) before. Counts and pass rates within the task.
+Usage: oom-signs.py <calls.jsonl> [--show TASK]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--show")
+a = ap.parse_args()
+LINE = {
+    "killed": re.compile(r"(?:^|\s|:)Killed(?:\s|$)"),
+    "code137": re.compile(r"(?:exit(?:ed)?(?: with)?(?: code| status)?[ :=]*|rc=|EXIT[:= ]+)137\b", re.I),
+    "oom": re.compile(r"out of memory|Cannot allocate memory|MemoryError|std::bad_alloc|OOM[- ]?kill", re.I),
+}
+FREE = re.compile(r"\bfree\b(?:\s+-|\s*$|\s*[;&|\n])|/proc/meminfo|memory\.max|memory\.limit")
+runs: dict[int, dict] = {}
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": int(c["ok"]), "s": Counter(), "free": 0, "ex": []})
+    if c["name"] != "bash":
+        continue
+    cmd = str((c["args"] or {}).get("command") or "")
+    if FREE.search(cmd):
+        r["free"] += 1
+    out = c["out"] or ""
+    for ln in out.split("\n"):
+        if len(ln) > 400:
+            continue
+        for k, rx in LINE.items():
+            if rx.search(ln):
+                r["s"][k] += 1
+                if len(r["ex"]) < 2:
+                    r["ex"].append(ln.strip()[:120])
+by = defaultdict(list)
+for r in runs.values():
+    by[r["task"]].append(r)
+print("runs", len(runs), "with a sign", sum(bool(r["s"]) for r in runs.values()), "that read the memory", sum(bool(r["free"]) for r in runs.values()))
+num = den = 0.0
+for t in sorted(by):
+    xs = by[t]
+    s = [r for r in xs if r["s"]]
+    rest = [r for r in xs if not r["s"]]
+    if not s:
+        continue
+    if rest:
+        w = len(s) * len(rest) / len(xs)
+        num += w * (sum(r["ok"] for r in s) / len(s) - sum(r["ok"] for r in rest) / len(rest))
+        den += w
+    kinds = Counter(k for r in s for k in r["s"])
+    print(f"{t:36} with a sign {sum(r['ok'] for r in s)}/{len(s)}  rest {sum(r['ok'] for r in rest)}/{len(rest)}  {dict(kinds)}")
+    if a.show == t:
+        for r in s[:12]:
+            print("    ", r["ok"], r["ex"])
+print("within-task difference (sign minus rest):", round(num / den, 3) if den else None)

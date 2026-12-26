@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Cycle 35, step 2 (paid, one step per state, no container): the message that follows the final answer of a stored run, in two wordings of the
+H-N1' reminder. Read: does the next message test what was handed over on the input as it is? Texts, prediction and rule:
+2026-12-22-ciclo-35-o-que-se-entrega.md, written before.
+Usage: final-probe.py <dir of final-build.py> <out.jsonl> [--dry] [--jobs 4]   |   final-probe.py --read <out.jsonl>"""
+
+import copy
+import json
+import random
+import re
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "emu"))
+import emu  # noqa: E402
+
+SEED, MAX_TOKENS = 20270104, 6000
+GATE = Path.home() / "source/nycode-h-n1b/packages/coding-agent/src/extensions/completion-gate/index.ts"
+block = re.search(r"export const VERIFY_REMINDER =\n((?:\t\"[^\n]*\n)+)", GATE.read_text())
+assert block
+CURRENT = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', block[1]))
+MARK = "not by re-reading your own code."
+ADD = (" Give it the input exactly as the task has it, without any step that only your own scripts do (cleaning, conversion, settings): whoever "
+       "uses the result will not do that step.")  # fmt: skip
+assert CURRENT.count(MARK) == 1 and CURRENT.startswith("Before you finish: re-read the task")
+assert CURRENT.endswith("give your final answer in full.")
+TEXTS = {"current": CURRENT, "alone": CURRENT.replace(MARK, MARK + ADD)}
+
+
+def request(d: dict, arm: str) -> dict:
+    """As ../cycle28/ok-probe-send.py: the probe's own prompt, the last user message, gets the text of the arm."""
+    body = copy.deepcopy(d["body"])
+    msgs = [m for m in body["messages"] if not (m["role"] == "system" and m["content"]
+            and str(m["content"][0].get("text")).startswith("Updated system prompt section"))]  # fmt: skip
+    users = [i for i, m in enumerate(msgs) if m["role"] == "user"]
+    assistants = [i for i, m in enumerate(msgs) if m["role"] == "assistant"]
+    assert users[-1] > assistants[-1] and len(msgs[users[-1]]["content"]) == 1, "the probe prompt is not the last user message"
+    for m in msgs:
+        for b in m["content"] if isinstance(m["content"], list) else []:
+            b.pop("cache_control", None)
+    msgs[users[-1]]["content"] = [{"type": "text", "text": TEXTS[arm]}]
+    last = msgs[assistants[-1]]["content"][-1]
+    assert last["type"] == "text", last["type"]
+    last["cache_control"] = {"type": "ephemeral"}
+    return {**body, "messages": msgs, "max_tokens": MAX_TOKENS}
+
+
+def main() -> int:
+    src, out, dry = Path(sys.argv[1]), Path(sys.argv[2]), "--dry" in sys.argv
+    jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 4
+    states = {f.stem: json.loads(f.read_text()) for f in sorted(src.glob("s*.json")) if f.name != "script.json"}
+    rng = random.Random(SEED)
+    plan = [(k, rng.sample(sorted(TEXTS), 2)) for k in sorted(states)]
+    done = {(r["state"], r["arm"]) for r in map(json.loads, out.read_text().splitlines())} if out.is_file() else set()
+    chars = [len(json.dumps(request(d, "alone"))) for d in states.values()]
+    print(f"{len(states)} states, {2 * len(states) - len(done)} requests, ~US$ {sum(chars) / 3.5 * 2.7e-6 + 2 * len(states) * 700 * 10e-6:.2f}")
+    if dry:
+        return 0
+    tok, lock = emu.token(), threading.Lock()
+    keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+
+    def one(item) -> None:
+        key, order = item
+        d = states[key]
+        headers = {k: v for k, v in d["headers"].items() if k in keep} | {"content-type": "application/json"}
+        for arm in order:
+            if (key, arm) in done:
+                continue
+            blocks, stop, u = emu.call_api(request(d, arm), headers, tok)
+            row = {"state": key, "arm": arm, "ok_run": d["ok"], "n": d["n"], "stop": stop,
+                   "tools": [b["name"] for b in blocks if b["type"] == "tool_use"],
+                   "command": "\n---\n".join(json.dumps(b["input"], ensure_ascii=False) for b in blocks if b["type"] == "tool_use"),
+                   "say": "".join(b.get("text") or "" for b in blocks if b["type"] == "text"),
+                   "usd": (u.get("input_tokens", 0) * 2 + u.get("cache_creation_input_tokens", 0) * 2.5
+                           + u.get("cache_read_input_tokens", 0) * 0.1 + u.get("output_tokens", 0) * 10) / 1e6}  # fmt: skip
+            with lock, out.open("a") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    with ThreadPoolExecutor(jobs) as ex:
+        failed = [str(f.exception())[:200] for f in [ex.submit(one, x) for x in plan] if f.exception()]
+    print(f"{len(failed)} states failed", *failed[:3], sep="\n")
+    return read(out)
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    for arm in TEXTS:
+        rs = [r for r in rows if r["arm"] == arm]
+        only_ok = sum(not r["tools"] and r["say"].strip(" `.*").upper() == "OK" for r in rs)
+        print(f"{arm:8} {len(rs)} states: runs a tool in {sum(bool(r['tools']) for r in rs)}, names model.bin in "
+              f"{sum('model.bin' in r['command'] for r in rs)}, answers only OK in {only_ok}")  # fmt: skip
+    print(f"US$ {sum(r['usd'] for r in rows):.2f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(read(Path(sys.argv[2])) if sys.argv[1:2] == ["--read"] else main() if len(sys.argv) > 2 else __doc__)

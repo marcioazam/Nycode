@@ -1,0 +1,59 @@
+"""Cycle 27 (read-only, exploratory): which verifier tests fail for one task, over the stored Nycode runs (calls.jsonl) and the
+round (i) runs of Claude Code and Pi. Prints test names, counts and the first line of the assertion message.
+Usage: failed-tests.py <calls.jsonl> <task> [--msg N]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("task")
+ap.add_argument("--msg", type=int, default=140)
+a = ap.parse_args()
+
+trials: dict[str, list[tuple[str, bool]]] = defaultdict(list)
+seen: set[str] = set()
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    if c["task"] == a.task and c["trial"] not in seen:
+        seen.add(c["trial"])
+        trials["nycode"].append((c["trial"], bool(c["ok"])))
+root = Path.home() / ".local/state/bench"
+for arm in ("cc-vanilla", "pi-vanilla"):
+    for base in ("g18-round-i-tb21-7423f7fe2fa2",):
+        for f in (root / base / "arms" / arm).glob("runs.jsonl"):
+            for line in f.open(encoding="utf-8"):
+                r = json.loads(line)
+                if r["task_id"].split("/")[-1] == a.task:
+                    trials[arm].append((r["trial_dir"], bool(r.get("passed"))))
+for arm, xs in trials.items():
+    fails: Counter[str] = Counter()
+    sets: Counter[tuple[str, ...]] = Counter()
+    msg: dict[str, Counter[str]] = defaultdict(Counter)
+    none = 0
+    for trial, ok in xs:
+        d = Path(trial) / "verifier"
+        names = []
+        ctrf = d / "ctrf.json"
+        if ctrf.is_file():
+            data = json.loads(ctrf.read_text(encoding="utf-8", errors="replace"))
+            for t in data.get("results", {}).get("tests", []):
+                if t.get("status") != "passed":
+                    n = t["name"].split("::")[-1]
+                    names.append(n)
+                    m = str(t.get("message") or t.get("trace") or "")
+                    e = re.findall(r"^E\s+(.*)$", str(t.get("trace") or ""), re.M)
+                    msg[n][(e[0] if e else m.split("\n")[0])[: a.msg]] += 1
+        else:
+            none += 1
+        fails.update(names)
+        sets[tuple(sorted(names))] += 1
+    print(f"== {arm}: {sum(ok for _, ok in xs)}/{len(xs)} pass; no ctrf {none}")
+    for s, n in sets.most_common(8):
+        print(f"   {n:3d}  {', '.join(s) or '(none failed)'}")
+    for t, c in msg.items():
+        for m, n in c.most_common(4):
+            print(f"      {t} [{n}] {m}")

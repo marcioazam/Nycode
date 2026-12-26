@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Cycle 48, H-N30: ../cycle46/tb-emu.py with one line more in the block of the working directory, as the one of H-N11 ("Not on PATH at start: python"): the accounts that
+the request names in an address (`user@server`) and that do not exist on the machine. Arms: h8 (the sentence of H-N8), acct (h8 and the line).
+Usage: emu.py --label L --n N --tasks configure-git-webserver --arms h8,acct --jobs J [--image g18c42:py3-only --dir "$PWD/heldout-acct"]   |   emu.py --read L"""
+
+import importlib.util
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("tb_emu", HERE.parent / "cycle46/tb-emu.py")
+assert spec and spec.loader
+te = importlib.util.module_from_spec(spec)
+sys.modules["tb_emu"] = te
+spec.loader.exec_module(te)
+qe = te.qe
+qe.TEXTS["acct"] = qe.H8
+_template = qe.emu.template
+ADDRESS = re.compile(r"(?<![\w.+-])([a-z_][a-z0-9_-]{0,31})@[\w.-]+:(?=[/~\w])")
+
+
+def with_accounts(cfg: dict) -> tuple[dict, dict, list, list]:
+    params, headers, system, tools = _template(cfg)
+    if cfg["arm"] == "acct":
+        request = next((qe.emu.TASKS / cfg["task"]).glob("*/instruction.md")).read_text()
+        names = sorted(set(ADDRESS.findall(request)) - {"root"})  # the images of the tasks have no other account that a request names: checked by hand
+        assert names, cfg["task"]
+        assert system[-1]["text"].startswith("<cwd>\n/") and system[-1]["text"].endswith("\n</cwd>")
+        system = [*system[:-1], {**system[-1], "text": system[-1]["text"] + f"\n\nNo such account here at start: {', '.join(names)}"}]
+    return params, headers, system, tools
+
+
+qe.emu.template = with_accounts
+qe.HERE = HERE
+if any("s1-out" in x for x in sys.argv):  # these cases bring their own repository, and some leave changes that are not committed: no base commit on top
+    qe.be.GitBox = qe.be.HeldBox
+    _sh, CLEAN = qe.emu.Box.sh, "pwd -P && git status --porcelain"  # ../cycle43/ask-emu.py checks that the tree is clean after it is placed; here it may not be
+    qe.emu.Box.sh = lambda self, command, *args, **kw: _sh(self, "pwd -P" if command == CLEAN else command, *args, **kw)
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--read"]:
+        sys.exit(qe.read(HERE / "out" / sys.argv[2]))
+    if not te.CASES:
+        sys.argv.append("--tb")
+    sys.exit(qe.main())

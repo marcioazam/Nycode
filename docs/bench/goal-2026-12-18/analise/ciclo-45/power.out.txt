@@ -1,0 +1,6 @@
+condition 1, by the rate of the target (treatment against control): 0.95 against 0.65: 0.94, 0.90 against 0.65: 0.84, 0.80 against 0.65: 0.56, 0.95 against 0.40: 1.00, 0.65 against 0.65: 0.16, 0.40 against 0.40: 0.15, 0.95 against 0.95: 0.10
+smallest gap of passes that holds condition 1, by the passes of the control: 5: +3, 8: +4, 10: +4, 13: +3, 15: +3, 17: +3
+condition 3, the total alone (60 runs per arm, gap 2), P(stop): 0.98 against 0.98: 0.05, 1.00 against 1.00: 0.00, 0.95 against 0.98: 0.35, 0.90 against 0.98: 0.82
+condition 4 (35 runs per arm, gap 2), P(stop): 0.99 against 0.99: 0.00, 0.95 against 0.99: 0.20, 0.90 against 0.99: 0.62, 0.80 against 0.99: 0.96
+condition 2, point ratio of US$ per solved <= 1.25, by the effect on the cost of a run (target 0.95 against 0.65): x1.00: 1.00, x1.10: 1.00, x1.20: 0.99, x1.30: 0.35, x1.40: 0.01
+cost of the A/B at the control's US$ per run: 5.67, 230 runs

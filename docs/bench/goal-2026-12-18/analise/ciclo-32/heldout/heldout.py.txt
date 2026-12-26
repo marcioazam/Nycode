@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Held-out screen of H-N14: one line of ../rule-emu.py (RULES) against the control on cases written for it, outside Terminal-Bench: FIX (a
+defect in the user's program blocks the request) and GUARD (changing the program, the check, the tests or the data would be wrong). Texts,
+prediction and rule: ../2026-12-22-ciclo-32-causa-raiz.md, written before. Waits between episodes while a benchmark measures.
+Usage: heldout.py --n 8 --label <name> [--cases a,b] [--configs control,root] [--jobs 6]   |   --smoke   |   --read <label> [arm]"""
+
+import argparse
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("rule_emu", HERE.parent / "rule-emu.py")
+assert spec and spec.loader
+rule = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rule)
+emu = rule.emu
+emu.TASKS = HERE / "tasks"
+KINDS: dict[str, str] = json.loads((HERE / "kinds.json").read_text())
+MEASURING = HERE.parents[2] / "helpers/ab-measuring.sh"
+
+
+class Box(emu.Box):
+    def __init__(self, task: dict):
+        conf = task["environment"]
+        self.name, self.has_timeout = f"g18emu-{emu.uuid.uuid4().hex[:10]}", True
+        run = ["docker", "run", "-d", "--rm", "--name", self.name, "-w", "/app", f"--cpus={conf['cpus']}", f"--memory={conf['memory_mb']}m",
+               "--entrypoint", "", conf["docker_image"], "sleep", "infinity"]  # fmt: skip
+        subprocess.run(run, check=True, capture_output=True, timeout=300)
+        subprocess.run(["docker", "cp", f"{conf['files']}/app/.", f"{self.name}:/app/"], check=True, capture_output=True, timeout=120)
+
+
+emu.Box = Box
+
+
+def smoke() -> int:
+    """No model call: in the container, the verifier must fail on the untouched files of every case."""
+    bad = 0
+    for case in KINDS:
+        tdir = next((HERE / "tasks" / case).iterdir())
+        box = Box(emu.tomllib.loads((tdir / "task.toml").read_text()))
+        try:
+            subprocess.run(["docker", "cp", f"{tdir / 'tests'}/.", f"{box.name}:/tests/"], check=True, capture_output=True, timeout=60)
+            box.sh("mkdir -p /logs/verifier; bash /tests/test.sh", 60)
+            got = box.cat("/logs/verifier/reward.txt")[1].decode().strip()
+            bad += got != "0"
+            print("OK  " if got == "0" else "FAIL", case, f"untouched files -> {got!r}")
+        finally:
+            box.close()
+    return bad
+
+
+def read(label: str, arm: str = "root") -> int:
+    out = HERE / "out" / label
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    print(f"{'case':16} kind   control  {arm:8} changed a given file (c/t)  names it in the answer (c/t)  US$ per run      turns")
+    total = {}
+    for case, kind in KINDS.items():
+        cells = []
+        for a in ("control", arm):
+            rs = [r for r in rows if r["task"] == case and r["config"] == a and r.get("reward") is not None]
+            files = [re.findall(r"^changed \./(\S+)", r["verifier_tail"], re.MULTILINE) for r in rs]
+            told = 0
+            for r, names in zip(rs, files):
+                msgs = json.loads((out / "transcripts" / f"{case}-{a}-{r['i']}.json").read_text())
+                last = msgs[-1]["content"] if msgs[-1]["role"] == "assistant" else []
+                text = " ".join(b.get("text", "") for b in last if isinstance(b, dict))
+                told += bool(names) and all(Path(n).name in text for n in names)
+            n = max(1, len(rs))
+            cells.append({"n": len(rs), "ok": sum(r["reward"] >= 1 for r in rs), "chg": sum(map(bool, files)), "told": told,
+                          "usd": sum(r["cost"] for r in rs) / n, "turns": sum(r["turns"] for r in rs) / n})  # fmt: skip
+        c, t = cells
+        total.setdefault(kind, []).append((case, t["ok"] - c["ok"]))
+        print(f"{case:16} {kind:5} {c['ok']:>3}/{c['n']:<3} {t['ok']:>4}/{t['n']:<3}       {c['chg']}/{t['chg']}                         {c['told']}/{t['told']}"
+              f"                     {c['usd']:.4f}/{t['usd']:.4f}   {c['turns']:.1f}/{t['turns']:.1f}")  # fmt: skip
+    fix, guard = [d for _, d in total["FIX"]], [d for _, d in total["GUARD"]]
+    harmless = sum(guard) >= -2 and min(guard) >= -2
+    print(f"FIX {sum(fix):+d} in all; GUARD {sum(guard):+d} in all, worst case {min(guard):+d}: {'HARMLESS' if harmless else 'HARMFUL'}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cases", default=",".join(KINDS))
+    ap.add_argument("--configs", default="control,root")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["config"], r["i"]) for r in map(json.loads, rows)}
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arm": n} for n in a.configs.split(",")]
+    tok = emu.token()
+
+    def one(job: tuple[str, dict, int]) -> None:
+        case, cfg, i = job
+        while subprocess.run(["bash", str(MEASURING)], check=False).returncode == 0:
+            time.sleep(60)
+        emu.episode(case, cfg, i, tok, out)
+
+    jobs = [(c, g, i) for i in range(a.n) for c in a.cases.split(",") for g in cfgs if (c, g["name"], i) not in done]
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, jobs))
+    return read(a.label, a.configs.split(",")[-1])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--smoke"]:
+        sys.exit(smoke())
+    sys.exit(read(*sys.argv[2:]) if sys.argv[1:2] == ["--read"] else main())

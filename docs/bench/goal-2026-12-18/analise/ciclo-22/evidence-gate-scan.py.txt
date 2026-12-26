@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, read-only, exploratory, decides nothing): could an evidence gate replace the H-N1' limit of 6
+model calls? The reminder would fire when the turn is about to end and a condition on what the turn did holds. Per
+condition:
+- D2 screen: gated estimate = outcomes of the reminder-arm runs whose state before the reminder satisfies it, plus the
+  control rate of the control runs that do not satisfy it (per task; the task's control rate when there is none);
+- round (i) Nycode TB: share of runs and failures reached, cost and wall ratio (r and a below);
+- round (i) internal Nycode (agent stdout; s1-sec keeps none, so its 24 runs are left out): share fired, cost ratio,
+  failures reached, and the bench-pr shape (per task the median over reps of the turns and cost ratios, then the median
+  over the 42 tasks of the PR tier: s4 and s5 measured, the 4 s2 tasks always fired, the 16 s1 tasks as described).
+r: the reminder adds r x the cost of the last step (D2 mean 2.38, median 1.80) and 2 turns (D2 median).
+a: it adds a x the wall time of the run (cycle 15: median 0.151, mean 0.298).
+Conditions: T1 any tool call (the D2 text without a gate); G6 six assistant messages (H-N1'); W a file write (edit/write
+tool, or a shell redirect, tee, sed -i, perl -i outside /dev and /tmp); M a change by the plan gate's reading (edit or
+write tool, or isMutatingBashCommand); X no passing recognised check (the completion gate's isCheckCommand) after the
+last such change (alone: none in the turn); Gn at least n assistant messages; D the final text says something was not
+run, checked or installed.
+Usage: evidence-gate-scan.py <checkout>/packages/coding-agent/src/extensions <d2> <round (i) TB> <round (i) int>
+[--detail COND]"""
+
+import json
+import math
+import re
+import statistics
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import _lines, _session  # noqa: E402
+
+EXTRA_T, R_MED, R_MEAN, A_MED, A_MEAN = 2, 1.80, 2.38, 0.151, 0.298
+EXT = (
+    "py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs|go|rs|java|kt|kts|scala|rb|php|c|h|cc|cpp|hpp|cs|swift|dart|lua|sh|bash|zsh|"
+    "sql|tf|proto|vue|svelte|astro|zig|ex|exs|erl|hs|ml|r|jl|nim|v|scm|red|stan|pl"
+)
+REDIR = re.compile(r"(?:(?<![0-9&<>-])>>?|(?<![\w-])tee(?:\s+-a)?)\s*[\"']?([\w./~${}-]+)")
+INPLACE = re.compile(r"\bsed\s+(?:-\S+\s+)*-i|\bperl\s+-\S*i")
+PATHX = re.compile(rf"[\w./~$\{{\}}-]+\.(?:{EXT})\b", re.I)
+HEREDOC = re.compile(r"<<-?\s*[\"'\\]?(\w+)[\"']?[^\n]*\n.*?\n[ \t]*\1[ \t]*(?=\n|$)", re.S)
+FAILURE = re.compile(
+    r"\b[1-9]\d* (?:failed|errors?)\b|error TS\d+|test result: FAILED|^--- FAIL|^[ \t]*FAIL(?:ED)?\s|"
+    r"^error(?:\[E\d+\])?: |npm ERR!|^# fail [1-9]|^✖ [1-9]\d* problems?|BUILD FAILURE|\bEXIT=[1-9]\d*",
+    re.M,
+)
+PIPE = re.compile(r"(^|[^|])\|(?!\|)")
+MASKED = re.compile(r"\|\|\s*(true|:)(\s|$)|\$\?")
+EXIT_LINE = re.compile(r"^\s*EXIT=[1-9]\d*\s*$", re.M)
+DECL = re.compile(
+    r"(isn['’]t|is not|aren['’]t|are not|wasn['’]t|not) (installed|available)|no (python|compiler|gcc|node)\b"
+    r"|(couldn['’]t|could not|can['’]t|cannot|didn['’]t|did not|haven['’]t|have not) "
+    r"(run|check|verify|test|confirm|import|compile|execute|compare|validate|reproduce)"
+    r"|não (rodei|testei|verifiquei|executei|consegui|pude)|sem (rodar|testar|verificar)",
+    re.I,
+)
+
+
+def text_of(content: object) -> str:
+    if isinstance(content, str):
+        return content
+    return "\n".join(str(b.get("text")) for b in content or [] if isinstance(b, dict) and b.get("type") == "text")
+
+
+def shell_writes(cmd: str) -> bool:
+    flat = HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0] + "\n", cmd)
+    if any(not p.startswith(("/dev/", "/tmp/", "$", "{")) for p in REDIR.findall(flat)):
+        return True
+    return bool(INPLACE.search(flat)) and (
+        not PATHX.findall(flat) or any(not p.startswith("/tmp/") for p in PATHX.findall(flat))
+    )
+
+
+def session_events(trial: Path) -> list[dict]:
+    """messages before the reminder (all of them in a control run)"""
+    s = _session(trial)
+    out = []
+    for line in _lines(s) if s else []:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("type") == "custom" and e.get("customType") == "verify-reminder":
+            break
+        if e.get("type") == "message":
+            out.append(e["message"])
+    return out
+
+
+def stdout_events(path: Path) -> list[dict]:
+    with path.open(errors="replace") as f:
+        return [json.loads(ln)["message"] for ln in f if ln.startswith('{"type":"message_end"')]
+
+
+def features(msgs: list[dict]) -> dict:
+    """what the last turn did; the commands are classified later, in one node call"""
+    start = max((i for i, m in enumerate(msgs) if m.get("role") == "user"), default=-1) + 1
+    f = {"n": 0, "calls": 0, "text": "", "last_cost": 0.0, "tool_writes": [], "cmds": [], "results": {}}
+    for i, m in enumerate(msgs[start:]):
+        if m.get("role") == "toolResult":
+            f["results"][str(m.get("toolCallId"))] = (bool(m.get("isError")), text_of(m.get("content")))
+        if m.get("role") != "assistant":
+            continue
+        f["n"] += 1
+        f["last_cost"] = float(((m.get("usage") or {}).get("cost") or {}).get("total") or 0.0)
+        f["text"] = text_of(m.get("content")) or f["text"]
+        for b in m.get("content") or []:
+            if not isinstance(b, dict) or b.get("type") != "toolCall":
+                continue
+            f["calls"] += 1
+            if b.get("name") in ("edit", "write"):
+                f["tool_writes"].append(i)
+            elif b.get("name") == "bash":
+                f["cmds"].append((i, str((b.get("arguments") or {}).get("command") or ""), str(b.get("id"))))
+    return f
+
+
+def conditions(f: dict, is_check: dict[str, bool], mutates: dict[str, bool]) -> dict[str, bool]:
+    last_pass = -1
+    for i, c, cid in f["cmds"]:
+        err, out = f["results"].get(cid, (True, ""))
+        masked = (bool(PIPE.search(c)) and "pipefail" not in c) or bool(MASKED.search(c))
+        if is_check[c] and not err and not (FAILURE.search(out) if masked else EXIT_LINE.search(out)):
+            last_pass = i
+    # a check in the same command as the change counts (in a shell line the change comes first)
+    w = max([*f["tool_writes"], *(i for i, c, _ in f["cmds"] if shell_writes(c))], default=-1)
+    m = max([*f["tool_writes"], *(i for i, c, _ in f["cmds"] if mutates[c])], default=-1)
+    t1, g6 = f["calls"] > 0, f["calls"] > 0 and f["n"] >= 6
+    wx, mx = w >= 0 and last_pass < w, m >= 0 and last_pass < m
+    x, n = t1 and last_pass < 0, f["n"]
+    return {"T1": t1, "G6": g6, "X": x, "W": w >= 0, "W&X": wx, "M": m >= 0, "M&X": mx,
+            "G6|W&X": g6 or wx, "G6|M&X": g6 or mx, "G6&M&X": g6 and mx, "G5&M&X": n >= 5 and mx,
+            "G4&M&X": n >= 4 and mx, "G3&M&X": n >= 3 and mx, "G4": t1 and n >= 4, "G5&X": x and n >= 5,
+            "G4&X": x and n >= 4, "G3&X": x and n >= 3, "D": t1 and bool(DECL.search(f["text"]))}  # fmt: skip
+
+
+def load(d2: Path, tb: Path, internal: Path) -> dict[str, list[tuple]]:
+    runs = defaultdict(list)  # source -> [(task, passed, features, row)]
+    for name, root, arm in (("ctl", d2, "nycode"), ("rem", d2, "nycode-verify-reminder"), ("tb", tb, "nycode")):
+        for line in open(root / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            f = features(session_events(Path(r["trial_dir"])))
+            runs[name].append((str(r["task_id"]).split("/")[-1], bool(r["passed"]), f, r))
+    for rj in sorted((internal / "nycode").glob("*/runs.jsonl")):
+        g = rj.parent.name
+        for line in rj.open():
+            r = json.loads(line)
+            out = rj.parent / "artifacts" / f"{g}-{r['task_id']}-{r['rep']}.agent.out"
+            if out.exists():
+                runs["int"].append(((g, r["task_id"]), bool(r["passed"]), features(stdout_events(out)), r))
+    return runs
+
+
+def gated(ctl: list[tuple], rem: list[tuple], c: str) -> float:
+    total = 0.0
+    for t in {x[0] for x in rem}:
+        rr = [(x[2][c], x[1]) for x in rem if x[0] == t]
+        low = [x[1] for x in ctl if x[0] == t and not x[2][c]] or [x[1] for x in ctl if x[0] == t]
+        total += sum(p for fired, p in rr if fired) + statistics.mean(low) * sum(1 for fired, _ in rr if not fired)
+    return total
+
+
+def cost_ratio(rows: list[tuple], c: str, r: float) -> float:
+    return sum(x[4]["cost_usd"] + r * x[3]["last_cost"] * x[2][c] for x in rows) / sum(x[4]["cost_usd"] for x in rows)
+
+
+def wall_ratio(rows: list[tuple], c: str, a: float) -> float:
+    per = defaultdict(list)
+    for x in rows:
+        per[x[0]].append((x[4]["wall_s"] * (1 + a * x[2][c]), x[4]["wall_s"]))
+    return math.exp(statistics.mean(math.log(sum(n for n, _ in v) / sum(o for _, o in v)) for v in per.values()))
+
+
+def shape(rows: list[tuple], c: str, s1_fired: int) -> tuple[float, float, float]:
+    """(tasks of 22 fired, turns median, cost median) over s4 + s5 + 4 fired s2 tasks + 16 s1 tasks, s1_fired of them
+    (s1-turns.py: 0 of the 16 have 6 or more model calls, 1 has 5, 2 have 4, 10 have 3)"""
+    per_t, per_c = defaultdict(list), defaultdict(list)
+    for x in rows:
+        if x[0][0] in ("s4", "s5"):
+            per_t[x[0]].append((x[4]["turns"] + EXTRA_T * x[2][c]) / x[4]["turns"])
+            per_c[x[0]].append((x[4]["cost_usd"] + R_MED * x[3]["last_cost"] * x[2][c]) / x[4]["cost_usd"])
+    rest = [1.5] * (4 + s1_fired) + [1.0] * (16 - s1_fired)
+    mt, mc = ([statistics.median(v) for v in p.values()] for p in (per_t, per_c))
+    return sum(v > 1 for v in mt), statistics.median(mt + rest), statistics.median(mc + rest)
+
+
+def main() -> None:
+    d2, tb, internal = (Path(p) for p in sys.argv[2:5])
+    detail = sys.argv[sys.argv.index("--detail") + 1] if "--detail" in sys.argv else None
+    raw = load(d2, tb, internal)
+    cmds = sorted({c for v in raw.values() for _, _, f, _ in v for _, c, _ in f["cmds"]})
+    flags = json.loads(subprocess.run(["node", str(HERE / "check-cmds.mjs"), sys.argv[1]], input=json.dumps(cmds),
+                                      capture_output=True, text=True, check=True).stdout)  # fmt: skip
+    chk = dict(zip(cmds, flags["check"], strict=True))
+    mut = dict(zip(cmds, flags["mutating"], strict=True))
+    runs = {k: [(t, p, conditions(f, chk, mut), f, r) for t, p, f, r in v] for k, v in raw.items()}
+    ctl, rem, tbr, inr = (runs[k] for k in ("ctl", "rem", "tb", "int"))
+    print("runs:", {k: len(v) for k, v in runs.items()}, f"commands {len(cmds)}, checks {sum(flags['check'])}, "
+          f"mutating {sum(flags['mutating'])}")  # fmt: skip
+    print(f"D2 control {sum(x[1] for x in ctl)}/{len(ctl)}, reminder {sum(x[1] for x in rem)}/{len(rem)}")
+    nf, ni = sum(not x[1] for x in tbr), sum(not x[1] for x in inr)
+    print(f"\n{'':8} | D2: fired, gated of 44 | TB: fired, fails of {nf}, cost r med/mean, wall a med/mean | "
+          f"internal: fired, fails of {ni}, cost med/mean | bench-pr: s4+s5 tasks fired of 22, turns, cost (s1 2 of 16) "
+          "| s1 10 of 16")  # fmt: skip
+    for c in ctl[0][2]:
+        s, s8 = shape(inr, c, 2), shape(inr, c, 10)
+        print(f"{c:8} | {sum(x[2][c] for x in rem) / 44:4.2f} {gated(ctl, rem, c):5.1f} "
+              f"| {sum(x[2][c] for x in tbr) / len(tbr):4.2f} {sum(x[2][c] for x in tbr if not x[1]):3} "
+              f"{cost_ratio(tbr, c, R_MED):5.3f}/{cost_ratio(tbr, c, R_MEAN):5.3f} "
+              f"{wall_ratio(tbr, c, A_MED):5.3f}/{wall_ratio(tbr, c, A_MEAN):5.3f} "
+              f"| {sum(x[2][c] for x in inr) / len(inr):4.2f} {sum(x[2][c] for x in inr if not x[1]):2} "
+              f"{cost_ratio(inr, c, R_MED):5.3f}/{cost_ratio(inr, c, R_MEAN):5.3f} "
+              f"| {s[0]:2} {s[1]:5.3f} {s[2]:5.3f} | {s8[1]:5.3f} {s8[2]:5.3f}")  # fmt: skip
+    if not detail:
+        return
+    print(f"\ninternal tasks, {detail} fired / runs (passes):")
+    per = defaultdict(list)
+    for x in inr:
+        per[x[0]].append((x[2][detail], x[1]))
+    for t, v in sorted(per.items()):
+        if any(f for f, _ in v) or not all(p for _, p in v):
+            print(f"  {t[0]:4} {t[1]:28} {sum(f for f, _ in v)}/{len(v)} ({sum(p for _, p in v)})")
+    print(f"\nTB failures not reached by {detail}:")
+    for x in tbr:
+        if not x[1] and not x[2][detail]:
+            print(f"  {x[0]:34} rep {x[4]['rep']} steps {x[3]['n']} err {str(x[4].get('error') or '')[:40]}")
+    print(f"\nD2 reminder runs {detail} would not fire on:")
+    for x in rem:
+        if not x[2][detail]:
+            print(f"  {x[0]:34} rep {x[4]['rep']} {'pass' if x[1] else 'FAIL'}; control "
+                  f"{sum(y[1] for y in ctl if y[0] == x[0])}/4")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

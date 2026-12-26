@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Cycle 42, screen 12: the long sentence with the requested tests as its place on the two targets, the 18 internal tasks without tests and the everyday requests.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+image=g18c42:py3-only
+without=$(find ../cycle38/internal/tasks -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^(multi|plan)-' | sort | paste -sd, -)
+nice -n 10 python3 quote-emu.py --label people-12 --n 20 --tasks plan-people-store-v2 --arms ft5-n --image $image --jobs 4 >people-12.out 2>&1
+nice -n 10 python3 quote-emu.py --label timekit-12 --n 10 --tasks multi-timekit --arms ft5-n --image $image --jobs 4 >timekit-12.out 2>&1
+nice -n 10 python3 quote-emu.py --dir "$PWD/daily" --label daily-12 --n 4 --arms ft5 --jobs 4 >daily-12.out 2>&1
+nice -n 10 python3 quote-emu.py --label internal-12 --n 2 --tasks "$without" --arms ft5-n --image $image --jobs 4 >internal-12.out 2>&1
+tail -q -n 1 people-12.out timekit-12.out daily-12.out internal-12.out
+python3 asked-check.py daily-12
+python3 check-file.py people-12 timekit-12 internal-12
+python3 asked-tests.py timekit-12 internal-12

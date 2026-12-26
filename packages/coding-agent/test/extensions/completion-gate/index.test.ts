@@ -6,6 +6,10 @@ import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import completionGateExtension, {
 	decideCompletionGate,
 	isCheckCommand,
+	keptAnswer,
+	shouldRemindToVerify,
+	VERIFY_REMINDER,
+	VERIFY_REMINDER_MIN_CALLS,
 } from "../../../src/extensions/completion-gate/index.ts";
 
 describe("completion-gate", () => {
@@ -13,10 +17,10 @@ describe("completion-gate", () => {
 	let n = 0;
 	const id = () => `e${++n}`;
 	const user = (text = "faça"): Entry => ({ type: "message", id: id(), message: { role: "user", content: text } });
-	const say = (text: string): Entry => ({
+	const say = (text: string, stopReason = "stop", ...more: string[]): Entry => ({
 		type: "message",
 		id: id(),
-		message: { role: "assistant", content: [{ type: "text", text }] },
+		message: { role: "assistant", content: [text, ...more].map((t) => ({ type: "text", text: t })), stopReason },
 	});
 	const call = (name: string, args: Record<string, unknown>, callId = `c${n + 1}`): Entry => ({
 		type: "message",
@@ -334,17 +338,22 @@ describe("completion-gate", () => {
 		entries?: Array<{ customType?: string; type?: string }>;
 	}
 
-	function load(settings: unknown): (event: unknown, ctx: unknown) => Promise<GateOutcome | undefined> {
-		let handler: ((event: unknown, ctx: unknown) => Promise<GateOutcome | undefined>) | undefined;
+	type Handler<T> = (event: unknown, ctx: unknown) => Promise<T | undefined>;
+
+	function register<T>(settings: unknown, eventName: string): Handler<T> {
+		const handlers = new Map<string, Handler<T>>();
 		completionGateExtension({
 			getSettings: () => settings,
-			on: (_event: string, fn: typeof handler) => {
-				handler = fn;
+			on: (name: string, fn: Handler<T>) => {
+				handlers.set(name, fn);
 			},
 		} as unknown as ExtensionAPI);
-		if (!handler) throw new Error("handler not registered");
+		const handler = handlers.get(eventName);
+		if (!handler) throw new Error(`handler not registered: ${eventName}`);
 		return handler;
 	}
+
+	const load = (settings: unknown): Handler<GateOutcome> => register<GateOutcome>(settings, "agent_before_settle");
 
 	describe("completion-gate handler", () => {
 		afterEach(() => {
@@ -576,6 +585,205 @@ describe("completion-gate", () => {
 				say("ok"),
 			]);
 			assert.equal(bashTestTitle.action, "none");
+		});
+	});
+
+	describe("verification reminder (H-N1', top-level headless only, on by default)", () => {
+		afterEach(() => {
+			delete process.env.NYCODE_VERIFY_REMINDER;
+			delete process.env.NYCODE_COMPLETION_GATE;
+			delete process.env.NYCODE_SUBAGENT_DEPTH;
+		});
+		const headless = (entries: Entry[], hasUI = false) => ({
+			cwd: "/home/u/repo",
+			hasUI,
+			sessionManager: { getBranch: () => entries },
+		});
+		// `n` assistant messages in the turn: n - 1 tool calls (each with its result) and the final answer.
+		const turnOf = (n: number): Entry[] => [
+			user(),
+			...Array.from({ length: n - 1 }, (_, i) => bash("ls /app", `r${i}`)).flat(),
+			say("done"),
+		];
+		const worked = (): Entry[] => turnOf(VERIFY_REMINDER_MIN_CALLS);
+		const reminder: Entry = { type: "custom", customType: "verify-reminder", data: {} };
+		const off = { harness: { verifyReminder: false } };
+		const DONE = { entries: [], outcome: "completed" };
+
+		it("asks once in a turn that called a tool", () => {
+			assert.equal(shouldRemindToVerify(worked()), true);
+			const reminded = [...worked(), { type: "custom", customType: "verify-reminder", data: {} }, say("ok")];
+			assert.equal(shouldRemindToVerify(reminded), false);
+		});
+
+		it("needs at least 8 assistant messages in the current turn, not counted from earlier turns", () => {
+			assert.equal(VERIFY_REMINDER_MIN_CALLS, 8);
+			assert.equal(shouldRemindToVerify(turnOf(7)), false);
+			assert.equal(shouldRemindToVerify(turnOf(8)), true);
+			assert.equal(shouldRemindToVerify([...turnOf(7), ...turnOf(7)]), false);
+			assert.equal(shouldRemindToVerify([...turnOf(9), ...turnOf(8)]), true);
+			const noTools = [user(), ...Array.from({ length: 8 }, () => say("a"))];
+			assert.equal(shouldRemindToVerify(noTools), false);
+		});
+
+		it("does not ask without a tool call in the turn, after a completion-gate block, or in plan mode", () => {
+			assert.equal(shouldRemindToVerify([user(), say("oi")]), false);
+			assert.equal(shouldRemindToVerify([...turnOf(8), user("de novo"), say("b")]), false);
+			const gated = [...worked(), { type: "custom", customType: "completion-gate", data: { files: [] } }, say("ok")];
+			assert.equal(shouldRemindToVerify(gated), false);
+			const plan = [{ type: "custom", customType: "plan-mode", data: { enabled: true } }, ...worked()];
+			assert.equal(shouldRemindToVerify(plan), false);
+		});
+
+		it("continues the turn with the reminder entries by default, headless and top-level", async () => {
+			const out = await load({})(DONE, headless(worked()));
+			assert.equal(out?.continue, true);
+			assert.equal(out?.entries?.[0]?.customType, "verify-reminder");
+			assert.equal(out?.entries?.[1]?.type, "custom_message");
+			assert.equal((out?.entries?.[1] as { content?: string } | undefined)?.content, VERIFY_REMINDER);
+		});
+
+		it("stays off when switched off, with a UI, inside a subagent depth and in plan mode", async () => {
+			assert.equal(await load(off)(DONE, headless(worked())), undefined);
+			process.env.NYCODE_VERIFY_REMINDER = "0";
+			assert.equal(await load({})(DONE, headless(worked())), undefined);
+			delete process.env.NYCODE_VERIFY_REMINDER;
+			assert.equal(await load({})(DONE, headless(worked(), true)), undefined);
+			process.env.NYCODE_SUBAGENT_DEPTH = "1";
+			assert.equal(await load({})(DONE, headless(worked())), undefined);
+			delete process.env.NYCODE_SUBAGENT_DEPTH;
+			const plan = [{ type: "custom", customType: "plan-mode", data: { enabled: true } }, ...worked()];
+			assert.equal(await load({})(DONE, headless(plan)), undefined);
+		});
+
+		it("NYCODE_VERIFY_REMINDER wins over the setting both ways", async () => {
+			process.env.NYCODE_VERIFY_REMINDER = "1";
+			assert.equal((await load(off)(DONE, headless(worked())))?.entries?.[0]?.customType, "verify-reminder");
+			process.env.NYCODE_VERIFY_REMINDER = "0";
+			assert.equal(await load({ harness: { verifyReminder: true } })(DONE, headless(worked())), undefined);
+		});
+
+		it("stays off after a run that ended in an error or an abort", async () => {
+			for (const outcome of ["error", "aborted"]) {
+				assert.equal(await load({})({ entries: [], outcome }, headless(worked())), undefined, outcome);
+			}
+		});
+
+		it("stays off in a turn shorter than the minimum, with every other condition met", async () => {
+			assert.equal(await load({})(DONE, headless(turnOf(7))), undefined);
+			assert.equal((await load({})(DONE, headless(turnOf(8))))?.entries?.[0]?.customType, "verify-reminder");
+		});
+
+		it("does not ask a second time in the same turn", async () => {
+			const first = await load({})(DONE, headless(worked()));
+			assert.equal(first?.entries?.[0]?.customType, "verify-reminder");
+			assert.equal(await load({})(DONE, headless([...worked(), reminder, say("ok")])), undefined);
+		});
+
+		it("lets the completion gate block first, and still asks when only the gate is switched off", async () => {
+			const edited = [user(), edit("a.py"), ...turnOf(7).slice(1)];
+			assert.equal((await load({})(DONE, headless(edited)))?.entries?.[0]?.customType, "completion-gate");
+			process.env.NYCODE_COMPLETION_GATE = "0";
+			assert.equal((await load({})(DONE, headless(edited)))?.entries?.[0]?.customType, "verify-reminder");
+		});
+
+		it("does not ask after a gate block in the same turn", async () => {
+			const gated = [...turnOf(8), { type: "custom", customType: "completion-gate", data: {} }, say("ok")];
+			assert.equal(await load({})(DONE, headless(gated)), undefined);
+		});
+
+		describe("keptAnswer", () => {
+			const asked = (text = "done"): Entry[] => [...turnOf(8).slice(0, -1), say(text), reminder];
+			it("returns the answer for a reply that is only OK", () => {
+				for (const r of ["OK", "ok", " Ok. ", "`OK`", "**OK**", '"OK"', "'ok'", "OK!", "\nOK\n", "*`ok`*."])
+					assert.equal(keptAnswer(asked(), r), "done", JSON.stringify(r));
+			});
+			it("refuses anything else", () => {
+				for (const r of ["", "  ", "OK, done", "Not OK", "OKAY", "OK.!", "OK OK", "OK\nthanks", "O K", "0K", "yes"])
+					assert.equal(keptAnswer(asked(), r), undefined, JSON.stringify(r));
+			});
+			it("needs a reminder in the turn and no user message after it", () => {
+				assert.equal(keptAnswer(turnOf(8), "OK"), undefined);
+				assert.equal(keptAnswer([...asked(), user("next")], "OK"), undefined);
+				assert.equal(keptAnswer([...asked(), user("next"), say("b")], "OK"), undefined);
+			});
+			it("gives undefined when the previous answer has no text", () => {
+				assert.equal(keptAnswer(asked(""), "OK"), undefined);
+				assert.equal(keptAnswer(asked("  \n"), "OK"), undefined);
+				assert.equal(
+					keptAnswer([user(), ...bash("ls", "x"), call("bash", { command: "ls" }, "y"), reminder], "OK"),
+					undefined,
+				);
+			});
+			it("takes the last final answer of the turn, also one given after the reminder", () => {
+				const before = [user(), say("EARLIER"), ...bash("ls", "x"), say("LAST"), reminder, ...bash("ls", "y")];
+				assert.equal(keptAnswer(before, "OK"), "LAST");
+				const gated = [...before, say("FIXED"), { ...reminder, customType: "completion-gate" }];
+				assert.equal(keptAnswer(gated, "OK"), "FIXED"); // the completion gate asked after the reminder
+				const aside = say("let me look", "toolUse"); // text next to a tool call is not an answer
+				assert.equal(keptAnswer([...before, aside], "OK"), "LAST");
+			});
+			it("joins the text blocks of that answer as the print mode does", () => {
+				assert.equal(keptAnswer([...turnOf(8), say("a", "stop", "b"), reminder], "OK"), "a\nb");
+			});
+		});
+
+		describe("message_end handler", () => {
+			const usage = { input: 1, output: 2, cost: { total: 0.5 } };
+			const thinking = { type: "thinking", thinking: "hm" };
+			const msg = (over: Record<string, unknown> = {}) => ({
+				role: "assistant",
+				content: [thinking, { type: "text", text: "OK" }],
+				usage,
+				stopReason: "stop",
+				model: "m",
+				...over,
+			});
+			type Out = { message?: Record<string, unknown> };
+			const run = (message: unknown, entries: Entry[], reads: { n: number } = { n: 0 }) =>
+				register<Out>({}, "message_end")(
+					{ type: "message_end", message },
+					{
+						sessionManager: {
+							getBranch: () => {
+								reads.n++;
+								return entries;
+							},
+						},
+					},
+				);
+			const asked = [...turnOf(8), reminder];
+
+			it("swaps the text for the kept answer and keeps the other blocks, usage and stop reason", async () => {
+				const out = await run(msg(), asked);
+				assert.deepEqual(out?.message?.content, [thinking, { type: "text", text: "done" }]);
+				assert.equal(out?.message?.usage, usage);
+				assert.deepEqual({ ...out?.message, content: 0 }, { ...msg(), content: 0 });
+				assert.equal(out?.message?.stopReason, "stop");
+			});
+			it("does nothing for other stop reasons, roles, replies and turns", async () => {
+				for (const stopReason of ["toolUse", "length", "error"])
+					assert.equal(await run(msg({ stopReason }), asked), undefined, stopReason);
+				assert.equal(await run(msg({ role: "user" }), asked), undefined);
+				assert.equal(await run(msg({ content: [{ type: "text", text: "OK, done" }] }), asked), undefined);
+				assert.equal(await run(msg(), turnOf(8)), undefined);
+				assert.equal(await run(msg(), [...asked, user("next")]), undefined);
+			});
+			it("tests the reply before it reads the branch, and fails open", async () => {
+				const reads = { n: 0 };
+				await run(msg({ content: [{ type: "text", text: "all good" }] }), asked, reads);
+				await run(msg({ stopReason: "toolUse" }), asked, reads);
+				assert.equal(reads.n, 0);
+				const broken = register<Out>({}, "message_end");
+				const bad = {
+					sessionManager: {
+						getBranch: () => {
+							throw new Error("x");
+						},
+					},
+				};
+				assert.equal(await broken({ message: msg() }, bad), undefined);
+			});
 		});
 	});
 });

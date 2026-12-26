@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Cycle 30 probe: is the slower first answer of Nycode (+0.31 s against Pi in round (i)) caused by the tool definitions it sends? One
+request at a time to the real API, each the first request of a `-p` run (captured with capture.py) with a Terminal-Bench instruction as the
+user message; only the answer is timed, no tool runs. Rule and prediction: 2026-12-22-ciclo-30-latencia-strict.md, written before.
+Arms: `ny` (as sent today: 4 strict tools), `ny-noflag` (the same definitions without the `strict` mark), `ny-loose` (what Nycode sends
+with compat.supportsStrictTools=false: optional fields left out of `required`), `pi` (as Pi 1.8.0 sends it), `ny+pi-tools` (Nycode's
+system prompt with Pi's tools). A block = one instruction in the 5 arms, in an order drawn with SEED; requests start GAP_S apart, so an
+arm comes back every ~45 s, as in round (i). Block 0 only warms the caches and is not analyzed.
+Before each block it stops when a benchmark is measuring on this machine (exit 5: run it again to resume).
+Token: the bench's own (emu.token()), in memory, never printed. EMU_API=http://127.0.0.1:<port> sends to a local stub instead.
+Usage: lat-probe.py <out.jsonl> [--blocks 60] [--gap 9] [--dry]"""
+
+import argparse
+import http.client
+import json
+import os
+import random
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T18 = HERE.parents[1]
+sys.path.insert(0, str(T18 / "emu"))
+import emu  # noqa: E402
+
+SEED, MAX_TOKENS = 20261230, 1500
+ARMS = ("ny", "ny-noflag", "ny-loose", "pi", "ny+pi-tools")
+TASKS = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+# instructions that a safety classifier may answer: not asked here
+LEFT_OUT = ("feal-", "crack-", "filter-js", "vulnerab", "secret", "password", "sanitize", "extraction", "leak", "corewars", "protein", "dna-", "openssl")
+
+
+def bodies() -> tuple[dict[str, dict], dict[str, dict]]:
+    got = {k: json.loads((HERE / "req" / f"{k}.json").read_text()) for k in ("ny", "ny-loose", "pi")}
+    b = {k: v["body"] for k, v in got.items()}
+    b["ny+pi-tools"] = {**b["ny"], "tools": b["pi"]["tools"]}
+    b["ny-noflag"] = {**b["ny"], "tools": [{k: v for k, v in t.items() if k != "strict"} for t in b["ny"]["tools"]]}
+    keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+    h = {k: {x: y for x, y in got["pi" if k == "pi" else "ny"]["headers"].items() if x in keep or x.startswith("x-stainless")} for k in b}
+    return b, {k: {x: y for x, y in v.items() if x != "x-stainless-timeout"} | {"content-type": "application/json"} for k, v in h.items()}
+
+
+def request(body: dict, text: str) -> dict:
+    out = json.loads(json.dumps(body))
+    users = [m for m in out["messages"] if m["role"] == "user"]
+    assert len(users) == 1 and users[0]["content"][0]["text"].strip() == "@@TASK@@", "not the captured first request"
+    users[0]["content"][0]["text"] = text
+    return out | {"max_tokens": MAX_TOKENS}
+
+
+def ask(body: dict, headers: dict, tok: str) -> dict:
+    """One streamed answer: seconds from the moment the request is sent on an open connection."""
+    api = os.environ.get("EMU_API", "")
+    conn = http.client.HTTPConnection(api.removeprefix("http://"), timeout=180) if api else http.client.HTTPSConnection("api.anthropic.com", timeout=180)
+    conn.connect()
+    data = json.dumps(body).encode()
+    t0 = time.perf_counter()
+    conn.request("POST", "/v1/messages?beta=true", body=data, headers={**headers, "authorization": f"Bearer {tok}"})
+    resp = conn.getresponse()
+    if resp.status != 200:
+        raise RuntimeError(f"HTTP {resp.status}: {resp.read().decode(errors='replace')[:300]}")
+    r: dict = {"headers_s": time.perf_counter() - t0, "start_s": None, "first_s": None, "tools": [], "args": []}
+    usage, partial, model = {}, {}, ""
+    for raw in resp:
+        line = raw.decode(errors="replace")
+        if not line.startswith("data: "):
+            continue
+        now, e = time.perf_counter() - t0, json.loads(line[6:])
+        kind = e.get("type")
+        if kind == "message_start":
+            r["start_s"], usage, model = now, dict(e["message"]["usage"]), e["message"].get("model", "")
+        elif kind == "content_block_start":
+            r["first_s"] = r["first_s"] or now
+            b = e["content_block"]
+            r["kinds"] = [*r.get("kinds", []), b["type"]]
+            if b["type"] == "tool_use":
+                partial[e["index"]] = (b["name"], [])
+        elif kind == "content_block_delta" and e["delta"].get("type") == "input_json_delta":
+            partial[e["index"]][1].append(e["delta"]["partial_json"])
+        elif kind == "message_delta":
+            usage.update(e.get("usage") or {})
+            r["stop"] = e["delta"].get("stop_reason")
+        elif kind == "error":
+            raise RuntimeError(f"stream error: {json.dumps(e)[:200]}")
+    r["total_s"] = time.perf_counter() - t0
+    conn.close()
+    for name, parts in partial.values():
+        r["tools"].append(name)
+        try:
+            r["args"].append(sorted(json.loads("".join(parts) or "{}")))
+        except ValueError:
+            r["args"].append(["<cut>"])
+    u = {k: usage.get(f"{k}_tokens" if k in ("input", "output") else f"cache_{k}_input_tokens", 0) or 0 for k in ("input", "output", "read", "creation")}
+    r |= {"out": u["output"], "read": u["read"], "write": u["creation"], "input": u["input"], "model": model,
+          "usd": (u["input"] * 2 + u["creation"] * 2.5 + u["read"] * 0.1 + u["output"] * 10) / 1e6}  # fmt: skip
+    return r
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--blocks", type=int, default=60)
+    ap.add_argument("--gap", type=float, default=9.0)
+    ap.add_argument("--dry", action="store_true")
+    a = ap.parse_args()
+    texts = {d.name: next(iter(sorted(d.glob("*/instruction.md")))).read_text().strip() for d in sorted(TASKS.iterdir())
+             if not any(x in d.name for x in LEFT_OUT) and list(d.glob("*/instruction.md"))}  # fmt: skip
+    rng = random.Random(SEED)
+    names = rng.sample(sorted(texts), len(texts))
+    plan = [(i, names[i % len(names)], rng.sample(ARMS, len(ARMS))) for i in range(a.blocks + 1)]
+    base, hdrs = bodies()
+    print(f"{len(texts)} instructions; {a.blocks} blocks x {len(ARMS)} arms, {a.gap:.0f} s apart: {a.gap * len(ARMS) * (a.blocks + 1) / 60:.0f} min")
+    print("bytes of the request: " + ", ".join(f"{k} {len(json.dumps(v))}" for k, v in base.items()))
+    if a.dry:
+        return 0
+    done = {(r["block"], r["arm"]) for r in map(json.loads, a.out.read_text().splitlines())} if a.out.is_file() else set()
+    tok, last, spent = emu.token(), {}, 0.0
+    for block, task, order in plan:
+        if all((block, arm) in done for arm in ARMS):
+            continue
+        if not os.environ.get("EMU_API") and subprocess.run(["bash", str(T18 / "helpers/ab-measuring.sh")], check=False).returncode == 0:
+            print(f"a benchmark is measuring: stopped before block {block}")
+            return 5
+        for arm in order:  # a block cut in the middle is asked again whole: the pairing needs its 5 arms close in time
+            t = time.time()
+            r = ask(request(base[arm], texts[task]), hdrs[arm], tok)
+            spent += r["usd"]
+            row = {"block": block, "task": task, "arm": arm, "at": t, "since_same_arm": t - last[arm] if arm in last else None, **r}
+            last[arm] = t
+            with a.out.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+            time.sleep(max(0.0, a.gap - (time.time() - t)))
+    print(f"done; US$ {spent:.2f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

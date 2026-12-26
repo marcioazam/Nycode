@@ -1,0 +1,84 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): share of the cost and of the model time that round (i) TB spent on calls
+whose result was only a failure the harness could have foreseen. Upper bound: the whole model turn that sent the call and the
+whole tool time of the call, as if the turn never existed.
+Classes: a missing program or module; a `read` of a path that does not exist; any other error; a timeout.
+Usage: wasted-calls.py <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+MISS = re.compile(r"(?:command not found|No module named|: not found\s*$|executable file not found)", re.M)
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+tot_usd = tot_s = 0.0
+turns = 0
+cls = defaultdict(lambda: [0, 0.0, 0.0, 0.0, set()])
+runs = 0
+short = defaultdict(int)
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    runs += 1
+    ms = messages(Path(r["trial_dir"]))
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    prev_ts = None
+    for m in ms:
+        ts = float(m.get("timestamp") or 0) / 1000
+        if m.get("role") == "assistant" and m.get("usage"):
+            u = m["usage"]
+            usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+            tot_usd += usd
+            turns += 1
+            calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+            kinds = []
+            tool_s = 0.0
+            for b in calls:
+                x = res.get(b.get("id"))
+                if not x:
+                    kinds.append("pending")
+                    continue
+                t = text(x)
+                tool_s += float(x.get("durationMs") or 0) / 1000
+                name = str(b.get("name")).lower()
+                if name == "read" and x.get("isError") and "ENOENT" in t:
+                    kinds.append("read of a missing path")
+                elif MISS.search(t) and (x.get("isError") or len(t) < 200):
+                    kinds.append("missing program, call failed")
+                elif MISS.search(t):
+                    kinds.append("missing program, call gave more output")
+                elif x.get("isError") and "timed out" in t.lower():
+                    kinds.append("timeout")
+                elif x.get("isError"):
+                    kinds.append("other error")
+                else:
+                    kinds.append("ok")
+            tot_s += tool_s
+            for k in set(kinds):
+                if all(y == k for y in kinds) and k != "ok":
+                    c = cls[k]
+                    c[0] += 1
+                    c[1] += usd
+                    c[2] += tool_s
+                    c[3] += u.get("output", 0)
+                    c[4].add(r["trial_dir"])
+print(f"arm {a.arm}: {runs} runs, {turns} model turns, US$ {tot_usd:.2f}, tool time {tot_s/3600:.1f} h")
+for k, (n, usd, s, out, rs) in sorted(cls.items(), key=lambda x: -x[1][1]):
+    print(f"  {k:40} {n:4d} turns ({100*n/turns:4.1f}%) in {len(rs):3d} runs  US$ {usd:.2f} ({100*usd/tot_usd:4.1f}%)  tool {s/60:6.1f} min  output {out/n:6.0f} tokens per turn")

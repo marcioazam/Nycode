@@ -1,0 +1,81 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): the race between tool calls of one message in every stored Nycode TB 2.1 run.
+Calls with the same run and the same message timestamp belong to one assistant message. For each message with two or more
+calls: a `read` that comes after a `bash` and fails because the file does not exist (raced, missing); a `read` that comes
+after a `bash` that names the same file and works (may be old content); a `bash` after another `bash` that fails with a
+"no such file / not found" sign naming nothing else (raced bash, upper bound). Per task: runs, runs with a raced call, pass
+rate with and without it, and the within-task (Mantel-Haenszel style) difference.
+Usage: race-pool.py <calls.jsonl> [--min 1]"""
+
+import argparse
+import json
+import os
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--min", type=int, default=1)
+a = ap.parse_args()
+GONE = re.compile(r"No such file or directory|can't open file|cannot access|No module named|No rule to make target|not found")
+
+runs: dict[int, tuple[str, bool, str]] = {}
+msgs: dict[int, dict[int, list[dict]]] = defaultdict(lambda: defaultdict(list))
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    runs.setdefault(c["r"], (c["task"], bool(c["ok"]), c["src"]))
+    msgs[c["r"]][c["t"]].append(c)
+
+tot: Counter[str] = Counter()
+raced: dict[int, Counter[str]] = defaultdict(Counter)
+for r, by_t in msgs.items():
+    for calls in by_t.values():
+        tot["messages"] += 1
+        if len(calls) < 2:
+            continue
+        tot["messages with 2+ calls"] += 1
+        bash_seen: list[dict] = []
+        for c in calls:
+            n = str(c["name"]).lower()
+            out = c["out"] or ""
+            if n == "bash":
+                if bash_seen and c["err"] and any(GONE.search(x) for x in out.split("\n")[-12:]):
+                    raced[r]["bash after bash, error"] += 1
+                bash_seen.append(c)
+            elif n == "read" and bash_seen:
+                p = str((c["args"] or {}).get("path") or "")
+                base = os.path.basename(p)
+                named = any(base and base in str((b["args"] or {}).get("command") or "") for b in bash_seen)
+                if c["err"] and "ENOENT" in out:
+                    raced[r]["read, missing"] += 1
+                elif not c["err"] and named and any((b["ms"] or 0) > (c["ms"] or 0) for b in bash_seen):
+                    raced[r]["read, may be old"] += 1
+            elif n in ("write", "edit") and bash_seen:
+                raced[r]["write/edit after bash"] += 1
+for r, k in raced.items():
+    tot.update(k)
+    for kind in k:
+        tot["runs: " + kind] += 1
+print(len(runs), "runs", dict(tot))
+
+tasks: dict[str, list[int]] = defaultdict(list)
+for r, (t, _, _) in runs.items():
+    tasks[t].append(r)
+kinds = ("read, missing", "read, may be old", "bash after bash, error")
+num = den = 0.0
+print(f"{'task':34} runs raced | pass raced / not | " + " | ".join(kinds))
+rows = []
+for t, rs in tasks.items():
+    hit = [r for r in rs if any(raced[r][k] for k in kinds)] if True else []
+    rest = [r for r in rs if r not in set(hit)]
+    if hit and rest:
+        ph, pn = sum(runs[r][1] for r in hit) / len(hit), sum(runs[r][1] for r in rest) / len(rest)
+        w = len(hit) * len(rest) / len(rs)
+        num += w * (ph - pn)
+        den += w
+    if len(hit) >= a.min:
+        rows.append((len(hit) / len(rs), t, rs, hit, rest))
+for share, t, rs, hit, rest in sorted(rows, reverse=True):
+    ph = f"{sum(runs[r][1] for r in hit)}/{len(hit)}"
+    pn = f"{sum(runs[r][1] for r in rest)}/{len(rest)}"
+    print(f"{t:34} {len(rs):4d} {len(hit):4d} | {ph:>6} {pn:>6} | " + " | ".join(str(sum(1 for r in hit if raced[r][k])) for k in kinds))
+print(f"within-task difference in pass rate, raced minus not raced: {num/den:+.3f} (weight {den:.0f})")

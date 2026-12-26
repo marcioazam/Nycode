@@ -3,9 +3,10 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { type FakeLlm, startFakeLlm, toolCall } from "../support/fake-llm.ts";
+import { runCli } from "../support/cli.ts";
+import { type FakeLlm, type RecordedRequest, reply, startFakeLlm, toolCall, toolResults } from "../support/fake-llm.ts";
 import { createSandbox, type Sandbox } from "../support/sandbox.ts";
-import { ALLOW_MUTATIONS, runTools } from "./helpers.ts";
+import { ALLOW_MUTATIONS, FINAL, runTools } from "./helpers.ts";
 
 let llm: FakeLlm;
 let box: Sandbox;
@@ -49,6 +50,52 @@ describe("bash", () => {
 		expect(results[0]).toContain('Validation failed for tool "bash"');
 		expect(results[0]).toContain("command: missing");
 	});
+
+	test("T76 a pipeline command killed by a signal is reported; NYCODE_BASH_PIPE_CRASH=0 turns it off", async () => {
+		const command = "sh -c 'ulimit -c 0; echo out; kill -SEGV $$' | tail -1";
+		const { results } = await runTools(box, llm, [toolCall("bash", { command })]);
+		expect(results[0]).toContain("out");
+		expect(results[0]).toContain("command 1 of 2 was killed by SIGSEGV (status 139)");
+		const off = await runTools(box, llm, [toolCall("bash", { command })], [], { NYCODE_BASH_PIPE_CRASH: "0" });
+		expect(off.results[0]).toContain("out");
+		expect(off.results[0]).not.toContain("[pipeline:");
+	});
+
+	test("T81 a Python call refused for a missing argument gets a note; NYCODE_BASH_ARG_NOTE=0 turns it off", async () => {
+		const error = "TypeError: f() missing 1 required keyword-only argument: 'mode'";
+		const step = () => toolCall("bash", { command: `echo "${error}"` });
+		const { results } = await runTools(box, llm, [step()]);
+		expect(results[0]).toContain(`${error}\n`);
+		expect(results[0]).toContain("[`mode`: a required argument that you did not set");
+		const off = await runTools(box, llm, [step()], [], { NYCODE_BASH_ARG_NOTE: "0" });
+		expect(off.results[0]).toContain(error);
+		expect(off.results[0]).not.toContain("[`mode`");
+	});
+
+	test.skipIf(process.platform !== "linux")(
+		"T82 a process left with a relative path to a file of the request brings a reminder after the result; the variable turns it off",
+		async () => {
+			box.write("app.log", "one\n");
+			const path = join(box.work, "app.log");
+			const command = "node -e 'setTimeout(() => {}, 20000)' app.log >/dev/null 2>&1 & echo pid=$!; sleep 0.5";
+			const lastRequest = async (env: Record<string, string> = {}) => {
+				llm.script(toolCall("bash", { command }), reply(FINAL));
+				const run = await runCli(box, ["-p", `Follow ${path}`], { env });
+				const last = llm.turns().at(-1) as RecordedRequest;
+				const [result = ""] = toolResults(last);
+				const pid = /pid=(\d+)/.exec(result)?.[1];
+				if (pid) process.kill(Number(pid)); // before any assertion: a failed one must not leave it behind
+				expect(run.code, run.stderr).toBe(0);
+				expect(pid).toBeDefined();
+				expect(result).not.toContain("left process");
+				return JSON.stringify(last.body);
+			};
+			expect(await lastRequest()).toContain(
+				`a relative path to ${path}. Start it again with the path as the request writes it`,
+			);
+			expect(await lastRequest({ NYCODE_HEADLESS_LEFT_RUNNING: "0" })).not.toContain("left process");
+		},
+	);
 });
 
 const SEARCH = ["--tools", "read,grep,find,ls"];

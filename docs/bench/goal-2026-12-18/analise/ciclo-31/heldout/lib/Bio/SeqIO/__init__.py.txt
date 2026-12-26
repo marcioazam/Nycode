@@ -1,0 +1,23 @@
+"""Sequence input: ``parse`` for many records, ``read`` for exactly one."""
+
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+
+
+def parse(handle, format):
+    """Yield the records of a file name or an open file. Format: ``"fasta"``."""
+    if format != "fasta":
+        raise ValueError(f"Unknown format {format!r}")
+    text = handle.read() if hasattr(handle, "read") else open(handle, encoding="utf-8").read()
+    for chunk in text.split(">")[1:]:
+        title, _, body = chunk.partition("\n")
+        name = title.split()[0] if title.split() else ""
+        yield SeqRecord(Seq("".join(body.split())), id=name, name=name, description=title)
+
+
+def read(handle, format):
+    """The only record of the file."""
+    records = list(parse(handle, format))
+    if len(records) != 1:
+        raise ValueError("No records found in handle" if not records else "More than one record found in handle")
+    return records[0]

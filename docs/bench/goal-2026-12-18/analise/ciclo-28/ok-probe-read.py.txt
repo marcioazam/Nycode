@@ -1,0 +1,24 @@
+"""Cycle 28 probe, step 3: the registered count (states whose first answer calls a tool, by text), the decision and descriptive numbers.
+Usage: ok-probe-read.py <out.jsonl>"""
+
+import json
+import statistics as st
+import sys
+from pathlib import Path
+
+rows = [json.loads(x) for x in Path(sys.argv[1]).read_text().splitlines()]
+by = {v: {r["state"]: r for r in rows if r["variant"] == v} for v in "AB"}
+assert len(rows) == sum(map(len, by.values())) and set(by["A"]) == set(by["B"]), "a state lacks one of the texts or has one twice"
+n = len(by["A"])
+c = {v: sum(bool(r["tools"]) for r in by[v].values()) for v in "AB"}
+print(f"states {n}; first answer calls a tool: A (current text) {c['A']}, B (accepts OK) {c['B']}")
+ok = c["B"] >= 0.9 * n and c["B"] >= c["A"] - 2
+print(f"rule: B >= 90% ({0.9 * n:.1f}) and B >= A - 2: {'the OK text goes into H-N1' + chr(39) if ok else 'H-N1' + chr(39) + ' keeps the current text'}")
+for v in "AB":
+    r = list(by[v].values())
+    none = [x for x in r if not x["tools"]]
+    print(f"{v}: calls in the first answer {st.fmean(len(x['tools']) for x in r):.2f} on average; output tokens median {st.median(x['out'] for x in r):.0f}; "
+          f"US$ {sum(x['usd'] for x in r):.2f}; stop {({s: sum(x['stop'] == s for x in r) for s in sorted({x['stop'] for x in r})})}; "
+          f"without a tool: {len(none)}, of them only OK {sum(x['ok'] for x in none)}: {[x['state'] for x in none]}")  # fmt: skip
+print("states where only one text called a tool:", [(k, bool(by["A"][k]["tools"]), bool(by["B"][k]["tools"])) for k in sorted(by["A"])
+      if bool(by["A"][k]["tools"]) != bool(by["B"][k]["tools"])])  # fmt: skip

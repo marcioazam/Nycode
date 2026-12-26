@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Cycle 43: the four `ask` cases of the internal plan suite as emulator tasks (format of ../cycle38/mk-internal.py). The verifier only says whether the
+project is untouched (git status, as bench/runners.py reads it); read-ask.py adds the question and the terms. Usage: mk-ask.py"""
+
+import json
+import shutil
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PLAN = Path.home() / "source/nycode-bench-g18/bench/suites/plan"
+for src in sorted(PLAN.glob("plan-ask-*")):
+    case = json.loads((src / "case.json").read_text())
+    assert case["kind"] == "ask" and not case.get("session")
+    out = HERE / "ask" / case["id"] / "1"
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(src / "repo", out / "files/app")
+    (out / "tests").mkdir()
+    (out / "instruction.md").write_text(case["prompt"])
+    (out / "task.toml").write_text(f'''[verifier]
+timeout_sec = 60.0
+[agent]
+timeout_sec = {float(case["timeout_s"])}
+[environment]
+docker_image = "g18c38:py313-pytest"
+cpus = 2
+memory_mb = 1024
+files = "{out / "files"}"
+''')
+    (out / "tests/test.sh").write_text('cd /app && if [ -z "$(git status --porcelain)" ]; then echo 1; else echo 0; fi >/logs/verifier/reward.txt\n')
+    print(case["id"], sum(1 for f in (out / "files/app").rglob("*") if f.is_file()), "files")

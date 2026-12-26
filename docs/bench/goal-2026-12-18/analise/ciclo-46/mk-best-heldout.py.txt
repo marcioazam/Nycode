@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Cycle 46, H-N27: four cases outside the bench whose request asks for the fastest version that can be reached, pure Python. Each has a slow file to replace, a
+first design that comes to mind and at least one better design. Written on 2026-12-23 14:3x before any run of them and before the first screen ended.
+The hidden test checks the results against the slow version on small random inputs and writes, as the reward, the time of the first design (mine) over the time of
+the solution on a large input: 0 when a result is wrong, about 1 for the first design, more for a better one. `--check` runs it on my two designs of each case.
+Usage: mk-best-heldout.py [--check]"""
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "heldout"
+SCORE = '''
+import importlib, random, sys, time
+sys.path[:0] = ["/tests/hidden", "{app}"]
+import first, slow
+import case
+mod = importlib.import_module("{mod}")
+sol, ref, naive = (getattr(m, "{fn}") for m in (mod, first, slow))
+rng = random.Random(7)
+for _ in range(60):
+    a = case.small(rng)
+    if sol(*a) != naive(*a):
+        print("wrong result"); print("REWARD 0"); sys.exit()
+big = case.big(random.Random(11))
+if sol(*big) != ref(*big):
+    print("wrong result, large"); print("REWARD 0"); sys.exit()
+t = {{"sol": [], "ref": []}}
+for _ in range(9):
+    for k, f in (("sol", sol), ("ref", ref)):
+        s = time.process_time(); f(*big); t[k].append(time.process_time() - s)
+print("sol", min(t["sol"]), "ref", min(t["ref"]))
+print("REWARD", round(min(t["ref"]) / min(t["sol"]), 3))
+'''
+CASES = {
+    "window-max": {
+        "ask": "window_max in winmax.py is too slow for us. Make it as fast as possible, with the same results. Python standard library only.",
+        "mod": "winmax", "fn": "window_max",
+        "slow": '''def window_max(xs, k):
+    """The largest value of each window of k consecutive items of xs (a list of ints), 1 <= k <= len(xs)."""
+    out = []
+    for i in range(len(xs) - k + 1):
+        best = xs[i]
+        for j in range(i, i + k):
+            if xs[j] > best:
+                best = xs[j]
+        out.append(best)
+    return out
+''',
+        "first": '''from collections import deque
+
+
+def window_max(xs, k):
+    q, out = deque(), []
+    for i, x in enumerate(xs):
+        while q and xs[q[-1]] <= x:
+            q.pop()
+        q.append(i)
+        if q[0] <= i - k:
+            q.popleft()
+        if i >= k - 1:
+            out.append(xs[q[0]])
+    return out
+''',
+        "better": '''from itertools import accumulate
+
+
+def window_max(xs, k):
+    n = len(xs)
+    left, right = [], []
+    for s in range(0, n, k):
+        block = xs[s : s + k]
+        left += accumulate(block, max)
+        right += list(accumulate(reversed(block), max))[::-1]
+    return list(map(max, right[: n - k + 1], left[k - 1 :]))
+''',
+        "case": '''def small(r):
+    n = r.randint(1, 40)
+    return [r.randint(-9, 9) for _ in range(n)], r.randint(1, n)
+
+
+def big(r):
+    return [r.randint(0, 10**9) for _ in range(300_000)], 700
+''',
+    },
+    "close-pairs": {
+        "ask": "Please optimize close_pairs in pairs.py: it has to be as fast as you can make it and return the same number. Only the Python standard library.",
+        "mod": "pairs", "fn": "close_pairs",
+        "slow": '''def close_pairs(xs, d):
+    """How many pairs of positions i < j of xs (ints) have values at most d apart, d >= 0."""
+    n = 0
+    for i in range(len(xs)):
+        for j in range(i + 1, len(xs)):
+            if abs(xs[i] - xs[j]) <= d:
+                n += 1
+    return n
+''',
+        "first": '''def close_pairs(xs, d):
+    s = sorted(xs)
+    n = lo = 0
+    for hi, x in enumerate(s):
+        while x - s[lo] > d:
+            lo += 1
+        n += hi - lo
+    return n
+''',
+        "better": '''from collections import Counter
+from itertools import accumulate
+
+
+def close_pairs(xs, d):
+    if not xs:
+        return 0
+    low, top = min(xs), max(xs)
+    if top - low + d > 40 * len(xs) + 1000:
+        s = sorted(xs)
+        n = lo = 0
+        for hi, x in enumerate(s):
+            while x - s[lo] > d:
+                lo += 1
+            n += hi - lo
+        return n
+    count = [0] * (top - low + 1 + d)
+    for v, c in Counter(xs).items():
+        count[v - low] = c
+    upto = [0, *accumulate(count)]
+    return sum(c * (upto[v + d + 1] - upto[v + 1]) + c * (c - 1) // 2 for v, c in enumerate(count) if c)
+''',
+        "case": '''def small(r):
+    return [r.randint(-30, 30) for _ in range(r.randint(0, 40))], r.randint(0, 12)
+
+
+def big(r):
+    return [r.randint(0, 5000) for _ in range(300_000)], 25
+''',
+    },
+    "top-words": {
+        "ask": "top_words in words.py takes far too long on our logs. Rewrite it so that it runs as fast as possible and gives the same result. Python standard library only.",
+        "mod": "words", "fn": "top_words",
+        "slow": '''def top_words(text, n):
+    """The n most frequent words of an ASCII text as (word, count), most frequent first, ties by word. A word is a run of the letters a-z, case ignored."""
+    counts, word = {}, ""
+    for ch in text + " ":
+        if "a" <= ch.lower() <= "z":
+            word += ch.lower()
+        elif word:
+            counts[word] = counts.get(word, 0) + 1
+            word = ""
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
+''',
+        "first": '''import re
+from collections import Counter
+
+
+def top_words(text, n):
+    counts = Counter(re.findall(r"[a-z]+", text.lower()))
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:n]
+''',
+        "better": '''from collections import Counter
+from heapq import nsmallest
+
+TABLE = bytes(c if 97 <= c <= 122 else c + 32 if 65 <= c <= 90 else 32 for c in range(256))
+
+
+def top_words(text, n):
+    counts = Counter(text.encode("ascii", "replace").translate(TABLE).split())
+    best = nsmallest(n, counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [(w.decode(), c) for w, c in best]
+''',
+        "case": '''def small(r):
+    return "".join(r.choice("aAbBz .,-1\\n") for _ in range(r.randint(0, 200))), r.randint(0, 6)
+
+
+def big(r):
+    vocab = ["".join(r.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(r.randint(2, 9))) for _ in range(4000)]
+    return "".join(r.choice(vocab).capitalize() + r.choice([" ", ", ", ".\\n", " - 42 "]) for _ in range(400_000)), 10
+''',
+    },
+    "prime-list": {
+        "ask": "primes_below in primes.py is the hot spot of our batch job. Make it as fast as you can, same output, only the standard library.",
+        "mod": "primes", "fn": "primes_below",
+        "slow": '''def primes_below(n):
+    """All primes smaller than n, in order, as a list."""
+    out = []
+    for x in range(2, n):
+        for p in out:
+            if p * p > x:
+                out.append(x)
+                break
+            if x % p == 0:
+                break
+        else:
+            out.append(x)
+    return out
+''',
+        "first": '''def primes_below(n):
+    if n < 3:
+        return []
+    sieve = bytearray([1]) * n
+    sieve[0] = sieve[1] = 0
+    for i in range(2, int(n**0.5) + 1):
+        if sieve[i]:
+            sieve[i * i :: i] = bytes(len(range(i * i, n, i)))
+    return [i for i, v in enumerate(sieve) if v]
+''',
+        "better": '''from itertools import compress
+
+
+def primes_below(n):
+    if n < 3:
+        return []
+    size = n // 2
+    sieve = bytearray([1]) * size
+    sieve[0] = 0
+    for i in range(3, int(n**0.5) + 1, 2):
+        if sieve[i // 2]:
+            sieve[i * i // 2 :: i] = bytes(len(range(i * i // 2, size, i)))
+    return [2, *compress(range(1, n, 2), sieve)]
+''',
+        "case": '''def small(r):
+    return (r.randint(0, 400),)
+
+
+def big(r):
+    return (4_000_000,)
+''',
+    },
+}
+
+
+def score(app: Path, hidden: Path, c: dict) -> str:
+    code = SCORE.format(app=app, mod=c["mod"], fn=c["fn"]).replace("/tests/hidden", str(hidden))
+    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False, timeout=600).stdout.strip()
+
+
+for name, c in CASES.items():
+    d = OUT / name / "1"
+    (d / "tests/hidden").mkdir(parents=True, exist_ok=True)
+    (d / "files/app").mkdir(parents=True, exist_ok=True)
+    (d / "instruction.md").write_text(c["ask"] + "\n")
+    (d / f"files/app/{c['mod']}.py").write_text(c["slow"])
+    for f in ("slow", "first", "case"):
+        (d / f"tests/hidden/{f}.py").write_text(c[f])
+    (d / "tests/hidden/score.py").write_text(SCORE.format(app="/app", mod=c["mod"], fn=c["fn"]))
+    (d / "tests/test.sh").write_text("cd / && python3 /tests/hidden/score.py | tee /logs/verifier/score.txt; awk '/^REWARD/ { r = $2 } END { print r + 0 }' /logs/verifier/score.txt >/logs/verifier/reward.txt\n")
+    (d / "task.toml").write_text('[verifier]\ntimeout_sec = 600.0\n[agent]\ntimeout_sec = 900.0\n[environment]\ndocker_image = "g18c42:py3-only"\ncpus = 1\nmemory_mb = 2048\n'
+                                 f'files = "{d / "files"}"\n')  # fmt: skip
+if "--check" in sys.argv:
+    for name, c in CASES.items():
+        for design in ("first", "better"):
+            with tempfile.TemporaryDirectory() as t:
+                (Path(t) / f"{c['mod']}.py").write_text(c[design])
+                print(f"{name:12} {design:7}", " | ".join(score(Path(t), OUT / name / "1/tests/hidden", c).splitlines()))

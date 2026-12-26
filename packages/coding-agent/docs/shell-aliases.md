@@ -15,6 +15,10 @@ Use `shellPath` to choose the Bash executable and `shellCommandPrefix` to run se
 
 Nycode normally invokes Bash with `bash -c`. On Unix systems, it uses `/bin/bash`, then `bash` on `PATH`, and finally `sh` when Bash is unavailable. Native Windows first checks the configured path, then Git Bash under Program Files, then Git Bash of the `git.exe` on `PATH`, then `bash.exe` on `PATH`.
 
+Bash prints nothing when a command of a pipeline other than the last is killed by a signal, so `./server | tail -5` looks fine after a crash. For a command with a pipeline, Nycode sets an `EXIT` and a `DEBUG` trap first (`eval "$NYCODE_BASH_PRELUDE"` at the start of its first line) that add one line to the error output, for example `[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]`. The exit code, `$?`, `PIPESTATUS` and line numbers stay the same. The line comes from the exit status (128 plus the signal number), so a program that returns such a status by itself, like `exit 137`, gets it too. `SIGPIPE`, `SIGINT` and `SIGTERM` are not reported: they are normal ends in a pipeline.
+
+Not covered: pipelines inside functions, subshells and command substitutions; background commands; commands that run inside the OS sandbox of `sandbox.enabled`; other shells, and Bash on native Windows; a command that uses `set -x`, `set -v` or its own `DEBUG` trap. After 5,000 commands, and in Bash older than 4.2 (macOS `/bin/bash` is 3.2), only the last pipeline of the call is read. `NYCODE_BASH_PIPE_CRASH=0` turns the line off.
+
 ## Choose a Bash executable
 
 Set `shellPath` in `~/.nycode/agent/settings.json` when Nycode should use a specific executable:

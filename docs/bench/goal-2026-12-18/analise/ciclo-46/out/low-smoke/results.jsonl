@@ -1,0 +1,1 @@
+{"task": "prime-list", "config": "h8", "i": 0, "turns": 3, "cost": 0.0141, "tools": {"bash": 2}, "stop": "end_turn", "error": null, "agent_s": 12.1, "reward": 2.88, "verifier_tail": "[withheld: 61 characters, sha256 3d9507b9f1c2]", "final": "[withheld: 400 characters, sha256 e1a27477a42b]", "wall_s": 14.6}

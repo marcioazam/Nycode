@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Cycle 24, CPU experiment, measurement. Run it only between A/Bs, after cpu-exp-prep.sh. The container gets every host CPU
+# back and keeps the task's quota of 1 CPU, as in a trial. For each environment: nproc, tesseract on the frames, two
+# OpenMP loops and numpy, twice in mirrored order, with the throttled time of the cgroup. No model call, no token.
+# Usage: cpu-exp.sh [frames, default 6]
+set -euo pipefail
+NAME=g18-c24-exp
+FRAMES=${1:-6}
+CONDS=("none" "OMP_THREAD_LIMIT=1" "OMP_NUM_THREADS=1" "OMP_NUM_THREADS=1 OMP_THREAD_LIMIT=1" "OMP_WAIT_POLICY=passive"
+  "OMP_NUM_THREADS=1 OMP_WAIT_POLICY=passive")
+docker update --cpuset-cpus="0-$(($(nproc --all) - 1))" --cpu-shares=1024 "$NAME" >/dev/null
+echo "== $(date -Is) load $(cut -d' ' -f1-3 /proc/loadavg)"
+docker exec "$NAME" bash -c 'echo "cpu.max $(cat /sys/fs/cgroup/cpu.max); nproc $(nproc); cpuinfo $(grep -c ^processor /proc/cpuinfo);
+  $(nproc --version | head -1); $(tesseract --version 2>&1 | head -1); node $(node --version) libuv $(node -p process.versions.uv);
+  os.cpus $(node -p "os.cpus().length"); os.availableParallelism $(node -p "os.availableParallelism()")"' | tr -s ' \n' ' '
+echo
+measure() { # $1: environment assignments, "none" for no variable
+  local e=()
+  [ "$1" = none ] || read -ra e <<<"$1"
+  docker exec "$NAME" env "${e[@]}" bash -c '
+    throttled() { awk "/^throttled_usec/ {print \$2}" /sys/fs/cgroup/cpu.stat; }
+    a=$(throttled); s=$(date +%s.%N)
+    for f in $(ls /tmp/f/*.png | head -'"$FRAMES"'); do tesseract "$f" - --psm 6 >/dev/null 2>&1; done
+    t=$(date +%s.%N); b=$(throttled)
+    printf "nproc %s | tesseract %.2f s per frame, throttled %.1f s | " "$(nproc)" \
+      "$(echo "$s $t" | awk "{print (\$2-\$1)/'"$FRAMES"'}")" "$(echo "$a $b" | awk "{print (\$2-\$1)/1e6}")"
+    /tmp/loop wide | tr "\n" "|"; /tmp/loop fine | tr "\n" "|"; python3 /tmp/blas.py | tr "\n" "|"; echo'
+}
+for i in "${!CONDS[@]}"; do echo "[pass 1] ${CONDS[$i]}: $(measure "${CONDS[$i]}")"; done
+for ((i = ${#CONDS[@]} - 1; i >= 0; i--)); do echo "[pass 2] ${CONDS[$i]}: $(measure "${CONDS[$i]}")"; done
+echo "== $(date -Is) load $(cut -d' ' -f1-3 /proc/loadavg)"

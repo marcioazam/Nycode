@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Cycle 49 (faster final round), zero cost, exploratory, decides nothing: the chance of the Terminal-Bench part of criterion (a), the cost and the machine time of designs that give
+more repetitions to the tasks whose result is in doubt. A task is `sure` when the 12 runs of round (i) (three arms, k 4) agree. The estimate is the same mean over 81 tasks, each
+with weight 1/81; only its noise changes. Truth of the simulation: the per-task rates of round (i), smoothed as in power-round-ii.py (`jeffreys`), or the posterior means of a
+beta-binomial fitted on the arm (`eb`), with Nycode shifted by the gain of the adopted changes. The test is the registered one (share of the task bootstrap over zero >= 0.80, against
+each reference), written again in numpy. Machine time: list packing of the stored durations of whole trials (longest first) in J slots.
+Usage: alloc-power.py [--sims N]"""
+
+import importlib.util
+import json
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+T18 = Path(__file__).resolve().parents[2]
+RI = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+WT = Path.home() / "source/nycode-bench-g18"
+sys.path.insert(0, str(WT))
+spec = importlib.util.spec_from_file_location("pr", T18 / "power-round-ii.py")
+pr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pr)
+from bench import runners, stats  # noqa: E402
+
+ARMS, SIMS = pr.ARMS, int(sys.argv[2]) if sys.argv[1:2] == ["--sims"] else 4000
+counts, costs = {}, {}
+for a in ARMS:
+    rows = [json.loads(x) for x in (RI / "arms" / a / "runs.jsonl").read_text().splitlines() if x.strip()]
+    counts[a], costs[a] = pr.tally([r for r in rows if int(r["rep"]) < 4], runners, stats)
+T = sorted(set.intersection(*(set(counts[a]) for a in ARMS)))
+sure = np.array([len({c / n for a in ARMS for c, n in [counts[a][t]]}) == 1 and counts[ARMS[0]][t][0] in (0, counts[ARMS[0]][t][1]) for t in T])
+money = np.array([[np.mean(costs[a][t]) for t in T] for a in ARMS])
+ts = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()  # noqa: E731
+S0, S1 = ts("2026-12-19T02:42:00-03:00"), ts("2026-12-19T08:18:00-03:00")
+dur: dict = defaultdict(list)
+setup: dict = defaultdict(list)
+for f in RI.glob("arms/*/harbor/**/result.json"):
+    d = json.loads(f.read_text() or "{}")
+    if d.get("task_name") and d.get("finished_at") and not (ts(d["started_at"]) < S1 and ts(d["finished_at"]) > S0):
+        k = f.relative_to(RI / "arms").parts[0], d["task_name"].split("/")[-1]
+        dur[k].append(ts(d["finished_at"]) - ts(d["started_at"]))
+        if d.get("agent_setup") and d["agent_setup"].get("finished_at"):
+            setup[k[0]].append(ts(d["agent_setup"]["finished_at"]) - ts(d["agent_setup"]["started_at"]))
+hours = np.array([[np.mean(dur[a, t]) if dur[a, t] else 900.0 for t in T] for a in ARMS]) / 3600
+
+
+def truth(kind: str, delta: float) -> np.ndarray:
+    out = []
+    for a in ARMS:
+        if kind == "jeffreys":
+            p = pr.tb_profile(counts[a])
+        else:
+            al, be = pr.fit_eb([counts[a][t] for t in counts[a]])
+            obs = sum(s for s, _ in counts[a].values()) / sum(n for _, n in counts[a].values())
+            p = pr.shifted({t: min(max((s + al) / (n + al + be), 1e-4), 1 - 1e-4) for t, (s, n) in counts[a].items()}, obs)
+        if a == "nycode" and delta:
+            p = pr.shifted(p, min(sum(p.values()) / len(p) + delta, 0.995))
+        out.append([p[t] for t in T])
+    return np.array(out)
+
+
+def chance(p: np.ndarray, k: np.ndarray, rng: np.random.Generator, boot: int = 1000) -> tuple[float, float, float]:
+    """P(accuracy ahead of cc), of pi, of both. k: runs per arm and task."""
+    n, ok = len(T), np.zeros((SIMS, 2), bool)
+    w = rng.multinomial(n, np.full(n, 1 / n), size=boot).astype(np.float32) / n
+    for i in range(SIMS):
+        r = rng.binomial(k, p) / k
+        for j in (0, 1):
+            ok[i, j] = np.mean(w @ (r[0] - r[j + 1]) > 1e-12) >= 0.80
+        if i % 50 == 0:  # other resamples now and then
+            w = rng.multinomial(n, np.full(n, 1 / n), size=boot).astype(np.float32) / n
+    return ok[:, 0].mean(), ok[:, 1].mean(), ok.all(1).mean()
+
+
+def machine(k: np.ndarray, jobs: int, cut_setup: float = 0.0) -> float:
+    """Hours of a list schedule, longest first; cut_setup: seconds taken off each Claude Code install."""
+    runs = np.concatenate([np.repeat(hours[a, t] - (cut_setup / 3600 if a == 1 else 0), k[a, t]) for a in range(3) for t in range(len(T))])
+    slots = np.zeros(jobs)
+    for x in np.sort(runs)[::-1]:
+        slots[slots.argmin()] += x
+    return float(slots.max())
+
+
+def design(ks: int, ku: int, ps: int, pu: int) -> np.ndarray:
+    main, pi = np.where(sure, ks, ku), np.where(sure, ps, pu)
+    return np.array([main, main, pi])
+
+
+DESIGNS = {f"uniform k {k}": (k, k, k, k) for k in (4, 6, 8, 10, 12, 16)} | {f"{a} / {b}": (a, b, a, b) for a, b in ((4, 6), (4, 8), (5, 10), (6, 10), (6, 12), (8, 12), (8, 16))} | {
+    "4 / 8, Pi 4": (4, 8, 4, 4), "5 / 10, Pi 4": (5, 10, 4, 4), "6 / 12, Pi 4": (6, 12, 4, 4), "8 / 16, Pi 4": (8, 16, 4, 4)}  # fmt: skip
+if __name__ == "__main__":
+    print(f"{len(T)} tasks, {int(sure.sum())} sure; mean install of Claude Code {np.mean(setup['cc-vanilla']):.0f} s; {SIMS} simulations")
+    print("design (sure / in doubt)   runs  US$   h, 6 slots  h, 12 slots | chance of the TB part (both references); gain counted in full +1.4 / +2.7 / +3.5 / +4.5 points, truth jeffreys | eb")
+    for name, d in DESIGNS.items():
+        k = design(*d)
+        rng = np.random.default_rng(20261223)
+        ch = {kind: [chance(truth(kind, g), k, rng)[2] for g in (0.0136, 0.0272, 0.035, 0.045)] for kind in ("jeffreys", "eb")}
+        print(f"{name:24} {int(k.sum()):6} {float((k * money).sum()):5.0f} {machine(k, 6):8.1f} {machine(k, 12):10.1f}      | " + " | ".join(" ".join(f"{x:.2f}" for x in v) for v in ch.values()), flush=True)

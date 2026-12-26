@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Time of one `python3 -c find_spec` for six modules, in a 1-CPU TB image and on the host. No network.
+set -u
+code='import importlib.util as u;print(*[m for m in ("numpy","pandas","PIL","scipy","matplotlib","torch") if u.find_spec(m) is None])'
+echo "host:"
+for i in 1 2 3; do /usr/bin/time -f '%e s' python3 -c "$code"; done
+img=$(python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path.home()/'.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/meta.json'
+d = json.loads(p.read_text())["image_digests"]
+print(d["terminal-bench/regex-log"]); print(d["terminal-bench/gcode-to-text"])
+PY
+)
+for i in $img; do
+  echo "image $i"
+  docker run --rm --network none --cpuset-cpus 22,23 --cpus 1 --cpu-shares 2 --pull never --entrypoint /bin/bash "$i" -c '
+    command -v python3 || { echo "no python3"; exit 0; }
+    for i in 1 2 3; do s=$(date +%s%N); python3 -c "$0"; e=$(date +%s%N); echo "$(( (e - s) / 1000000 )) ms"; done' "$code"
+done

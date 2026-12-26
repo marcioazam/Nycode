@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Goal 2026-12-17/18 cycle 8, H-N8 A/B: the measurement checkout of hn8-ab-prereg.md ("Desenho"). Written before any
+# A/B data and before the PR exists: PR_HEAD, BASE_SHA, EXPECTED_PKG_DELTA and EXPECTED_BENCH_DELTA are placeholders that
+# the owner fills after the PR is sent (the script refuses, exit 2, until each is set).
+# = the PR head alone (origin/feat/headless-verify-sentence, the code that reads NYCODE_HEADLESS_VERIFY): no merge with
+# main, so a main that moves changes nothing. Its base (merge base with origin/main) must be BASE_SHA, and the
+# packages/ and bench/ deltas between the round (i) code RI_SHA and BASE_SHA must be exactly EXPECTED_PKG_DELTA and
+# EXPECTED_BENCH_DELTA (what main gained in packages/ and bench/ since round (i); the owner fills them after the PR is sent). The PR itself carries the arm `nycode-verify-off`
+# (bench/arms.toml), the variable in the `_ARM_ENV` passthrough of bench/harbor/nycode_agent.py and the arm in
+# `STAGED_ARMS` of bench/stage/__init__.py: the script only ASSERTS them. The only new thing is the suite `ab_hn8_tb`
+# (sota_tb21 defaults + tasks_file), shaped like ab-hn4-checkout.sh's `ab_hn4`; its task file bench/tasks/ab-hn8-tb.json
+# is SUITE_JSON byte for byte (hn8-suite.py --out).
+# One local commit on branch diag/ab-hn8 in worktree ~/source/nycode-ab-hn8: never pushed, never merged. No build here
+# (ab-hn8-run.sh builds the stage under build.slice). A fresh worktree has no husky hooks (.husky/_ is generated).
+# Exit: 0 ok (prints CHECKOUT= and SHA=); 2 refused (placeholder not set, PR head moved, PR base or packages/bench delta
+# differs, worktree exists, bad input).
+# Usage: SUITE_JSON=<ab_hn8_tb suite json> ab-hn8-checkout.sh
+set -euo pipefail
+: "${SUITE_JSON:?set SUITE_JSON to the ab_hn8_tb suite json}"
+SUITE_JSON=$(readlink -f "$SUITE_JSON")
+HERE=$(cd "$(dirname "$0")" && pwd)
+# Constants, never overridable by env (a new head needs a review and an amendment; then both scripts change).
+# PR_HEAD / BASE_SHA: 40-hex shas, filled after the PR exists. RI_SHA: round (i) git_sha (its meta.json).
+# EXPECTED_PKG_DELTA / EXPECTED_BENCH_DELTA: the files of `git diff --name-only RI_SHA BASE_SHA -- packages` and `-- bench`,
+# filled by the owner.
+PR_HEAD=TBD
+BASE_SHA=TBD
+RI_SHA=7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab
+EXPECTED_PKG_DELTA=()
+EXPECTED_BENCH_DELTA=()
+# SUITE_SHA256: sha256 of ab-hn8-suite.json, the 11 tasks registered on 2026-12-21.
+SUITE_SHA256=54b62123f142bacfe501f7a10588b343174f9d88e3e24b77472434c45297f112
+PR_BRANCH=origin/feat/headless-verify-sentence
+REPO=/home/marcio/source/nycode
+WT=/home/marcio/source/nycode-ab-hn8
+BR=diag/ab-hn8
+
+for v in PR_HEAD BASE_SHA RI_SHA; do
+  [[ ${!v} =~ ^[0-9a-f]{40}$ ]] || {
+    echo "$v is not set to a full sha (${!v}): fill the placeholder after the PR exists" >&2
+    exit 2
+  }
+done
+[ "${#EXPECTED_PKG_DELTA[@]}" -gt 0 ] || {
+  echo "EXPECTED_PKG_DELTA is empty: fill it with the files of git diff --name-only RI_SHA BASE_SHA -- packages" >&2
+  exit 2
+}
+[ "${#EXPECTED_BENCH_DELTA[@]}" -gt 0 ] || {
+  echo "EXPECTED_BENCH_DELTA is empty: fill it with the files of git diff --name-only RI_SHA BASE_SHA -- bench" >&2
+  exit 2
+}
+[ -f "$SUITE_JSON" ] || {
+  echo "missing SUITE_JSON $SUITE_JSON" >&2
+  exit 2
+}
+# >>> suite guard
+# only the registered suite is built into the checkout
+suite_sha=$(sha256sum "$SUITE_JSON" | cut -d' ' -f1)
+[ "$suite_sha" = "$SUITE_SHA256" ] || {
+  echo "SUITE_JSON $SUITE_JSON has sha256 $suite_sha, not the registered $SUITE_SHA256" >&2
+  exit 2
+}
+# <<< suite guard
+[ ! -e "$WT" ] || {
+  echo "$WT exists; inspect or remove it first" >&2
+  exit 2
+}
+git -C "$REPO" fetch --quiet origin
+got=$(git -C "$REPO" rev-parse "$PR_BRANCH")
+[ "$got" = "$PR_HEAD" ] || {
+  echo "$PR_BRANCH is $got, not the pinned $PR_HEAD: a new head needs a review and an amendment of" \
+    "hn8-ab-prereg.md" >&2
+  exit 2
+}
+# >>> base guard
+# the PR head's base must be BASE_SHA, and the packages/ and bench/ deltas from the round (i) code to it exactly the
+# expected files (the A/B measures round (i) + the packages delta + the bench delta + the PR, nothing else)
+if ! base=$(git -C "$REPO" merge-base "$PR_HEAD" origin/main) || [ "$base" != "$BASE_SHA" ]; then
+  echo "PR_HEAD $PR_HEAD: merge-base with origin/main is ${base:-none}, not BASE_SHA $BASE_SHA" >&2
+  exit 2
+fi
+delta=$(git -C "$REPO" diff --name-only "$RI_SHA" "$BASE_SHA" -- packages | LC_ALL=C sort)
+want=$(printf '%s\n' "${EXPECTED_PKG_DELTA[@]}" | LC_ALL=C sort)
+if [ "$delta" != "$want" ]; then
+  echo "packages/ delta RI_SHA..BASE_SHA differs from EXPECTED_PKG_DELTA: got ${delta//$'\n'/ }; want ${want//$'\n'/ }" >&2
+  exit 2
+fi
+bdelta=$(git -C "$REPO" diff --name-only "$RI_SHA" "$BASE_SHA" -- bench | LC_ALL=C sort)
+bwant=$(printf '%s\n' "${EXPECTED_BENCH_DELTA[@]}" | LC_ALL=C sort)
+if [ "$bdelta" != "$bwant" ]; then
+  echo "bench/ delta RI_SHA..BASE_SHA differs from EXPECTED_BENCH_DELTA: got ${bdelta//$'\n'/ }; want ${bwant//$'\n'/ }" >&2
+  exit 2
+fi
+# <<< base guard
+git -C "$REPO" worktree add --quiet -b "$BR" "$WT" "$PR_HEAD"
+cd "$WT"
+# the checkout (the PR head) carries the control arm, the passthrough and the staging, all from the PR itself
+python3 "$HERE/hn8-arm-asserts.py" || exit 2
+
+PYTHONDONTWRITEBYTECODE=1 python3 - "$SUITE_JSON" <<'PY'
+import json, shutil, sys
+from pathlib import Path
+
+suite = Path(sys.argv[1])
+cli = Path("bench/harbor/sota_cli.py")
+task = Path("bench/tasks/ab-hn8-tb.json")
+
+# the suite ab_hn8_tb (the only new thing), shaped like ab-hn4-checkout.sh's ab_hn4
+text = cli.read_text()
+anchor = "\n\ndef _load_toml("
+assert text.count(anchor) == 1 and '"ab_hn8_tb"' not in text, "sota_cli.py already has the suite ab_hn8_tb or lacks the _load_toml anchor"
+entry = ('\n\n# Diagnostic branch only (goal 2026-12-18 H-N8 A/B, local, never merged): the task set of hn8-ab-prereg.md.\n'
+         'DEFAULT_SOTA_SUITES["ab_hn8_tb"] = {**DEFAULT_SOTA_SUITES["sota_tb21"], "tasks_file": "tasks/ab-hn8-tb.json"}\n')
+cli.write_text(text.replace(anchor, entry + anchor, 1))
+shutil.copyfile(suite, task)
+
+# the checkout resolves the suite to exactly SUITE_JSON's tasks
+sys.path.insert(0, ".")
+from bench.harbor import sota_cli  # noqa: E402  (importable from the repo root)
+
+cfg = sota_cli.load_suites_cfg()["ab_hn8_tb"]
+man, _ = sota_cli._load_suite_manifest("ab_hn8_tb", cfg)
+want = json.loads(suite.read_text())
+assert man["tasks"] == want["tasks"] and int(man["n_official"]) == len(want["tasks"]), (man["tasks"], man["n_official"])
+print(f"bench files ok: suite ab_hn8_tb {len(man['tasks'])} tasks, n_official {man['n_official']}")
+PY
+git grep -q NYCODE_HEADLESS_VERIFY HEAD -- packages/coding-agent/src || {
+  echo "the PR code is not in the checkout" >&2
+  exit 2
+}
+git add bench/harbor/sota_cli.py bench/tasks/ab-hn8-tb.json
+git commit --quiet -m "diag(bench): H-N8 A/B measurement checkout: suite ab_hn8_tb (local, never merged)"
+git diff --quiet HEAD
+echo "CHECKOUT=$WT"
+echo "SHA=$(git rev-parse HEAD)"

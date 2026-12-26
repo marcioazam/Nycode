@@ -1,0 +1,19 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 334d67e72af413bb544f07a98a9d76bc539f617200e2e2e4e4c8467469c392cc /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/arms/nycode-verify-off/runs.jsonl
+read d749bc6cffaa1df872f1e940837bb0ab84fd5b22577657c3722b78cbb3f5db2e /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/arms/nycode/runs.jsonl
+read d244776dd114bcd9b2977e3b2aa11db219e0f4357eb92e68e0a5369bb49896aa /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode/s1-sec/runs.jsonl
+read 93e9a06bc08714a4e2536183ccfb38dfc2b83472b4290a02906f867896d4935b /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode-verify-off/s1-sec/runs.jsonl
+read d11f8521ee0cefae2c1a796a45461da951daaa5c62eb1937c318b1f546c688de /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode/s11/runs.jsonl
+read ead8c0f4ecd11ac69f6a5411ea4db34f2b78f0d216e8eccfa193bd9f8fe69bc6 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode-verify-off/s11/runs.jsonl
+read ca927ddc999f7b7ce013758765e9af0c3fa34bd44a196b7e1ca1eb7e5dc2e553 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode/s4/runs.jsonl
+read ee7a5207fd9aa442831b5d1d9bc4ff18a1e82ee99007154033fcf5e033b75f49 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode-verify-off/s4/runs.jsonl
+read cffebe1ef477046300108bac1d0eebee9af4134f418012119a85d46cce1622ab /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode/s5/runs.jsonl
+read a16c40a3c0e978f813ffc7e114c5055b0e163da725481eadec44081ad23c9b93 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode-verify-off/s5/runs.jsonl
+read 6db21c61b3d80b2b118731b9a07435741fb73477ac0853c70930007c10d66dcc /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode/s8/runs.jsonl
+read 831ba8d739d8e2961ddca8e5e7a1586c38efd05f6acda4c42fd103b70d24a185 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode-verify-off/s8/runs.jsonl
+read b01fd531712be49639fe98f064743aa36a1506465ca1ef9940e4ebc21a016dc1 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode/s9/runs.jsonl
+read 88003fe837cf29b3fddba2d3f328abb7457db4e4beb164a39cc2181790b26828 /home/marcio/.local/state/bench/g18-ab-hn8-4d47e7723a46/internal/nycode-verify-off/s9/runs.jsonl
+H-N8: 11 TB tasks, 88 + 88 runs; extra outside them: same; own: none
+{"name": "H-N8", "pr": 662, "delta_acc_tb": 0.0, "cost_per_run_ratio": 0.998099, "internal": {"s4/plan-people-store-v2": [13, 20], "s5/multi-timekit": [19, 20]}, "internal_cost_ratio": 1.145304}
+TB cost: extrapolated 0.983, IC90 [0.916; 1.045], extra -0.177 last calls; registered (no extra outside) 0.998
+internal suites: nycode US$ 0.058148, nycode-verify-off US$ 0.050770 per task

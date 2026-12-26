@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 12a5e068faac08c5077f2bfd4d120cdeb55a7336794aec96431936f54726f68c /home/marcio/.local/state/bench/g18-ab-hn13-9e1e89e83e6a/arms/nycode-arg-note-off/runs.jsonl
+read 7203cb2038ae0ff869d2e2b28c345880f829fb5fabfef9b0cf88c53d391c8add /home/marcio/.local/state/bench/g18-ab-hn13-9e1e89e83e6a/arms/nycode/runs.jsonl
+H-N13: 1 TB tasks, 20 + 20 runs; extra outside them: none; own: mteb-retrieve
+{"name": "H-N13", "pr": 667, "delta_acc_tb": 0.011728, "cost_per_run_ratio": 1.00092, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 1.001, IC90 [1.001; 1.001], extra 0.000 last calls; registered (no extra outside) 1.001
+internal suites: not measured, 1.0 assumed

@@ -1,0 +1,18 @@
+3578 runs, 25348 bash calls, 13714 with a pipe (0.541), 54 of those followed by `echo $?`
+
+hidden timeout: task | runs with one / runs | pass with / pass without
+  make-mips-interpreter | 30/42 | 0.87 / 0.92
+  make-doom-for-mips | 7/42 | 0.14 / 0.11
+  mteb-leaderboard | 5/42 | 0.40 / 0.22
+  schemelike-metacircular-eval | 2/42 | 1.00 / 0.93
+  gcode-to-text | 1/42 | 1.00 / 1.00
+  gpt2-codegolf | 1/42 | 1.00 / 0.88
+  extract-moves-from-video | 1/42 | 0.00 / 0.20
+  total 47/3578
+
+hidden signal (upper bound): task | runs with one / runs | pass with / pass without
+  custom-memory-heap-crash | 19/46 | 1.00 / 0.07
+  write-compressor | 3/42 | 1.00 / 1.00
+  vulnerable-secret | 1/70 | 1.00 / 1.00
+  gpt2-codegolf | 1/42 | 1.00 / 0.88
+  total 24/3578

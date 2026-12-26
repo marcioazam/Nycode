@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Cycle 39: the calls of the stored Nycode TB 2.1 runs that the held turn (H-N16) would change: a foreground bash command with `timeout N`, N over
+120 s, that took more than 120 s. Per task: runs, passes, such calls and how they ended. Read-only.
+Usage: held-calls.py <calls.jsonl>"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+
+BOUND = re.compile(r"(?:^|[\s;&|(])timeout\s+(?:-\S+\s+(?:\d+\s+)?)*(\d+)([smh]?)\s")
+UNIT = {"": 1, "s": 1, "m": 60, "h": 3600}
+runs, calls, wall = {}, defaultdict(list), defaultdict(float)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    runs[c["r"]] = (c["task"], bool(c["ok"]))
+    wall[c["r"]] = max(wall[c["r"]], (c["t"] or 0) + (c["ms"] or 0))
+    wall[(c["r"], 0)] = min(wall.get((c["r"], 0)) or 9e18, c["t"] or 9e18)
+    cmd = str((c["args"] or {}).get("command") or "") if isinstance(c["args"], dict) else ""
+    bound = max([int(n) * UNIT[u] for n, u in BOUND.findall(cmd)] or [0])
+    if c["name"] == "bash" and bound > 120 and not re.search(r"&\s*$", cmd) and (c["pending"] or (c["ms"] or 0) > 120_000):
+        end = "still running" if c["pending"] else ("cut by its bound" if (c["ms"] or 0) >= bound * 1000 * 0.98 else "ended by itself")
+        calls[c["task"]].append((c["r"], end, (c["ms"] or 0) / 1000))
+n, ok = Counter(t for t, _ in runs.values()), Counter(t for t, p in runs.values() if p)
+print(f"{'task':34} runs pass | calls runs_with | cut  itself  running | pass with / without")
+for t, cs in sorted(calls.items(), key=lambda x: -len(x[1])):
+    with_ = {r for r, _, _ in cs}
+    e = Counter(x for _, x, _ in cs)
+    pw = sum(runs[r][1] for r in with_)
+    print(f"{t:34} {n[t]:4} {ok[t]:4} | {len(cs):5} {len(with_):9} | {e['cut by its bound']:3} {e['ended by itself']:7} {e['still running']:8} | {pw}/{len(with_)}  {ok[t] - pw}/{n[t] - len(with_)}")
+print("total calls", sum(map(len, calls.values())), "of", len(runs), "runs")

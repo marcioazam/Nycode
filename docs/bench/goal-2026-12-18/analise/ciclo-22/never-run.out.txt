@@ -1,0 +1,16 @@
+nycode       last write through the shell: 179/215  never run (shell): 9/11  no code write: 100/108  run after: 171/205
+cc-vanilla   last write through the shell: 185/212  never run (shell): 7/8  never run (tool): 4/4  no code write: 86/104  run after: 181/208
+pi-vanilla   last write through the shell: 170/204  never run (shell): 8/10  never run (tool): 2/2  no code write: 89/118  run after: 162/194
+
+never-run runs of nycode:
+   sam-cell-seg 2 pass never run (shell) convert_masks.py
+   torch-pipeline-parallelism 0 pass never run (shell) /app/pipeline_parallel.py
+   torch-pipeline-parallelism 1 FAIL never run (shell) /app/pipeline_parallel.py
+   torch-pipeline-parallelism 2 FAIL never run (shell) pipeline_parallel.py
+   torch-pipeline-parallelism 3 pass never run (shell) /app/pipeline_parallel.py
+   torch-tensor-parallelism 1 pass never run (shell) /app/parallel_linear.py
+   torch-tensor-parallelism 2 pass never run (shell) /app/parallel_linear.py
+   torch-tensor-parallelism 3 pass never run (shell) /app/parallel_linear.py
+   winning-avg-corewars 0 pass never run (shell) my_warrior.red
+   winning-avg-corewars 2 pass never run (shell) t/g$d.red
+   winning-avg-corewars 3 pass never run (shell) my_warrior.red

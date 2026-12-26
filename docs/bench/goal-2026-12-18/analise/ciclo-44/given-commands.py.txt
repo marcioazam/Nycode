@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Cycle 44, zero tokens, exploratory: in the Terminal-Bench 2.1 tasks whose request writes a command to run, do the runs that ran it as written pass more than
+the others of the same task? A command of the request: a backticked or indented piece of the instruction that starts with a program name and has at least one
+argument. "As written": every command, with its spaces collapsed, is a substring of some bash call of the run. Within-task difference, weighted by the runs that can
+be compared (Mantel-Haenszel). Names of security tasks are hidden. Usage: given-commands.py [--list]"""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+CALLS = Path("/tmp/goal18/c27/calls.jsonl")
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack")
+PROG = r"(?:python3?|\./[\w./-]+|gcc|g\+\+|cargo|rustc|make|node|curl|git|bash|sh|go|java|perl|ruby|R|Rscript|vim|pip3?|npm|qemu[\w-]*|openssl|sqlite3|gpt2|\./a\.out|cat|echo)"
+norm = lambda s: re.sub(r"\s+", " ", s.strip().strip("$").strip())  # noqa: E731
+wanted: dict[str, list[str]] = {}
+for f in (Path.home() / ".cache/harbor/tasks/packages/terminal-bench").glob("*/*/instruction.md"):
+    text = f.read_text(errors="replace")
+    pieces = re.findall(r"`([^`\n]+)`", text) + [x for x in text.split("\n") if re.match(r"\s{2,}\S|\$ ", x)]
+    cmds = {norm(p) for p in pieces if re.match(rf"\$?\s*{PROG}\s+\S", p.strip())}
+    cmds = {c for c in cmds if len(c.split()) > 1 and "<" not in c and "..." not in c}
+    if cmds:
+        wanted[f.parts[-3]] = sorted(cmds)
+runs: dict = {}
+for line in CALLS.open():
+    c = json.loads(line)
+    if not c["src"].split("/")[-1].startswith("nycode") or c["task"] not in wanted:
+        continue
+    r = runs.setdefault(c["trial"], {"task": c["task"], "ok": bool(c["ok"]), "text": []})
+    if c["name"] == "bash" and isinstance(c["args"], dict):
+        r["text"].append(norm(str(c["args"].get("command", ""))))
+cell = collections.defaultdict(lambda: [[0, 0], [0, 0]])  # task -> [ran none/some, ran all][fail, pass]
+for r in runs.values():
+    text = " \n ".join(r["text"])
+    every = all(c in text for c in wanted[r["task"]])
+    cell[r["task"]][every][r["ok"]] += 1
+num = den = 0.0
+rows = []
+for t, ((f0, p0), (f1, p1)) in cell.items():
+    n0, n1 = f0 + p0, f1 + p1
+    if n0 and n1:
+        w = n0 * n1 / (n0 + n1)
+        num += w * (p1 / n1 - p0 / n0)
+        den += w
+        if f0 + f1:
+            rows.append((w * (p1 / n1 - p0 / n0), t, p1, n1, p0, n0))
+print(f"{len(wanted)} tasks with a command in the request; {len(cell)} with runs; within-task difference in passes {100 * num / max(den, 1e-9):+.1f} points (weight {den:.0f})")
+for d, t, p1, n1, p0, n0 in sorted(rows, reverse=True):
+    print(f"  {'(security)' if SEC.search(t) else t:36} as written {p1}/{n1}, not {p0}/{n0}")
+if "--list" in sys.argv:
+    for t in sorted(wanted):
+        if not SEC.search(t):
+            print(t, wanted[t][:4])

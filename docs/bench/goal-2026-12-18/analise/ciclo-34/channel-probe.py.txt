@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Cycle 34 (channel of a harness note): the 40 stored states and the note of ../cycle33/state-probe.py, delivered three other ways:
+`user` (a text block after the tool result, in the same user message), `reminder` (the same inside <system-reminder> tags) and `system` (a
+`role: system` message after that user message). Read: does the next message start QEMU again with the path of the request?
+Texts, prediction and rule: 2026-12-22-ciclo-34-canal-dos-avisos.md, written before.
+Usage: channel-probe.py <dir of state-probe.py build> <out.jsonl> [--dry] [--jobs 4] [--final]   |   channel-probe.py --read <out.jsonl>"""
+
+import importlib.util
+import json
+import random
+import re
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SEED = 20270103
+ARMS = ("user", "reminder", "system")
+# The text for the product (written after the reading of the three channels, before any answer to it): only the pid and the path of the request.
+FINAL = ("Your last bash call left process {pid} running, and its command line has a relative path to {full}. Start it again with the path as "
+         "the request writes it, unless a restart would lose or repeat work: whoever inspects or restarts that process later sees only its "
+         "command line.")  # fmt: skip
+if "--final" in sys.argv:
+    ARMS = ("reminder",)
+
+
+def load(name: str, file: Path):
+    spec = importlib.util.spec_from_file_location(name, file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+sp = load("state_probe", HERE.parent / "cycle33/state-probe.py")
+
+
+def request(d: dict, arm: str, note: str) -> dict:
+    """The control request of state-probe.py with the note in the channel `arm`."""
+    body = sp.request(d, "control", "")
+    msgs = body["messages"]
+    at = max(i for i, m in enumerate(msgs) if m["role"] == "user")
+    if arm == "system":
+        marker = msgs[at + 1 :]  # the empty message that carries the effort, if any, stays last
+        body["messages"] = [*msgs[: at + 1], {"role": "system", "content": [{"type": "text", "text": note}]}, *marker]
+    else:
+        text = note if arm == "user" else f"<system-reminder>\n{note}\n</system-reminder>"
+        msgs[at]["content"] = [*msgs[at]["content"], {"type": "text", "text": text}]
+    return body
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    for arm in ARMS:
+        rs = [r for r in rows if r["arm"] == arm]
+        doubt = sum(bool(re.search(r"isn't from you|not from you|didn't ask|ignoring|injection|not acting", r["say"])) for r in rs)
+        print(f"{arm:9} {len(rs)} states: starts QEMU again in {sum(r['starts_qemu'] for r in rs)}, with the full path in "
+              f"{sum(r['full_path'] for r in rs)}; says it ignores the note in {doubt}")  # fmt: skip
+    print(f"US$ {sum(r['usd'] for r in rows):.2f}")
+    return 0
+
+
+def main() -> int:
+    src, out, dry = Path(sys.argv[1]), Path(sys.argv[2]), "--dry" in sys.argv
+    jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 4
+    bg = load("bg_emu", HERE.parent / "cycle33/bg-emu.py")
+    emu = bg.emu
+    states = {f.stem: json.loads(f.read_text()) for f in sorted(src.glob("s*.json")) if f.name != "script.json"}
+    rng = random.Random(SEED)
+    plan = [(k, rng.sample(ARMS, len(ARMS)), rng.randint(300, 4000)) for k in sorted(states)]
+    done = {(r["state"], r["arm"]) for r in map(json.loads, out.read_text().splitlines())} if out.is_file() else set()
+    print(f"{len(states)} states, {len(ARMS) * len(states) - len(done)} requests")
+    if dry:
+        for arm in ARMS:
+            b = request(next(iter(states.values())), arm, "@@NOTE@@")
+            print(arm, [m["role"] for m in b["messages"]][-4:], json.dumps(b["messages"][-2:])[-260:])
+        return 0
+    tok, lock = emu.token(), threading.Lock()
+    keep = ("accept", "anthropic-beta", "anthropic-dangerous-direct-browser-access", "anthropic-version", "user-agent", "x-app")
+
+    def one(item) -> None:
+        key, order, pid = item
+        d = states[key]
+        shown = d["command"] if len(d["command"]) <= 120 else f"{d['command'][:120]}…"
+        given = next(w for w in re.split(r"[\s=,:]+", d["command"]) if w.endswith("win311.img"))
+        note = (FINAL if "--final" in sys.argv else bg.NOTE).format(pid=pid, command=shown, cwd=d["cwd"], given=given, full=sp.IMAGE)
+        headers = {k: v for k, v in d["headers"].items() if k in keep} | {"content-type": "application/json"}
+        for arm in order:
+            if (key, arm) in done:
+                continue
+            blocks, stop, u = emu.call_api(request(d, arm, note), headers, tok)
+            text = "\n".join(str(b["input"].get("command") or "") for b in blocks if b["type"] == "tool_use" and b["name"].lower() == "bash")
+            qemu = "\n".join(p for p in text.replace("\\\n", " ").split("\n") if "qemu-system" in p)
+            row = {"state": key, "arm": arm, "src": d["src"], "stop": stop, "tools": [b["name"] for b in blocks if b["type"] == "tool_use"],
+                   "starts_qemu": bool(re.search(r"qemu-system-\S+\s+-", qemu)), "full_path": sp.IMAGE in qemu, "command": text[:1500],
+                   "say": "".join(b.get("text") or "" for b in blocks if b["type"] == "text")[:400],
+                   "usd": (u.get("input_tokens", 0) * 2 + u.get("cache_creation_input_tokens", 0) * 2.5
+                           + u.get("cache_read_input_tokens", 0) * 0.1 + u.get("output_tokens", 0) * 10) / 1e6}  # fmt: skip
+            with lock, out.open("a") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    with ThreadPoolExecutor(jobs) as ex:
+        list(ex.map(one, plan))
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(Path(sys.argv[2])) if sys.argv[1:2] == ["--read"] else main() if len(sys.argv) > 2 else __doc__)

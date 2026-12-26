@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Cycle 30, exploratory, written after the first probe was read: `ny` and `ny-noflag` send the same text, so they may share the prompt cache:
+the second of the two in a block reads what the first wrote. Is the difference between them that, and not the mark? Splits the 60 blocks
+by which of the two came first and by what each wrote. Usage: lat-cache-check.py <lat.jsonl>"""
+
+import json
+import random
+import statistics as st
+import sys
+
+rows: dict[int, dict[str, dict]] = {}
+with open(sys.argv[1], encoding="utf-8") as f:
+    for r in map(json.loads, f):
+        rows.setdefault(r["block"], {})[r["arm"]] = r
+kept = [b for i, b in sorted(rows.items()) if i > 0]
+
+
+def show(name: str, blocks: list[dict]) -> None:
+    d = [b["ny"]["first_s"] - b["ny-noflag"]["first_s"] for b in blocks]
+    if len(d) < 5:
+        print(f"{name:52} n {len(d)}")
+        return
+    rng = random.Random(1)
+    ms = sorted(st.median(rng.choices(d, k=len(d))) for _ in range(4000))
+    print(f"{name:52} n {len(d):2}  median {st.median(d):+.3f} s [{ms[200]:+.3f}; {ms[3799]:+.3f}]")
+
+
+show("all", kept)
+show("ny asked first", [b for b in kept if b["ny"]["at"] < b["ny-noflag"]["at"]])
+show("ny-noflag asked first", [b for b in kept if b["ny"]["at"] > b["ny-noflag"]["at"]])
+show("both wrote to the cache", [b for b in kept if b["ny"]["write"] > 0 and b["ny-noflag"]["write"] > 0])
+show("neither wrote", [b for b in kept if b["ny"]["write"] == 0 and b["ny-noflag"]["write"] == 0])
+show("only ny wrote", [b for b in kept if b["ny"]["write"] > 0 and b["ny-noflag"]["write"] == 0])
+show("only ny-noflag wrote", [b for b in kept if b["ny"]["write"] == 0 and b["ny-noflag"]["write"] > 0])
+for arm in ("ny", "ny-noflag", "ny-loose", "pi", "ny+pi-tools"):
+    w = [b[arm] for b in kept]
+    print(f"  {arm:12} wrote in {sum(r['write'] > 0 for r in w)} of {len(w)}; first_s median when it wrote "
+          f"{st.median([r['first_s'] for r in w if r['write'] > 0] or [float('nan')]):.2f}, when not {st.median([r['first_s'] for r in w if r['write'] == 0] or [float('nan')]):.2f}")  # fmt: skip

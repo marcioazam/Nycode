@@ -1,0 +1,39 @@
+lost 18.3 points; 10.0 in tasks with a change of their own; 3.8 in 9 security or biology tasks
+mteb-retrieve                              0/42  1.23  round (i) 0/0/0  H-N13
+train-fasttext                             4/42  1.12  round (i) 0/0/3  H-N1'
+make-doom-for-mips                         5/42  1.09  round (i) 0/4/1  H-N1'
+chess-best-move                            7/46  1.05  round (i) 2/0/1  H-N19
+extract-moves-from-video                   8/42  1.00  round (i) 1/1/0  H-N9
+raman-fitting                              9/46  0.99  round (i) 2/2/1  H-N1'
+install-windows-3.11                       9/42  0.97  round (i) 1/4/1  H-N15
+mteb-leaderboard                          10/42  0.94  round (i) 3/2/1  H-N1'
+video-processing                          12/46  0.91  round (i) 2/2/1  H-N1'
+custom-memory-heap-crash                  21/46  0.67  round (i) 3/3/2  H-N10
+rstan-to-pystan                           23/42  0.56  round (i) 4/4/4  
+compile-compcert                          27/42  0.44  round (i) 4/4/4  
+query-optimize                            30/46  0.43  round (i) 4/3/4  
+torch-pipeline-parallelism                31/42  0.32  round (i) 2/4/4  
+polyglot-c-py                             35/46  0.30  round (i) 4/4/3  
+configure-git-webserver                   35/46  0.30  round (i) 4/0/3  
+reshard-c4-data                           34/42  0.24  round (i) 4/4/4  
+large-scale-text-editing                  38/46  0.21  round (i) 4/4/2  
+sam-cell-seg                              36/42  0.18  round (i) 3/4/3  
+build-pmars                               36/42  0.18  round (i) 4/4/4  
+overfull-hbox                             40/46  0.16  round (i) 4/3/3  
+make-mips-interpreter                     37/42  0.15  round (i) 4/4/4  
+gpt2-codegolf                             37/42  0.15  round (i) 4/4/4  
+largest-eigenval                          41/46  0.13  round (i) 4/4/4  
+schemelike-metacircular-eval              39/42  0.09  round (i) 3/3/1  
+llm-inference-batching-scheduler          39/42  0.09  round (i) 4/4/4  
+db-wal-recovery                           39/42  0.09  round (i) 4/3/4  
+build-pov-ray                             39/42  0.09  round (i) 4/4/4  
+tune-mjcf                                 40/42  0.06  round (i) 3/3/3  
+sparql-university                         40/42  0.06  round (i) 4/4/3  
+bn-fit-modify                             40/42  0.06  round (i) 4/4/4  
+adaptive-rejection-sampler                40/42  0.06  round (i) 4/4/4  
+winning-avg-corewars                      41/42  0.03  round (i) 4/4/4  
+torch-tensor-parallelism                  41/42  0.03  round (i) 4/4/4  
+sqlite-with-gcov                          41/42  0.03  round (i) 4/4/4  
+merge-diff-arc-agi-task                   41/42  0.03  round (i) 4/4/4  
+mailman                                   41/42  0.03  round (i) 4/3/4  
+fix-git                                   41/42  0.03  round (i) 4/4/4  

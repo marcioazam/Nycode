@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Cycle 28 (written before any H-N1' A/B data): P(ADOTA) of the TB rule of the H-N1' A/B with the trigger at 8 messages.
+R = the tasks whose reached failures (reach.py, T 8, all stored Nycode runs) are at least 15% of the runs, with a median trial up to
+10 min: raman-fitting, mteb-leaderboard, dna-insert, video-processing. Control = the stored pass rate p; treatment = p + e x reached
+share (e = the share of the reached failures that the reminder fixes). The rule itself is simulated: per task and arm k draws, then the
+stratified bootstrap of the mean of the per-task differences (approximated: a normal law with a continuity correction for ties at zero), the guard veto and the net condition.
+Usage: hn1b-power-t8.py"""
+
+import numpy as np
+
+R = {"raman-fitting": (9 / 46, 0.80), "mteb-leaderboard": (10 / 42, 0.60), "dna-insert": (2 / 46, 0.37), "video-processing": (12 / 46, 0.15)}
+P = np.array([p for p, _ in R.values()])
+MASS = np.array([m for _, m in R.values()])
+N_GUARD, SIMS = 18, 40000
+rng = np.random.default_rng(20261222)
+
+
+def adopt(e: float, k_r: int, g: float, d: float, k_g: int, margin: int) -> tuple[float, float]:
+    a = rng.binomial(k_r, P, size=(SIMS, P.size)) / k_r
+    b = rng.binomial(k_r, np.minimum(P + e * MASS, 1), size=(SIMS, P.size)) / k_r
+    n = P.size
+    mean = (b - a).mean(axis=1)
+    se = np.sqrt((a * (1 - a) + b * (1 - b)).sum(axis=1) / k_r) / n
+    step = 1 / (k_r * n)  # the difference moves in steps: a tie at zero is not an improvement
+    z = np.divide(mean - step / 2, se, out=np.where(mean > 0, np.inf, -np.inf), where=se > 0)
+    cond1 = z >= 0.8416212
+    gc = rng.binomial(k_g, g, size=(SIMS, N_GUARD))
+    gt = rng.binomial(k_g, max(0.0, g - d), size=(SIMS, N_GUARD))
+    veto = gt.sum(axis=1) <= gc.sum(axis=1) - margin
+    net = (b - a).sum(axis=1) + ((gt - gc) / k_g).sum(axis=1) >= 0
+    return float(cond1.mean()), float((cond1 & ~veto & net).mean())
+
+
+print(f"R control {P.round(2)}, reached {MASS}; mean gain in R at e 0.30: {0.3 * MASS.mean():.3f}")
+print("guard veto (18 tasks, k 4, treatment <= control - m), g 0.95 / 0.90, by uniform drop 0, 5 and 10 points:")
+for m in (5, 6, 7):
+    cells = []
+    for d in (0.0, 0.05, 0.10):
+        x = []
+        for g in (0.95, 0.90):
+            c, t = rng.binomial(4 * N_GUARD, g, SIMS), rng.binomial(4 * N_GUARD, g - d, SIMS)
+            x.append(f"{(t <= c - m).mean():.3f}")
+        cells.append(" / ".join(x))
+    print(f"  margin {m}: " + "   ".join(cells))
+print("P(cond 1) | P(ADOTA, TB part), guard g 0.95 k 4 margin 6; d = uniform harm in the guard")
+for k in (16, 20, 24, 28, 32):
+    for d in (0.0, 0.03, 0.05):
+        cells = []
+        for e in (0.0, 0.10, 0.15, 0.20, 0.30, 0.45):
+            c, j = adopt(e, k, 0.95, d, 4, 6)
+            cells.append(f"e {e:.2f}: {c:.2f} | {j:.2f}")
+        print(f"  k {k} d {d:.2f}  " + "   ".join(cells))
+print("\nP(ADOTA, TB part) by the repetitions of the guard (g 0.95; margin = the smallest with a false veto <= 0.05 at g 0.95 and <= 0.10 at 0.90)")
+for k_g in (4, 6, 8, 10):
+    for m in range(2, 30):
+        false = [(rng.binomial(k_g * N_GUARD, g, SIMS) <= rng.binomial(k_g * N_GUARD, g, SIMS) - m).mean() for g in (0.95, 0.90)]
+        if false[0] <= 0.05 and false[1] <= 0.10:
+            break
+    for k in (20, 24, 28):
+        cells = [f"e {e:.2f} d {d:.2f}: {adopt(e, k, 0.95, d, k_g, m)[1]:.2f}" for e, d in ((0, 0), (0.15, 0), (0.30, 0), (0.45, 0), (0.30, 0.03), (0.30, 0.05), (0.15, 0.05))]
+        print(f"  guard k {k_g:2} margin {m:2} (false veto {false[0]:.3f} / {false[1]:.3f})  R k {k}  " + "  ".join(cells))

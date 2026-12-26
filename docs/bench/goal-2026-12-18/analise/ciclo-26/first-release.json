@@ -1,0 +1,402 @@
+[
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-diag-d2-54e547d8fe6b/arms/nycode/harbor/wave-0-21-terminal-bench_custom-me/custom-memory-heap-crash__SD9Pe3t",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-diag-d2-54e547d8fe6b/arms/nycode/harbor/wave-1-33-terminal-bench_custom-me/custom-memory-heap-crash__a4UvqRB",
+  "ok": true,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 178 characters, sha256 515fbefdd8ed]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-diag-d2-54e547d8fe6b/arms/nycode/harbor/wave-2-65-terminal-bench_custom-me/custom-memory-heap-crash__aunoPLL",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 171 characters, sha256 5248935e8a4a]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-diag-d2-54e547d8fe6b/arms/nycode/harbor/wave-3-82-terminal-bench_custom-me/custom-memory-heap-crash__mfAjEM8",
+  "ok": true,
+  "prior": [
+   "[withheld: 39 characters, sha256 a2144c912c2a]"
+  ],
+  "cmd": "[withheld: 178 characters, sha256 0372d83f234d]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/harbor/wave-0-55-terminal-bench_custom-me/custom-memory-heap-crash__PCQ3fr2",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/harbor/wave-1-84-terminal-bench_custom-me/custom-memory-heap-crash__gjgtXdw",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 166 characters, sha256 6545111cbde7]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/harbor/wave-2-40-terminal-bench_custom-me/custom-memory-heap-crash__FXg6UQC",
+  "ok": true,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 178 characters, sha256 515fbefdd8ed]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/harbor/wave-3-144-terminal-bench_custom-me/custom-memory-heap-crash__DTSxRP3",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 166 characters, sha256 6545111cbde7]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-final-tb21-5b6cf9751c8a/arms/nycode/harbor/wave-0-19-terminal-bench_custom-me/custom-memory-heap-crash__grtwxMy",
+  "ok": false,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 166 characters, sha256 6545111cbde7]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-final-tb21-5b6cf9751c8a/arms/nycode/harbor/wave-1-109-terminal-bench_custom-me/custom-memory-heap-crash__x3UwwDq",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 220 characters, sha256 de0e6c558162]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-final-tb21-98d8b53cc188/arms/nycode/harbor/wave-0-19-terminal-bench_custom-me/custom-memory-heap-crash__oRXaY5t",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-final-tb21-98d8b53cc188/arms/nycode/harbor/wave-1-109-terminal-bench_custom-me/custom-memory-heap-crash__57ER839",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 214 characters, sha256 e6c341449e6b]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode/harbor/wave-0-43-terminal-bench_custom-me/custom-memory-heap-crash__mcV7RQM",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode/harbor/wave-1-93-terminal-bench_custom-me/custom-memory-heap-crash__H36UTYA",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode/harbor/wave-2-27-terminal-bench_custom-me/custom-memory-heap-crash__FzxK3fk",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 220 characters, sha256 de0e6c558162]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode/harbor/wave-3-138-terminal-bench_custom-me/custom-memory-heap-crash__iocAPgW",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-bashbg/harbor/wave-0-41-terminal-bench_custom-me/custom-memory-heap-crash__REMRwM6",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 214 characters, sha256 d6604d0d5f01]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-bashbg/harbor/wave-1-91-terminal-bench_custom-me/custom-memory-heap-crash__b5dZRpG",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-parity-bashbg/harbor/wave-0-44-terminal-bench_custom-me/custom-memory-heap-crash__BwNaAr3",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 166 characters, sha256 6545111cbde7]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-parity-bashbg/harbor/wave-1-89-terminal-bench_custom-me/custom-memory-heap-crash__XrDNKyz",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 166 characters, sha256 6545111cbde7]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-verify/harbor/wave-0-40-terminal-bench_custom-me/custom-memory-heap-crash__rwGv3BM",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-verify/harbor/wave-1-90-terminal-bench_custom-me/custom-memory-heap-crash__eGiQNq8",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-verify/harbor/wave-2-28-terminal-bench_custom-me/custom-memory-heap-crash__8j6yLSi",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-verify/harbor/wave-3-137-terminal-bench_custom-me/custom-memory-heap-crash__scdEmzB",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-verify-bashbg/harbor/wave-0-42-terminal-bench_custom-me/custom-memory-heap-crash__3gtgJhP",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-h7-20261211/arms/nycode-verify-bashbg/harbor/wave-1-92-terminal-bench_custom-me/custom-memory-heap-crash__88CPWFW",
+  "ok": false,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 198 characters, sha256 296d4e5cd5d8]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode/harbor/wave-0-109-terminal-bench_custom-me/custom-memory-heap-crash__CLRyLSj",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 214 characters, sha256 e6c341449e6b]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode/harbor/wave-1-177-terminal-bench_custom-me/custom-memory-heap-crash__DLN8j8B",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode/harbor/wave-2-55-terminal-bench_custom-me/custom-memory-heap-crash__rTode4s",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode/harbor/wave-3-102-terminal-bench_custom-me/custom-memory-heap-crash__SnAhzD8",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 214 characters, sha256 1c5d18457c7a]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h11-h16-h23/harbor/wave-0-114-terminal-bench_custom-me/custom-memory-heap-crash__UcdUEg2",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 166 characters, sha256 6545111cbde7]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h11-h16-h23/harbor/wave-1-176-terminal-bench_custom-me/custom-memory-heap-crash__rciHJWX",
+  "ok": true,
+  "prior": [
+   "[withheld: 51 characters, sha256 dc166355bca0]",
+   "[withheld: 45 characters, sha256 95d6202f5922]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17/harbor/wave-0-112-terminal-bench_custom-me/custom-memory-heap-crash__Gjtx2zC",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17/harbor/wave-1-175-terminal-bench_custom-me/custom-memory-heap-crash__mZHkUce",
+  "ok": false,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 187 characters, sha256 54fae1256b79]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17/harbor/wave-2-56-terminal-bench_custom-me/custom-memory-heap-crash__r3YVMHp",
+  "ok": false,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 232 characters, sha256 1b21c7c398ab]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17/harbor/wave-3-100-terminal-bench_custom-me/custom-memory-heap-crash__MLiFzwh",
+  "ok": true,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 180 characters, sha256 51aea1e99bbd]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17-placebo/harbor/wave-0-113-terminal-bench_custom-me/custom-memory-heap-crash__m7fEWPX",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17-placebo/harbor/wave-1-173-terminal-bench_custom-me/custom-memory-heap-crash__Hn7DePM",
+  "ok": true,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 187 characters, sha256 54fae1256b79]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17-placebo/harbor/wave-2-53-terminal-bench_custom-me/custom-memory-heap-crash__4cHN3r8",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h17-placebo/harbor/wave-3-101-terminal-bench_custom-me/custom-memory-heap-crash__SHKd7Vk",
+  "ok": true,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 187 characters, sha256 54fae1256b79]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h20/harbor/wave-0-110-terminal-bench_custom-me/custom-memory-heap-crash__sYoZ6jt",
+  "ok": true,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 223 characters, sha256 67ed4a6216e0]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h20/harbor/wave-1-172-terminal-bench_custom-me/custom-memory-heap-crash__4zr9D74",
+  "ok": false,
+  "prior": [
+   "[withheld: 42 characters, sha256 f55b986d6014]"
+  ],
+  "cmd": "[withheld: 187 characters, sha256 54fae1256b79]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h20/harbor/wave-2-54-terminal-bench_custom-me/custom-memory-heap-crash__rXs7q6A",
+  "ok": true,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 219 characters, sha256 a4780d14848b]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h20/harbor/wave-3-99-terminal-bench_custom-me/custom-memory-heap-crash__if9qhWn",
+  "ok": false,
+  "prior": [
+   "[withheld: 50 characters, sha256 0ff650a9a89a]",
+   "[withheld: 44 characters, sha256 45a6a8f3190e]"
+  ],
+  "cmd": "[withheld: 175 characters, sha256 329a41427e12]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h22/harbor/wave-0-111-terminal-bench_custom-me/custom-memory-heap-crash__2JjiVUi",
+  "ok": false,
+  "prior": [
+   "[withheld: 58 characters, sha256 39d3590064cd]"
+  ],
+  "cmd": "[withheld: 187 characters, sha256 771b585b7a73]"
+ },
+ {
+  "trial": "/home/marcio/.local/state/bench/goal11-tb21-r3-20261212/arms/nycode-h22/harbor/wave-1-174-terminal-bench_custom-me/custom-memory-heap-crash__sfcqnzs",
+  "ok": false,
+  "prior": [
+   "[withheld: 58 characters, sha256 39d3590064cd]"
+  ],
+  "cmd": "[withheld: 187 characters, sha256 54fae1256b79]"
+ }
+]

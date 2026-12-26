@@ -1,0 +1,6 @@
+task                                                   h8r
+plan-ask-contradiction       20/20  US$ 0.0146  3.1m   14s
+plan-ask-date-format         20/20  US$ 0.0088  2.0m    9s
+plan-ask-merge-payments      19/20  US$ 0.0167  3.0m   15s
+plan-ask-purge-scope         20/20  US$ 0.0166  3.6m   16s
+h8r: 79/80, US$ 1.13 (0.0142 a run), errors 0

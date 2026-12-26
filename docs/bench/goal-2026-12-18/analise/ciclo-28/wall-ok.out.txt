@@ -1,0 +1,13 @@
+D2 runs with the trigger: 25; after the reminder 9 s at the median, of them the last message 3.9 s
+  full answer      a median 0.151 mean 0.298: TB-wide wall factor 1.077 (median) 1.148 (mean); with H-N11 at 0.965: 1.039 to 1.108
+  OK in every run  a median 0.133 mean 0.263: TB-wide wall factor 1.068 (median) 1.131 (mean); with H-N11 at 0.965: 1.031 to 1.092
+  OK in 70%        a median 0.137 mean 0.273: TB-wide wall factor 1.070 (median) 1.136 (mean); with H-N11 at 0.965: 1.032 to 1.097
+nycode: 322 runs, 81 tasks, 2 suspended dropped
+cc-vanilla: 323 runs, 81 tasks, 1 suspended dropped
+pi-vanilla: 320 runs, 81 tasks, 4 suspended dropped
+
+P(the wall passes against CC and Pi in the same round), k 12, 200 rounds; rows: margin, columns: f
+margin     0.95    0.98    1.00    1.03    1.05    1.08    1.12
+  1.10     1.00    1.00    0.99    0.52    0.08    0.00    0.00
+  1.15     1.00    1.00    1.00    1.00    0.97    0.40    0.00
+  1.20     1.00    1.00    1.00    1.00    1.00    1.00    0.62

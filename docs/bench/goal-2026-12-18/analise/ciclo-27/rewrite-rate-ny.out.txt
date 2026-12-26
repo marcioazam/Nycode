@@ -1,0 +1,9 @@
+arm nycode: pause since the previous request of the same model: requests, rewritten (rate), tokens, US$
+      0-30    s:  1942    0 ( 0.00%)        0 US$ 0.000
+     30-120   s:   207    0 ( 0.00%)        0 US$ 0.000
+    120-240   s:    56    0 ( 0.00%)        0 US$ 0.000
+    240-300   s:    10    0 ( 0.00%)        0 US$ 0.000
+    300-600   s:    16   15 (93.75%)   126727 US$ 0.304
+    600-1800  s:    14    8 (57.14%)    76358 US$ 0.183
+   1800-inf   s:     1    1 (100.00%)    18269 US$ 0.044
+  rewritten with the entry alive (task, pause, previous prompt, read, written):

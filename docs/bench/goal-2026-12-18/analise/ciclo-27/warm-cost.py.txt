@@ -1,0 +1,85 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): cache-warming refreshes stored in the session files of a TB round.
+Harbor's Pi adapter (pi.py `_accounting_metrics`) sums only `message`, `compaction` and `branch_summary` usage, so the
+`cache_warm` entries are not in `cost_usd`. Prints, per arm, how many refreshes ran, their cost and the share of the arm's
+cost, and simulates a lower refresh floor while the agent runs: for each pause > 300 s between two requests of the same
+model, one refresh per 270 s (first at 270 s after the request started) up to 1 h, each a cache read of the prompt plus one
+output token, against the rewrite it avoids.
+Usage: warm-cost.py <round (i) TB dir> [--arm nycode] [--floor 0]"""
+
+import argparse
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--floor", type=float, default=0.0, help="US$ of expected saving below which no refresh is sent")
+a = ap.parse_args()
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+n = refresh = 0
+usd = total = 0.0
+hit = set()
+kinds = defaultdict(int)
+sim = [0, 0.0, 0.0, 0]  # refreshes, their cost, saving, late gaps
+per = defaultdict(lambda: [0.0, 0.0, 0, 0.0])
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    n += 1
+    task = r["task_id"].split("/")[-1]
+    cost = float(r.get("cost_usd") or 0)
+    total += cost
+    per[task][0] += cost
+    td = Path(r["trial_dir"])
+    for f in (td / "agent").glob("**/sessions/**/*.jsonl"):
+        for s in f.open(encoding="utf-8"):
+            if '"usage"' not in s or '"kind"' not in s:
+                continue
+            e = json.loads(s)
+            if e.get("type") == "message":
+                continue
+            k = str(e.get("kind") or e.get("type"))
+            kinds[k] += 1
+            if k == "cache_warm":
+                refresh += 1
+                usd += float((e.get("usage") or {}).get("cost", {}).get("total") or 0)
+                hit.add(r["trial_dir"])
+    prev = None
+    for m in messages(td):
+        if m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        prompt = u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+        if not prompt:
+            continue
+        ts = float(m.get("timestamp") or 0) / 1000
+        if prev and prev[2] == m.get("model"):
+            gap = ts - prev[1]
+            lost = max(0, min(prev[0], prompt) - u.get("cacheRead", 0))
+            save1 = prev[0] * (CW - 2 * CR) / 1e6 - OUT / 1e6
+            if gap > 300 and lost > 200 and save1 >= a.floor:
+                k = min(int(gap // 270), 13)
+                c = k * (prev[0] * CR + OUT) / 1e6
+                sim[0] += k
+                sim[1] += c
+                if gap <= 3600 + 300:
+                    sim[2] += lost * (CW - CR) / 1e6
+                    per[task][1] += lost * (CW - CR) / 1e6 - c
+                else:
+                    sim[3] += 1
+                    per[task][1] -= c
+                per[task][2] += 1
+        prev = (prompt, ts, m.get("model"))
+print(f"arm {a.arm}: {n} runs, US$ {total:.2f}; usage entries that are not messages: {dict(kinds)}")
+print(f"  cache_warm refreshes {refresh} in {len(hit)} runs, US$ {usd:.4f} ({100*usd/total:.2f}% of the cost, outside cost_usd)")
+print(f"  floor US$ {a.floor}: {sim[0]} refreshes US$ {sim[1]:.3f}, saves US$ {sim[2]:.3f}, net US$ {sim[2]-sim[1]:.3f} ({100*(sim[2]-sim[1])/total:.2f}%), gaps beyond the 1 h limit {sim[3]}")
+g = [math.log((c - s) / c) for c, s, _, _ in per.values() if c > 0]
+print(f"  per-task geometric mean cost x{math.exp(sum(g) / len(g)):.4f}")
+for t, v in sorted(per.items(), key=lambda x: -x[1][1])[:12]:
+    if v[2]:
+        print(f"    {t:34} pauses {v[2]:2d}  net US$ {v[1]:.3f}  {-100*v[1]/v[0]:.1f}%")

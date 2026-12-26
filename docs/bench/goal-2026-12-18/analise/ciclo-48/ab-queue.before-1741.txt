@@ -1,0 +1,5 @@
+# Measurement queue of goal 2026-12-18, read by helpers/ab-chain.sh (one line = the arguments of goal11-tools/launch-unit.sh).
+# Written by helpers/requeue.sh on 2026-12-23 14:45:16: hn1b hn15 hn9 hn11
+g18-ab-hn15 CHECKOUT=/home/marcio/source/nycode-ab-hn15 SUITE_JSON=/home/marcio/.local/state/bench/goal18-tools/ab-hn15-suite.json POLL_S=60 -- bash /home/marcio/.local/state/bench/goal18-tools/ab-hn15-run.sh
+g18-ab-hn9 CHECKOUT=/home/marcio/source/nycode-ab-hn9 SUITE_JSON=/home/marcio/.local/state/bench/goal18-tools/ab-hn9-suite.json POLL_S=60 -- bash /home/marcio/.local/state/bench/goal18-tools/ab-hn9-run.sh
+g18-ab-hn11 CHECKOUT=/home/marcio/source/nycode-ab-hn11 SUITE_JSON=/home/marcio/.local/state/bench/goal18-tools/ab-hn11-suite.json POLL_S=60 -- bash /home/marcio/.local/state/bench/goal18-tools/ab-hn11-run.sh

@@ -65,8 +65,10 @@ describe("codemode activation parity with pre-migration Nycode", () => {
 		harnesses.push(harness);
 		await harness.session.bindExtensions({ uiContext: createTestUiContext() });
 		if (servers.length > 0) {
-			await vi.waitFor(() =>
-				expect(harness.session.getAllTools().some((tool) => tool.name === "mcp__docs__search")).toBe(true),
+			// The limit only guards against a hang: the default of 1 s was not enough on a loaded machine (gate 2026-12-23).
+			await vi.waitFor(
+				() => expect(harness.session.getAllTools().some((tool) => tool.name === "mcp__docs__search")).toBe(true),
+				{ timeout: 25_000 },
 			);
 		}
 		return harness;

@@ -1,0 +1,11 @@
+Arquivos já publicados (entre 2026-12-14 e 2026-12-20) com respostas e comandos de modelos ou texto de outro produto. Em 2026-12-23 esses textos saíram; ficam o tamanho e o
+sha256 de cada um. As versões antigas continuam no histórico do git. Abaixo, o sha256 dos arquivos como eram.
+
+f56804557f5a36aaf484d2e679a652e6afef0002857b06cb6a945c187d9801a7  goal-2026-12-18/triagens/emu/e1-chess-1418/results.jsonl
+419ce5d1ccd56a7c639dfde794846cd663c64b451d9eaddea5263e1d94cf02af  goal-2026-12-18/triagens/emu/e2-gap10-1420/results.jsonl
+849a2031994ad4228a14487fbcfb05858769aefd02535690364c1cd7abad2024  goal-2026-12-18/triagens/emu/e4-bisect/results.jsonl
+df70d94f23e0e02b50441328da4aca33bdcbaffd6f042f37cbf314396b3dcd48  goal-2026-12-18/triagens/emu/e5-nudge/results.jsonl
+1ee0688b5be01e27631fc5fe3e36e73f55ef3f29a9b5ec629129276a01f3fc2f  goal-2026-12-13/analise/52-tool-time-tasks-r2-ext-rep23-nycode.txt
+af911106ae7c80691a3c2905401bef3c77103b17b9099048df2d02f66fd39869  goal-2026-12-13/analise/100-s10-evidence-pr632.txt
+259aa19c3d81c0e367b6bad293a493da7ed8dee2fe530e63152538873d78099d  goal-2026-12-18/analise/pesquisa/runtime-events-details.txt
+756a8c6c2b414346ecb19fd506d8c3b8beb96331386feae4d61f33fe60302190  goal-2026-12-18/analise/ciclo-3/cc-bash-desc.txt

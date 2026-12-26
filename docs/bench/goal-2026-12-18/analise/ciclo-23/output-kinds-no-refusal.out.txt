@@ -1,0 +1,12 @@
+nycode: 312 runs, US$/run 0.0837, output tokens/run 4734, model calls/run 7.72; fit on 1196 messages without thinking: -6 + 0.392 per text char + 0.493 per argument char + 74 per call
+   thinking     2108 tokens/run (0.445 of the output), US$ 0.0211/run (0.252 of the cost)
+   narration      20 tokens/run (0.004 of the output), US$ 0.0003/run (0.003 of the cost)
+   arguments    2220 tokens/run (0.469 of the output), US$ 0.0294/run (0.351 of the cost)
+   final         386 tokens/run (0.082 of the output), US$ 0.0039/run (0.046 of the cost)
+   final answer: median 387 tokens in 302 runs that end with one; narration: median 0 tokens/run
+pi-vanilla: 312 runs, US$/run 0.0855, output tokens/run 4790, model calls/run 7.68; fit on 1160 messages without thinking: -12 + 0.404 per text char + 0.533 per argument char + 71 per call
+   thinking     2018 tokens/run (0.421 of the output), US$ 0.0202/run (0.236 of the cost)
+   narration       9 tokens/run (0.002 of the output), US$ 0.0001/run (0.001 of the cost)
+   arguments    2366 tokens/run (0.494 of the output), US$ 0.0317/run (0.371 of the cost)
+   final         396 tokens/run (0.083 of the output), US$ 0.0040/run (0.046 of the cost)
+   final answer: median 396 tokens in 299 runs that end with one; narration: median 0 tokens/run

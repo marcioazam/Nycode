@@ -1,0 +1,10 @@
+| Case | control | treatment | k = 12 | k = 16 | k = 20 |
+|---|---|---|---|---|---|
+| expected: stored control, 0.95 with the request | 0.16 | 0.95 | 1.000 | 1.000 | 1.000 |
+| control of the emulator | 0.35 | 0.95 | 0.995 | 0.999 | 1.000 |
+| control of round (i) | 0.50 | 0.95 | 0.964 | 0.985 | 0.996 |
+| the request works in two of three runs it reaches | 0.16 | 0.65 | 0.945 | 0.984 | 0.991 |
+| no effect | 0.16 | 0.16 | 0.168 | 0.127 | 0.144 |
+| harm | 0.16 | 0.05 | 0.020 | 0.013 | 0.011 |
+
+guard veto, k = 20: no harm, stored rates 0.018, no harm, 0.95 each 0.095, one task falls to 0.8 0.728, one task falls to 0.6 0.987

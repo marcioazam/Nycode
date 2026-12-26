@@ -1,0 +1,27 @@
+D2 control passes 24/44, reminder 30/44
+  T  1: reminder runs pre>=T 44 pass 30 | control runs >=T 44 pass 24, <T  0 pass  0 | gated estimate 30.0/44
+  T  3: reminder runs pre>=T 44 pass 30 | control runs >=T 44 pass 24, <T  0 pass  0 | gated estimate 30.0/44
+  T  4: reminder runs pre>=T 30 pass 19 | control runs >=T 29 pass 15, <T 15 pass  9 | gated estimate 28.5/44
+  T  5: reminder runs pre>=T 29 pass 19 | control runs >=T 29 pass 15, <T 15 pass  9 | gated estimate 28.5/44
+  T  6: reminder runs pre>=T 25 pass 16 | control runs >=T 23 pass 11, <T 21 pass 13 | gated estimate 27.0/44
+  T  8: reminder runs pre>=T 12 pass  8 | control runs >=T 13 pass  8, <T 31 pass 16 | gated estimate 26.8/44
+  T 10: reminder runs pre>=T  9 pass  6 | control runs >=T  7 pass  5, <T 37 pass 19 | gated estimate 26.0/44
+  T 12: reminder runs pre>=T  4 pass  1 | control runs >=T  4 pass  2, <T 40 pass 22 | gated estimate 24.0/44
+round (i) internal Nycode: 150 runs, turns quartiles [4.0, 4.0, 5.0]
+  T  1: runs fired 1.00; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.500, cost median 1.443
+  T  3: runs fired 0.87; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.500, cost median 1.264
+  T  4: runs fired 0.77; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.500, cost median 1.227
+  T  5: runs fired 0.31; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.000, cost median 1.000
+  T  6: runs fired 0.22; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.000, cost median 1.000
+  T  8: runs fired 0.03; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.000, cost median 1.000
+  T 10: runs fired 0.00; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.000, cost median 1.000
+  T 12: runs fired 0.00; bench-pr shape over 30 s1-sec/s4/s5 tasks: turns median 1.000, cost median 1.000
+round (i) Nycode TB: 324 runs, 44 failures; agent steps quartiles [4.0, 5.5, 9.0]
+  T  1: runs 1.00, failures 44/44
+  T  3: runs 0.97, failures 44/44
+  T  4: runs 0.75, failures 38/44
+  T  5: runs 0.58, failures 30/44
+  T  6: runs 0.50, failures 28/44
+  T  8: runs 0.34, failures 21/44
+  T 10: runs 0.24, failures 19/44
+  T 12: runs 0.14, failures 14/44

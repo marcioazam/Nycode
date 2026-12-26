@@ -1,0 +1,26 @@
+61 blocks asked, 60 read; US$ 0.84
+arm          first  rest  total s | input tokens read write | output | bash calls with a timeout | since the same arm
+ny            1.14  0.81  1.79   |   2108   188 |    125 | 59/59 | 45 s; first block {'tool_use': 57, 'thinking': 3}
+ny-noflag     0.94  0.66  1.54   |   2296     0 |    126 | 54/58 | 45 s; first block {'tool_use': 56, 'thinking': 4}
+ny-loose      0.98  0.71  1.43   |   1962   418 |    102 | 0/59 | 45 s; first block {'tool_use': 57, 'thinking': 3}
+pi            1.13  0.80  1.75   |   2325   406 |    124 | 59/59 | 45 s; first block {'tool_use': 57, 'thinking': 3}
+ny+pi-tools   1.07  0.75  1.73   |   1968   418 |    126 | 58/58 | 45 s; first block {'tool_use': 56, 'thinking': 4}
+
+differences, median [IC90], P(> 0):
+  first ny - ny-noflag    +0.197 s [+0.131; +0.250] P 1.000
+  first ny - ny-loose     +0.131 s [+0.062; +0.204] P 0.999
+  first ny - pi           +0.017 s [-0.118; +0.111] P 0.637
+  first ny - ny+pi-tools  +0.064 s [-0.001; +0.117] P 0.950
+  rest  ny - ny-noflag    +0.185 s [+0.115; +0.257] P 1.000
+  rest  ny - ny-loose     +0.091 s [-0.027; +0.139] P 0.916
+  rest  ny - pi           -0.088 s [-0.146; +0.057] P 0.275
+  rest  ny - ny+pi-tools  +0.061 s [+0.003; +0.104] P 0.953
+  total ny - ny-noflag    +0.162 s [+0.104; +0.241] P 1.000
+  total ny - ny-loose     +0.270 s [+0.150; +0.303] P 1.000
+  total ny - pi           -0.000 s [-0.134; +0.079] P 0.468
+  total ny - ny+pi-tools  +0.071 s [-0.017; +0.125] P 0.918
+
+rule 1a (the `strict` mark costs time): YES
+rule 1b (the definitions without strict cost less): YES
+rule 2 (the definitions cost time, whatever the reason): no
+rule 3 (the request reproduces the gap to Pi): no

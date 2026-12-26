@@ -1,0 +1,4 @@
+3578 stored runs, 81 tasks; runs in which the note would appear: 42
+  mteb-retrieve: error in 42 of 42 runs, note in 42 (passes 0)
+  schemelike-metacircular-eval: error in 3 of 42 runs, note in 0 (passes 0)
+mteb-retrieve: agent time in 42 runs: median 46 s, longest 106 s; ends: ['answer']

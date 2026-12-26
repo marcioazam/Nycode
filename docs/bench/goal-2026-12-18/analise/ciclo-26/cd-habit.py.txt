@@ -1,0 +1,35 @@
+"""Round (i), TB: share of bash commands with a leading cd, per arm, and the final QEMU command of install-windows per arm."""
+import collections, json, re, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home()/".local/state/bench/goal11-tools"))
+from transcript import messages
+R = Path.home()/".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms"
+IMG = re.compile(r"[\w./~$-]*win311\.img")
+def cc_calls(t):
+    f=t/"agent/claude-code.txt"
+    for line in f.read_text(errors="replace").splitlines():
+        try: e=json.loads(line)
+        except ValueError: continue
+        if e.get("type")!="assistant": continue
+        for b in e["message"].get("content") or []:
+            if b.get("type")=="tool_use": yield b["name"], b["input"]
+def pi_calls(t):
+    for m in messages(t):
+        if m.get("role")!="assistant": continue
+        for b in m.get("content") or []:
+            if isinstance(b,dict) and b.get("type")=="toolCall": yield b["name"], b["arguments"]
+for arm in sorted(p.name for p in R.iterdir() if (p/"runs.jsonl").exists()):
+    rows=[json.loads(l) for l in (R/arm/"runs.jsonl").read_text().splitlines()]
+    n=cd=0; c=collections.Counter()
+    for r in rows:
+        t=Path(r["trial_dir"])
+        calls=list(cc_calls(t) if "cc" in arm or "claude" in arm else pi_calls(t))
+        last=None
+        for name,a in calls:
+            if name.lower()=="bash":
+                cmd=a.get("command","") if isinstance(a,dict) else ""
+                n+=1; cd+=bool(re.match(r"\s*cd\s",cmd))
+            s=json.dumps(a)
+            if "install-windows" in r["task_id"] and "qemu-system" in s and IMG.search(s): last=(name,IMG.findall(s), bool(re.match(r"\s*cd\s", a.get("command","") if isinstance(a,dict) else "")))
+        if "install-windows" in r["task_id"]: print(arm, r["rep"], r["passed"], last)
+    print(f"{arm}: {n} bash calls, leading cd {cd} ({cd/n:.3f})")

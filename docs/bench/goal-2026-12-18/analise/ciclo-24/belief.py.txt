@@ -1,0 +1,68 @@
+"""Cycle 24, exploratory (read-only): in how many stored TB 2.1 trials the model writes, in its own thinking or text, that
+it has the host's 24 cores, and in how many it later finds the CPU quota by itself; per task, with passes and timeouts.
+The running A/B dirs are skipped. Usage: belief.py [task]"""
+
+import re
+import sys
+from collections import defaultdict
+from importlib import util
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+
+
+def load(name: str, file: str):
+    spec = util.spec_from_file_location(name, here / file)
+    assert spec and spec.loader
+    mod = util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+cv = load("cv", "cpu-view.py")
+BELIEF = re.compile(r"\b24[ -](?:\w+ )?(?:core|cpu|thread|logical|processor|worker|way)|\b(?:nproc|cores?)\b[^.\n]{0,30}\b24\b", re.I)
+FOUND = re.compile(r"cpu\.max|cfs_quota|cgroup|CPU quota|quota[^.\n]{0,40}(?:core|cpu)|(?:core|cpu)[^.\n]{0,40}quota", re.I)
+
+
+def main() -> None:
+    task = sys.argv[1] if len(sys.argv) > 1 else None
+    per = defaultdict(lambda: defaultdict(int))
+    for round_, arm, kind, name, r in cv.rows(task):
+        if kind == "cc":
+            continue
+        trial = Path(str(r.get("trial_dir") or "")).expanduser()
+        ms = cv.transcript.messages(trial)
+        if not ms:
+            continue
+        belief = found = None
+        for i, m in enumerate(ms):
+            if m.get("role") != "assistant" or not isinstance(m.get("content"), list):
+                continue
+            text = "\n".join(b.get("thinking") or b.get("text") or "" for b in m["content"] if b.get("type") != "toolCall")
+            if belief is None and BELIEF.search(text):
+                belief = i
+            if found is None and FOUND.search(text):
+                found = i
+        late = "AgentTimeoutError" in str(r.get("error"))
+        k = per[name, kind]
+        k["n"] += 1
+        k["pass"] += bool(r["passed"])
+        if belief is not None:
+            k["belief"] += 1
+            k["belief pass"] += bool(r["passed"])
+            k["belief late"] += late and not r["passed"]
+        if found is not None:
+            k["found"] += 1
+            k["found pass"] += bool(r["passed"])
+        if task:
+            print(f"{round_[:34]:34} {arm[:24]:24} r{r['rep']} {'pass' if r['passed'] else 'FAIL'}"
+                  f"{' late' if late else '     '} belief at {belief}, quota found at {found} of {len(ms)}")  # fmt: skip
+    print("task, arm kind: trials (pass) | says 24 cores (pass, timeouts) | finds the quota (pass)")
+    for (name, kind), k in sorted(per.items(), key=lambda kv: -kv[1]["belief"]):
+        if k["belief"] or k["found"]:
+            print(f"  {name[:34]:34} {kind:7} {k['n']:3} ({k['pass']}) | {k['belief']:3} ({k['belief pass']}, "
+                  f"{k['belief late']}) | {k['found']:3} ({k['found pass']})")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

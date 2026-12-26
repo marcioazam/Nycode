@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Cycle 39, proof 3: whole runs of make-doom-for-mips in the emulator with the three pieces as the product has them: the turn that comes back after
+120 s (wait2 of ../cycle38/doom-emu.py), the reminder of H-N1' at the final answer of a run of 8 messages or more, and in it the list of the
+files that did not exist before the run (tail-emu.py). 1 CPU, the time limit of the task for the whole run, official verifier, once.
+Prediction and rule: 2026-12-22-ciclo-39-o-que-a-execucao-criou.md, "Prova 3". With --task and --arms: other tasks (proof 4), where the arm `main` is
+Nycode as it is, without the three pieces. Usage: whole-emu.py --label <name> --n 6 [--jobs 3] [--task T] [--arms whole,main] | --read <label>"""
+
+import argparse
+import importlib.util
+import json
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("tail_emu", HERE / "tail-emu.py")
+assert spec and spec.loader
+tail = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tail)
+br, emu = tail.br, tail.emu
+MIN_CALLS = 8
+
+
+def named(messages: list[dict]) -> list[str]:
+    texts = [b["text"] for b in messages[0]["content"] if b.get("type") == "text"]
+    texts += [str(b["input"].get("command") or "") for m in messages if m["role"] == "assistant" for b in m["content"] if b.get("type") == "tool_use"]
+    return sorted({p for t in texts for p in tail.PATH.findall(t)})
+
+
+def there(box, paths: list[str]) -> set[str]:
+    loop = 'while read -r p; do [ -f "$p" ] && echo "$p"; [ -d "$p" ] && echo "$p/"; done'
+    found = set(box.sh(loop + " <<'END'\n" + "\n".join([*paths, "/tmp"]) + "\nEND\ntrue", 60)[1].split())
+    assert "/tmp/" in found, "the probe for existing paths reads nothing"  # whole-1 had this and listed no file in any run
+    return found - {"/tmp/"}
+
+
+def one(name: str, arm: str, i: int, tok: str, out: Path) -> None:
+    tdir = next((emu.TASKS / name).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    limit = float(task["agent"]["timeout_sec"])
+    cfg = {**emu.parse_config("nycode"), "name": arm, **tail.doom.ARMS["wait2-h8c" if arm == "whole" else "none"], "rules": "none"}
+    rec = {"task": name, "arm": arm, "i": i, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "reminded": False, "files": [], "_tok": tok}
+    box, start = br.new_box(task), time.time()
+    try:
+        messages = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]
+        br.drive(box, messages, cfg, rec, limit)
+        rec["first_s"] = rec["agent_s"]
+        if arm == "whole" and rec["stop"] != "agent_timeout" and rec["turns"] >= MIN_CALLS:
+            paths = named(messages)
+            fresh = br.new_box(task)
+            before = there(fresh, paths)
+            fresh.close()
+            new = there(box, paths) - before
+            rec["files"] = sorted(p for p in new if "/nycode-bg-" not in p and not any(p != q and q.endswith("/") and p.startswith(q) for q in new))[: tail.CAP]
+            rec["reminded"] = True
+            messages.append({"role": "user", "content": [{"type": "text", "text": tail.text("facts", rec["files"])}]})
+            br.drive(box, messages, cfg, rec, max(5.0, limit - rec["first_s"]))
+            rec["agent_s"] = round(rec["first_s"] + rec["agent_s"], 1)
+        rec["frame_left"] = box.sh("test -e /tmp/frame.bmp", 30)[0] == 0
+        rec["held"] = json.dumps(messages).count("[bash-timeout] Still running after 120 s")
+        br.verify(box, tdir, task, rec)
+    finally:
+        box.close()
+    rec.pop("_tok")
+    rec["wall_s"] = round(time.time() - start, 1)
+    with tail.LOCK:
+        (out / "transcripts").mkdir(exist_ok=True)
+        (out / "transcripts" / f"{name}-{arm}-{i}.json").write_text(json.dumps(messages, ensure_ascii=False))
+        with (out / "results.jsonl").open("a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        print(f"{arm} #{i}: held={rec['held']} reward={rec['reward']} reminded={rec['reminded']} frame_left={rec['frame_left']} stop={rec['stop']} turns={rec['turns']} s={rec['agent_s']} US$ {rec['cost']:.3f}", flush=True)
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for key in dict.fromkeys((r.get("task", tail.TASK), r.get("arm", "whole")) for r in rows):
+        rs = [r for r in rows if (r.get("task", tail.TASK), r.get("arm", "whole")) == key]
+        n = len(rs)
+        print(f"{key[0]} {key[1]}: pass {sum(r['reward'] >= 1 for r in rs)}/{n}, reminded {sum(r['reminded'] for r in rs)}, turn given back in {sum(bool(r.get('held')) for r in rs)}, "
+              f"frame left {sum(r['frame_left'] for r in rs)}, out of time {sum(r['stop'] == 'agent_timeout' for r in rs)}, {sum(r['turns'] for r in rs) / n:.1f} messages, "
+              f"{sum(r['agent_s'] for r in rs) / n:.0f} s, US$ {sum(r['cost'] for r in rs) / n:.3f}")  # fmt: skip
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--task", default=tail.TASK)
+    ap.add_argument("--arms", default="whole")
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    f = out / "results.jsonl"
+    done = {(r.get("arm", "whole"), r["i"]) for r in map(json.loads, f.read_text().splitlines())} if f.is_file() else set()
+    plan = [(arm, i) for i in range(a.n) for arm in a.arms.split(",") if (arm, i) not in done]  # the arms side by side, not one after the other
+    tok = emu.token()
+
+    def job(arm: str, i: int) -> None:
+        while subprocess.run(["bash", str(br.MEASURING)], capture_output=True, check=False).returncode == 0:
+            time.sleep(60)
+        one(a.task, arm, i, tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        bad = [str(x.exception())[:300] for x in [ex.submit(job, *p) for p in plan] if x.exception()]
+    print(len(bad), "failed", *bad[:3], sep="\n")
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

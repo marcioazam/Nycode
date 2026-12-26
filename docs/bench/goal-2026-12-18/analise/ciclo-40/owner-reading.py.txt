@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Cycle 40 (2026-12-23): what the owner's four options (A3, B1, B3b, C1) would read in round (i). Information only: decides nothing, writes no log
+line, and round (i) is not the round that decides. Usage: owner-reading.py"""
+
+import argparse
+import importlib.util
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+S = T18.parent
+spec = importlib.util.spec_from_file_location("owner", T18 / "g18-verdict-owner.py")
+ow = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ow)
+a = argparse.Namespace(wt=Path.home() / "source/nycode-bench-g18", sha="7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab", tb=S / "g18-round-i-tb21-7423f7fe2fa2",
+                       int_dir=S / "g18-round-i-int-7423f7fe2fa2", k_tb=4, k_int=3, required_tasks=None)  # fmt: skip
+keep = {}
+plain_a, plain_b = ow.gv.criterion_a, ow.gv.criterion_b
+ow.gv.criterion_a = lambda sp, tb, groups: keep.setdefault("a", (sp, tb, groups)) and plain_a(sp, tb, groups)
+ow.gv.criterion_b = lambda rule, tb, sec: keep.setdefault("b", (rule, tb, sec)) and plain_b(rule, tb, sec)
+ow.gv.evaluate(a)  # reads the round once; the options below read the same records
+print("information only: round (i) does not decide")
+for choice in ((), ("B1",), ("B3b",), ("C1",), ("B1", "B3b"), ("B1", "C1"), ("B1", "B3b", "C1")):
+    ow.CHOICES = choice
+    b = ow.criterion_b(*keep["b"])
+    for ref in ow.gv.REFS:
+        x = b[ref]["5 velocidade: parede"]
+        import math
+
+        g = [round(v, 3) for v in x["ci"]]
+        print(f"{'+'.join(choice) or 'registered':12} {ref:11} n {x['n']} IC90 of the ratio {g} P {x['p']:.3f} {x['verdict']}")
+    print(f"{'+'.join(choice) or 'registered':12} (b): {b['verdict']}; failing: {[f'{r} {k}' for r in ow.gv.REFS for k, v in b[r].items() if v['verdict'] != ow.gv.PASS]}")
+for choice in ((), ("A3",)):
+    ow.CHOICES = choice
+    r = ow.criterion_a(*keep["a"])
+    print("(a)", "+".join(choice) or "registered", r["verdict"], {ref: [g for g, e in r[ref]["groups"].items() if e["ni_verdict"] != ow.gv.PASS] for ref in ow.gv.REFS})

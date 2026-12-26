@@ -1,0 +1,35 @@
+"""Cycle 27 (read-only, exploratory): pass rate per task over every stored Nycode run, tasks below --max, with the runs by source.
+Usage: task-rates.py <calls.jsonl> [--max 0.95]"""
+
+import argparse
+import json
+from collections import defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--max", type=float, default=0.95)
+a = ap.parse_args()
+runs: dict[int, dict] = {}
+wall: dict[int, float] = defaultdict(float)
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    runs.setdefault(c["r"], c)
+    wall[c["r"]] += (c["ms"] or 0) / 1000
+per: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+ends: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+srcs = sorted({c["src"] for c in runs.values()})
+for c in runs.values():
+    per[c["task"]][c["src"]].append(int(c["ok"]))
+    if not c["ok"]:
+        ends[c["task"]][c["end"]] += 1
+for i, s in enumerate(srcs):
+    print(f"[{i}] {s}: {sum(1 for c in runs.values() if c['src'] == s)} runs")
+rows = []
+for t, d in per.items():
+    xs = [x for v in d.values() for x in v]
+    rows.append((sum(xs) / len(xs), t, xs, d))
+for rate, t, xs, d in sorted(rows):
+    if rate > a.max:
+        continue
+    cells = " ".join(f"{sum(d[s])}/{len(d[s])}" if s in d else "-" for s in srcs)
+    print(f"{rate:.2f} {sum(xs):3d}/{len(xs):<3d} {t:36} {cells}  fails: {dict(ends[t])}")

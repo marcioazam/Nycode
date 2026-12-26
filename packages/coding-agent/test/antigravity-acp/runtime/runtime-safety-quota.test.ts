@@ -311,7 +311,8 @@ describe("closed connection eviction and retry recovery", () => {
 					command: process.execPath,
 					args: [fakeAgent],
 					env: { ...process.env, FAKE_AGENT_LOG_FILE: log },
-					promptIdleTimeoutMs: 60,
+					// far above the answer of the first turn on a loaded machine (60 ms flaked); the second one hangs
+					promptIdleTimeoutMs: 3_000,
 				});
 				const realClose = connection.process.close.bind(connection.process);
 				realCloses.push(realClose);
@@ -460,9 +461,9 @@ describe("closed connection eviction and retry recovery", () => {
 					...options,
 					command: process.execPath,
 					args: [fakeAgent],
-					env: { ...process.env, FAKE_AGENT_LOG_FILE: log },
-					// Below the fake agent's 500 ms "bridge delayed" stall, above a cold start under load (80 ms flaked).
-					promptIdleTimeoutMs: 250,
+					env: { ...process.env, FAKE_AGENT_LOG_FILE: log, FAKE_BRIDGE_DELAY_MS: "15000" },
+					// Far below the "bridge delayed" stall, far above a cold start under load (80 and 250 ms flaked).
+					promptIdleTimeoutMs: 3_000,
 				}),
 			"yolo",
 			store,
@@ -493,7 +494,7 @@ describe("closed connection eviction and retry recovery", () => {
 			],
 		});
 
-		// Continuation delivers the tool result to ACP, then stalls during "bridge delayed" (500ms > 250ms watchdog).
+		// Continuation delivers the tool result to ACP, then stalls during "bridge delayed" (15 s > 3 s watchdog).
 		const stalled = await drain(runtime.stream(model, contContext, { sessionId: "cont-retry", apiKey: "test-key" }));
 		expect(stalled.stopReason).toBe("error");
 		expect(stalled.errorMessage).toContain("timed out");

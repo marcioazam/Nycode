@@ -1,0 +1,19 @@
+// Preload: timestamps of every undici request of the process, from diagnostics_channel. One JSON line per event in $DIAG_OUT.
+const dc = require("node:diagnostics_channel"), fs = require("node:fs");
+const out = process.env.DIAG_OUT;
+if (out) {
+	const ids = new WeakMap(); let n = 0;
+	const id = (r) => { if (!r) return undefined; if (!ids.has(r)) ids.set(r, ++n); return ids.get(r); };
+	const log = (ev, o) => fs.appendFileSync(out, JSON.stringify({ t: Date.now() / 1000 + (performance.now() % 1) / 1000, ev, ...o }) + "\n");
+	dc.subscribe("undici:request:create", ({ request }) => log("create", { id: id(request), path: request.path, method: request.method, origin: String(request.origin) }));
+	dc.subscribe("undici:client:beforeConnect", ({ connectParams }) => log("beforeConnect", { host: connectParams.host }));
+	dc.subscribe("undici:client:connected", ({ connectParams, socket }) => log("connected", { host: connectParams.host, family: socket.remoteFamily, resumed: socket.isSessionReused?.(), proto: socket.getProtocol?.() }));
+	dc.subscribe("undici:client:connectError", ({ error }) => log("connectError", { error: String(error) }));
+	dc.subscribe("undici:client:sendHeaders", ({ request }) => log("sendHeaders", { id: id(request) }));
+	dc.subscribe("undici:request:bodySent", ({ request }) => log("bodySent", { id: id(request) }));
+	dc.subscribe("undici:request:headers", ({ request, response }) => log("headers", { id: id(request), status: response.statusCode, h: response.headers.map(String).filter((x, i, a) => i % 2 === 0 && /encoding|cf-ray|server|request-id|envoy|keep-alive|connection/i.test(x) ? true : i % 2 === 1 && /encoding|cf-ray|server|envoy|keep-alive|connection/i.test(a[i - 1])) }));
+	dc.subscribe("undici:request:trailers", ({ request }) => log("trailers", { id: id(request) }));
+	dc.subscribe("undici:request:error", ({ request, error }) => log("error", { id: id(request), error: String(error) }));
+	log("preload", { node: process.version, pid: process.pid });
+	process.on("exit", () => log("exit", {}));
+}

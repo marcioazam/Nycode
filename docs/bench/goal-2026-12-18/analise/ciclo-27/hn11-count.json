@@ -1,0 +1,58 @@
+{
+ "control": 2276,
+ "c_only": 99,
+ "tasks": {
+  "bn-fit-modify": {
+   "line": "Not on PATH at start: python, git, file, xxd, bc, sqlite3",
+   "cut": 71
+  },
+  "merge-diff-arc-agi-task": {
+   "line": "Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3",
+   "cut": 56
+  },
+  "regex-log": {
+   "line": "Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3",
+   "cut": 56
+  },
+  "sparql-university": {
+   "line": "Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3",
+   "cut": 56
+  },
+  "sqlite-db-truncate": {
+   "line": "Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3",
+   "cut": 52
+  },
+  "torch-tensor-parallelism": {
+   "line": "Not on PATH at start: python3, python, pip, git, gcc, make, file, xxd, strings, bc, sqlite3",
+   "cut": 56
+  },
+  "write-compressor": {
+   "line": "Not on PATH at start: python3, python, pip, git, make, file, xxd, sqlite3",
+   "cut": 66
+  },
+  "cobol-modernization": {
+   "line": "Not on PATH at start: git, make, file, xxd, ps, pgrep, pkill, bc, sqlite3",
+   "cut": 59
+  },
+  "constraints-scheduling": {
+   "line": "Not on PATH at start: python, git, gcc, make, file, xxd, strings, bc, sqlite3",
+   "cut": 62
+  },
+  "fix-code-vulnerability": {
+   "line": "Not on PATH at start: gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3",
+   "cut": 54
+  },
+  "hf-model-inference": {
+   "line": "Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3",
+   "cut": 52
+  },
+  "openssl-selfsigned-cert": {
+   "line": "Not on PATH at start: git, gcc, make, file, xxd, strings, ps, pgrep, pkill, bc, sqlite3",
+   "cut": 52
+  },
+  "pypi-server": {
+   "line": "Not on PATH at start: git, gcc, make, file, strings, ps, pgrep, pkill, bc, sqlite3",
+   "cut": 56
+  }
+ }
+}

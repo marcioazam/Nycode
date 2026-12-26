@@ -1,0 +1,33 @@
+nycode: task, cpus, passes, runs that use each kind, integers printed by commands with a bare nproc
+  extract-moves-from-video             cpus   1 1/4  {'nproc': 4, 'xargs-P': 4, 'openmp': 4, 'torch': 2, 'blas': 4}  {'24': 4, '760': 2, '570': 1, '241': 1}
+  train-fasttext                       cpus   1 0/4  {'nproc': 4, 'blas': 1, 'thread=': 4}  {'24': 4}
+  compile-compcert                     cpus   2 4/4  {'nproc': 4, 'make-j': 4}  {}
+  largest-eigenval                     cpus   1 4/4  {'nproc': 4, 'blas': 4}  {}
+  mteb-retrieve                        cpus   1 0/4  {'torch': 4, 'blas': 4}  {}
+  pytorch-model-cli                    cpus   1 4/4  {'torch': 4, 'blas': 4}  {}
+  sam-cell-seg                         cpus   1 3/4  {'torch': 4, 'blas': 4}  {}
+  mteb-leaderboard                     cpus   1 3/4  {'torch': 4, 'blas': 2}  {}
+  torch-tensor-parallelism             cpus   1 4/4  {'pool': 1, 'torch': 4}  {}
+  adaptive-rejection-sampler           cpus   1 4/4  {'blas': 4}  {}
+  bn-fit-modify                        cpus   1 4/4  {'blas': 4}  {}
+  count-dataset-tokens                 cpus   1 4/4  {'torch': 4}  {}
+  distribution-search                  cpus   1 4/4  {'blas': 4}  {}
+  feal-linear-cryptanalysis            cpus   1 2/4  {'nproc': 2, 'openmp': 2}  {'24': 2}
+  financial-document-processor         cpus   1 4/4  {'openmp': 4}  {}
+  fix-ocaml-gc                         cpus   1 4/4  {'make-j': 4}  {}
+  gpt2-codegolf                        cpus   1 4/4  {'torch': 2, 'blas': 2}  {}
+  hf-model-inference                   cpus   1 4/4  {'torch': 4}  {}
+  install-windows-3.11                 cpus   2 1/4  {'nproc': 3, 'make-j': 1}  {'24': 3}
+  model-extraction-relu-logits         cpus   1 3/4  {'blas': 4}  {}
+  modernize-scientific-stack           cpus   1 4/4  {'blas': 4}  {}
+  path-tracing                         cpus   1 4/4  {'blas': 4}  {}
+  pytorch-model-recovery               cpus   1 4/4  {'torch': 4}  {}
+  raman-fitting                        cpus   1 2/4  {'blas': 4}  {}
+  rstan-to-pystan                      cpus   4 4/4  {'blas': 4}  {}
+  sqlite-with-gcov                     cpus   1 4/4  {'make-j': 4}  {}
+  torch-pipeline-parallelism           cpus   1 2/4  {'torch': 4}  {}
+  video-processing                     cpus   1 2/4  {'blas': 4}  {}
+  feal-differential-cryptanalysis      cpus   1 4/4  {'blas': 1}  {}
+  gcode-to-text                        cpus   1 4/4  {'blas': 1}  {}
+  tune-mjcf                            cpus   1 3/4  {'blas': 1}  {}
+tasks by cpus: {'1': 77, '4': 1, '2': 3}

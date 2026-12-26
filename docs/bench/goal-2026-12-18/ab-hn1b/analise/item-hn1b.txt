@@ -1,0 +1,22 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read d75f5bc61ba25488d5ea2d2b8095758e66495ea28443f86cc661b13379ed5658 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/part-b/arms/nycode-verify-reminder-off/runs.jsonl
+read a768d329eeff82b91f9074f18a348810acc319d4389c530ce8d7ac01251e1d6f /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/part-c/arms/nycode-verify-reminder-off/runs.jsonl
+read dc678fa1d6d145b3f4bee7d5380b653fe9a6e46be79928f0cd4b5fd7746eb51f /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/part-b/arms/nycode/runs.jsonl
+read 864caa266afa6427f81aad40ae64c82a5d8f46085665b15d69bb99596542bdca /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/part-c/arms/nycode/runs.jsonl
+read 5056c2c16662dfe315b67bc66e843bdb020b6b14e6927d07cbbb6294c0a980e6 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode/s1-sec/runs.jsonl
+read 56e7167af32579476928b7661636d207264879434f06db74b90308c942a6c0c2 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode-verify-reminder-off/s1-sec/runs.jsonl
+read 7d21759badb0b41bc1bf5dae6daa5b4819561876c96697eb8707ad48ef3c55fc /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode/s11/runs.jsonl
+read 3e1162ddeb36f764002fb62dc8f40d2014ddabfb00d25253e1a4975498c63dd1 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode-verify-reminder-off/s11/runs.jsonl
+read 8d09b02bf759d1a5e4e8fc6aaee95b7cf971bfbc35174a1e44e3816109645ab6 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode/s4/runs.jsonl
+read 37bb6ef409ff8fc06b6c04c9b75127b4984252f5ac4d707abcd9a47ef0e41651 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode-verify-reminder-off/s4/runs.jsonl
+read cc9c93caad33bb1a8a6b5e88f8cfba7d28819df805ccaa21ead04fb1ebfb8f42 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode/s5/runs.jsonl
+read 0225e17f04d99a224e9213c8f76a6361eca887f63b04d2ba7fdac26333b80601 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode-verify-reminder-off/s5/runs.jsonl
+read 2b21ea7dd92e7020fb04ade797fbedee6938f2a0478dab03bad894d2d73dde0e /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode/s8/runs.jsonl
+read 8dc0ccf5a6339d1a4ada2a76348b4085b8034c573dedf5122254b1efe507d5ea /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode-verify-reminder-off/s8/runs.jsonl
+read 6dd571dc9179a1751d6aaf387f5e31102f53262d614bcedc135571edccdaf177 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode/s9/runs.jsonl
+read 178257dee0dd33ff44fb60c5c03e9b761c5017f5c6b19ef28a5a3cfaa562daa5 /home/marcio/.local/state/bench/g18-ab-hn1b-71d37f11cfbc/internal/nycode-verify-reminder-off/s9/runs.jsonl
+H-N1': 25 TB tasks, 136 + 136 runs; extra outside them: same; own: none
+{"name": "H-N1'", "pr": 668, "delta_acc_tb": 0.012346, "cost_per_run_ratio": 1.064805, "internal": {}, "internal_cost_ratio": 1.004606}
+TB cost (after the marker): extrapolated 1.065, IC90 [1.001; 1.124], extra 2.513 last calls; registered (no extra outside) 1.037
+descriptive, from the difference between the arms: extrapolated 1.053, IC90 [0.965; 1.135], extra 1.419 last calls
+internal suites: nycode US$ 0.050627, nycode-verify-reminder-off US$ 0.050395 per task

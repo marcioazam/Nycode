@@ -1,0 +1,14 @@
+beeps h8 #0: reward=0.625 turns=3 cost=0.0223 wall=19.1 stop=end_turn err=None
+steps h8 #0: reward=0.625 turns=4 cost=0.0306 wall=23.9 stop=end_turn err=None
+marks h8 #0: reward=0.75 turns=6 cost=0.0534 wall=36.8 stop=end_turn err=None
+beeps h8 #1: reward=0.5 turns=3 cost=0.0279 wall=18.1 stop=end_turn err=None
+steps h8 #1: reward=0.5 turns=5 cost=0.0296 wall=21.3 stop=end_turn err=None
+beeps h8 #2: reward=0.625 turns=3 cost=0.0219 wall=15.6 stop=end_turn err=None
+steps h8 #2: reward=0.625 turns=5 cost=0.0255 wall=19.8 stop=end_turn err=None
+marks h8 #1: reward=0.75 turns=7 cost=0.0499 wall=28.2 stop=end_turn err=None
+marks h8 #2: reward=0.625 turns=10 cost=0.0754 wall=51.6 stop=end_turn err=None
+task                                                    h8
+beeps                         0/3   US$ 0.0240  3.0m   16s
+marks                         0/3   US$ 0.0596  7.7m   35s
+steps                         0/3   US$ 0.0286  4.7m   20s
+h8: 0/9, US$ 0.34 (0.0374 a run), errors 0

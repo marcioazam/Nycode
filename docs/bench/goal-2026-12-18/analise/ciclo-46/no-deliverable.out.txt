@@ -1,0 +1,13 @@
+points of the failures with an answer and a missing file: 0.83
+large-scale-text-editing             runs 46, failures 8, timeouts 0, missing file 8
+make-doom-for-mips                   runs 42, failures 37, timeouts 29, missing file 6
+sam-cell-seg                         runs 42, failures 6, timeouts 0, missing file 3
+install-windows-3.11                 runs 42, failures 33, timeouts 1, missing file 2
+sparql-university                    runs 42, failures 2, timeouts 0, missing file 2
+db-wal-recovery                      runs 42, failures 3, timeouts 0, missing file 2
+(security or biology)                runs 42, failures 1, timeouts 0, missing file 1
+build-pov-ray                        runs 42, failures 3, timeouts 0, missing file 1
+(security or biology)                runs 42, failures 14, timeouts 0, missing file 1
+compile-compcert                     runs 42, failures 15, timeouts 14, missing file 1
+sqlite-with-gcov                     runs 42, failures 1, timeouts 0, missing file 1
+merge-diff-arc-agi-task              runs 42, failures 1, timeouts 0, missing file 1

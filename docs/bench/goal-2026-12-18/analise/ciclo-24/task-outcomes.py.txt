@@ -1,0 +1,55 @@
+"""Cycle 24, exploratory (read-only): outcomes of one TB task over every stored round: passes, agent timeouts, median wall,
+seconds spent in calls >= 60 s that name a tool, and when the first `OMP_THREAD_LIMIT` (or OMP_NUM_THREADS) appears.
+The running A/B dirs are skipped. Usage: task-outcomes.py <task> [name regex of the calls]"""
+
+import json
+import re
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from importlib import util  # noqa: E402
+
+spec = util.spec_from_file_location("sc", Path(__file__).resolve().parent / "slow-calls.py")
+assert spec and spec.loader
+sc = util.module_from_spec(spec)
+spec.loader.exec_module(sc)
+
+STATE = Path.home() / ".local/state/bench"
+SKIP = ("g18-ab-hn6", "g18-ab-hn8")
+
+
+def main() -> None:
+    task, pattern = sys.argv[1], re.compile(sys.argv[2] if len(sys.argv) > 2 else "tesseract")
+    tot = defaultdict(int)
+    for p in sorted(STATE.glob("*/arms/*/runs.jsonl")):
+        if p.parts[-4].startswith(SKIP):
+            continue
+        rows = [r for r in map(json.loads, p.read_text().splitlines()) if r["task_id"].split("/")[-1] == task]
+        if not rows:
+            continue
+        ok = sum(bool(r["passed"]) for r in rows)
+        late = sum("AgentTimeoutError" in str(r.get("error")) for r in rows)
+        walls = [r["wall_s"] for r in rows if r.get("wall_s")]
+        spent, fixed = [], 0
+        for r in rows:
+            cs = sc.calls(Path(str(r.get("trial_dir") or "")).expanduser())
+            spent.append(sum(c["s"] for c in cs if c["s"] >= 60 and pattern.search(c["cmd"])))
+            fixed += any("OMP_" in c["cmd"] for c in cs)
+        print(f"{p.parts[-4][:44]:44} {p.parts[-2][:28]:28} {ok}/{len(rows)} pass, {late} timeouts, median wall "
+              f"{statistics.median(walls) if walls else 0:5.0f} s, {statistics.mean(spent):5.0f} s in such calls, OMP_ "
+              f"in {fixed}")  # fmt: skip
+        kind = "nycode-like" if p.parts[-2].startswith("nycode") else p.parts[-2]
+        tot[kind, "ok"] += ok
+        tot[kind, "n"] += len(rows)
+        tot[kind, "late"] += late
+        tot[kind, "ok_late"] += sum(bool(r["passed"]) and "AgentTimeoutError" in str(r.get("error")) for r in rows)
+    for kind in sorted({k for k, _ in tot}):
+        print(f"{kind}: {tot[kind, 'ok']} of {tot[kind, 'n']} pass, {tot[kind, 'late']} agent timeouts "
+              f"({tot[kind, 'ok_late']} of them with reward)")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,29 @@
+"""Per run of install-windows-3.11 in the H-N6 A/B: pass, wall, last qemu command that names the image, verifier failures."""
+import json, re, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home()/".local/state/bench/goal11-tools"))
+from transcript import messages
+base = Path.home()/".local/state/bench/g18-ab-hn6-b9a828046edb/arms"
+IMG = re.compile(r"[\w./~$-]*win311\.img")
+for arm in ("nycode","nycode-abs-paths-off"):
+    print("==", arm)
+    rows=[json.loads(l) for l in (base/arm/"runs.jsonl").read_text().splitlines()]
+    for r in sorted((r for r in rows if "install-windows" in r["task_id"]), key=lambda r:r["rep"]):
+        t=Path(r["trial_dir"])
+        last=None; n=0
+        for m in messages(t):
+            if m.get("role")!="assistant": continue
+            for c in m.get("content") or []:
+                if isinstance(c,dict) and c.get("type")=="toolCall" and c.get("name") in ("bash","write","edit"):
+                    cmd=json.dumps(c["arguments"])
+                    if "qemu-system" in cmd:
+                        hits=IMG.findall(cmd)
+                        if hits:
+                            n+=1; last=hits
+        fails=set()
+        for f in (t/"verifier").rglob("*"):
+            if f.is_file() and f.stat().st_size<3_000_000:
+                txt=f.read_text(errors="replace")
+                for mm in re.findall(r"FAILED [^\s]+::(\w+)", txt): fails.add(mm)
+                if "Not using expected" in txt: fails.add("REL_PATH")
+        print(f"rep {r['rep']:>2} pass={r['passed']!s:5} wall={r['wall_s']:.0f} usd={r['cost_usd']:.2f} qemu cmds {n:>2} last img: {last} fails: {sorted(fails)}")

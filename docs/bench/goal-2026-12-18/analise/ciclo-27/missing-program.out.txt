@@ -1,0 +1,56 @@
+runs 3578 with a miss 1893 with a miss never fixed 1454
+programs missed (runs / never got it): python3 603/553, file 335/303, py:numpy 207/133, xxd 180/180, python 160/144, py:pandas 107/38, git 94/21, pip 89/88, py:PIL 80/71, strings 74/74, 7z 66/0, py:pytest 61/2, py:scipy 46/15, py:toml 45/0, py:torch 44/20, py:fasttext 42/0, qemu-system-i386 42/0, ocaml 42/26, coqc 42/9, ffprobe 42/22, py:matplotlib 41/29, gcc 41/16, py:html5lib 41/41, sqlite3 38/37, py:lxml 34/34, nc 34/34, py:datasets 33/0, rg 32/32, py:mobile_sam 27/2, fdisk 27/27, py:s 25/2, py:run 18/9, dpkg-source 17/8, patch 15/0, unzip 15/15, free 14/14, pkill 13/13, pgrep 13/13, pdftotext 12/12, make 12/0, py:pexpect 12/12, ss 11/11, ps 10/10, py:kv 10/10, R 9/0
+task                                  no miss    fixed    never   programs never got
+adaptive-rejection-sampler              15/16      4/4    21/22   python3 22, git 1
+bn-fit-modify                             0/0      1/1    39/41   python 41, py:pandas 32, py:numpy 26, py:pgmpy 1
+break-filter-js-from-html                 0/9    52/53      7/8   xxd 6, py:pytest 2
+build-pmars                               7/8    19/22    10/12   dpkg-source 8, git 2, wget 2
+build-pov-ray                           20/21    13/14      6/7   pip 6, file 1, cc 1
+cancel-async-tasks                      23/23      6/6    13/13   py:run 9, py:pyflakes 2, py:mypy 2
+cobol-modernization                     29/29      0/0    13/13   xxd 13
+compile-compcert                          0/0     7/14    20/28   ocaml 26, coqc 9, git 9
+crack-7z-hash                             0/0      6/6    63/64   file 51, python3 37, pip 22, xxd 11, 7za 3
+dna-assembly                              0/0      1/1    27/41   python3 39, pip 13, python 2
+dna-insert                                0/0      0/1     2/45   python3 45, pip 4
+extract-elf                               0/0      0/0    42/42   file 42, xxd 3
+extract-moves-from-video                  0/0      1/7     7/35   ffprobe 22, python3 19, pip 13, mk 1, bc 1
+feal-differential-cryptanalysis         57/57      4/4      7/9   py:feal 4, py:numpy 3, bc 1, ps 1
+feal-linear-cryptanalysis               29/38      1/1     6/23   free 14, ps 5, py:z3 4, pkill 3, pgrep 2
+filter-js-from-html                       0/0      0/0     2/42   py:html5lib 41, py:lxml 34
+financial-document-processor              0/0      0/0    42/42   python3 42, strings 40, pdftotext 3, pip 3
+fix-ocaml-gc                            25/25      0/0    17/17   python3 17
+gcode-to-text                             0/0    10/10    32/32   py:PIL 29, py:matplotlib 25, py:numpy 13
+gpt2-codegolf                             0/0      0/0    37/42   python3 41, xxd 34, gdb 5
+headless-terminal                       28/28      0/0    14/14   py:pexpect 12, leep 1, cho 1
+install-windows-3.11                      0/0      0/0     9/42   nc 34, xxd 28, fdisk 27, socat 5, pip 5
+kv-store-grpc                           27/27      0/0    15/15   py:kv 10, ss 9, pgrep 6
+largest-eigenval                          4/5    23/24    14/17   py:scipy 15, py:cffi 3, py:setuptools 1, nm 1
+llm-inference-batching-scheduler        35/36      0/0      4/6   py:numpy 6
+mailman                                 11/11    22/23      8/8   ss 2, py:s 2, sudo 2, py:transaction 1, py:nothing 1
+make-doom-for-mips                       1/18      2/5     2/19   gcc 14, file 2, clang 1, ar 1, nm 1
+make-mips-interpreter                     0/0    12/14    25/28   file 28, pkill 1, xxd 1
+merge-diff-arc-agi-task                   0/0    21/21    20/21   python3 14, pip 7, strings 1, git 1
+nginx-request-logging                   33/33      0/0      9/9   pkill 9
+openssl-selfsigned-cert                 34/34      0/0      8/8   py:cryptography 8
+overfull-hbox                           13/14      0/0    27/32   python3 30, pdftotext 9, git 3
+password-recovery                       10/10      0/0    31/32   xxd 32, python3 16, gcc 2
+path-tracing                              0/0      0/0    42/42   py:numpy 34, py:PIL 29, file 24, pip 3
+path-tracing-reverse                      2/2      7/7    33/33   file 27, python3 15, git 1
+polyglot-c-py                             0/0      1/1    34/45   python3 45
+polyglot-rust-c                         36/36      0/0      6/6   python3 6
+pytorch-model-cli                         0/0      2/2    40/40   file 33, py:torch 19, unzip 15, py:PIL 13, py:numpy 8
+pytorch-model-recovery                    0/0      0/0    42/42   py:numpy 42
+raman-fitting                             0/0     3/21     6/25   file 23, py:matplotlib 4, column 1
+regex-log                                 0/0      0/0    42/42   python3 42
+rstan-to-pystan                           0/0      0/1    23/41   python 41, py:pandas 5, conda 1
+sam-cell-seg                              0/0    33/39      3/3   py:mobile_sam 2, py:pandas 1
+sanitize-git-repo                       10/10      0/0    28/32   rg 32
+schemelike-metacircular-eval            35/38      0/0      4/4   git 2, ps 1, time 1
+sparql-university                         5/6      0/0    35/36   python3 36, pip 10, python 1
+sqlite-db-truncate                        0/0      0/0    42/42   xxd 42, sqlite3 37, strings 33
+torch-pipeline-parallelism                7/9      0/0    24/33   python 32, python3 26, pip 1, torchrun 1
+torch-tensor-parallelism                  3/3      3/3    35/36   python 26, python3 18, pip 1, py:numpy 1, py:parallel_linear 1
+train-fasttext                            0/0     3/32     1/10   conda 6, pgrep 3, ps 1, c++ 1
+vulnerable-secret                         1/1      5/5    64/64   file 64, xxd 1
+write-compressor                          0/0      0/0    42/42   python3 42, file 5, xxd 4
+within-task difference (never got it minus the rest): -0.031

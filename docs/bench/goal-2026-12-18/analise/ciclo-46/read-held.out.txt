@@ -1,0 +1,9 @@
+close-pairs  h8    scores 0.57 0.61 0.89 0.92 0.99 1.02  geo 0.81  wrong 0  US$ 0.0109  messages 3.0
+close-pairs  best  scores 0.91 0.94 0.95 1.00 1.11  geo 0.98  wrong 0  US$ 0.0205  messages 3.8
+prime-list   h8    scores 2.04 2.14 2.16 2.79 2.95 3.34  geo 2.52  wrong 0  US$ 0.0156  messages 3.3
+prime-list   best  scores 2.87 2.90 2.91 3.02 3.10 3.27  geo 3.01  wrong 0  US$ 0.0198  messages 3.8
+top-words    h8    scores 0.93 0.96 0.98 1.00 1.02 1.04  geo 0.99  wrong 0  US$ 0.0160  messages 3.0
+top-words    best  scores 0.96 1.01 1.02 1.03 1.05 1.25  geo 1.05  wrong 0  US$ 0.0284  messages 4.2
+window-max   h8    scores 1.54 1.65 1.79 1.80 1.80 1.88  geo 1.74  wrong 0  US$ 0.0170  messages 3.0
+window-max   best  scores 1.49 1.50 1.69 1.79 1.82 1.89  geo 1.69  wrong 0  US$ 0.0322  messages 4.7
+geometric mean of best / h8: 1.103 (10th percentile 1.055, 90th 1.155); cost 1.70

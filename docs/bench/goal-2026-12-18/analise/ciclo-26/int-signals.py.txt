@@ -1,0 +1,49 @@
+"""Cycle 26 (2026-12-22, read-only): do the internal suites of round (i) have a signal death that a pipe hides? Reads the event
+stream of every nycode run (`*.agent.out`): bash calls, those with a pipe, results that name a signal death, and results of
+exit status 128+N. A death that a pipe hides leaves no text, so the calls that run a compiled program or a test through a pipe
+are listed by first program too. Usage: int-signals.py"""
+
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+INT = Path.home() / ".local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode"
+SIG = re.compile(
+    r"Segmentation fault|Aborted \(core|core dumped|Bus error|Floating point exception|Illegal instruction|\bKilled\b"
+    r"|SIG(?:SEGV|ABRT|BUS|KILL|FPE|ILL)|\b(?:exit(?:ed)?|code|status)\D{0,12}(?:13[2-9]|15[239])\b"
+)
+PIPE = re.compile(r"(?<!\|)\|(?!\|)")
+files = sorted(p for p in INT.rglob("*.agent.out") if "resume-backups" not in p.parts)
+calls = pipes = 0
+hits: list[str] = []
+first = Counter()
+native = Counter()
+for f in files:
+    seen: set[str] = set()
+    for line in open(f, errors="replace"):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        m = e.get("message") if e.get("type") == "message_end" else None
+        if not isinstance(m, dict) or not isinstance(m.get("content"), list):
+            continue
+        for b in m["content"]:
+            if m["role"] == "assistant" and b.get("type") == "toolCall" and b.get("name") == "bash" and b["id"] not in seen:
+                seen.add(b["id"])
+                calls += 1
+                cmd = str(b["arguments"].get("command", ""))
+                if PIPE.search(cmd):
+                    pipes += 1
+                    stage = PIPE.split(cmd)[0].split("&&")[-1].split(";")[-1].strip().split()
+                    first[stage[0] if stage else "?"] += 1
+                if re.search(r"\b(?:gcc|g\+\+|clang|cc|make|cargo|go build|rustc)\b", cmd):
+                    native[f.name.split("-", 1)[0]] += 1
+            if m["role"] == "toolResult" and b.get("type") == "text" and SIG.search(b["text"]):
+                hits.append(f"{f.name}: {SIG.search(b['text']).group(0)!r} … {b['text'][:120]!r}")
+print(f"runs {len(files)}, bash calls {calls}, with a pipe {pipes}")
+print("first program of the piped calls:", ", ".join(f"{k} {n}" for k, n in first.most_common(14)))
+print("calls that build native code, by suite:", dict(native))
+print("results that name a signal death:", len(hits))
+print("\n".join(hits[:12]))

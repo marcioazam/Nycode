@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Cycle 42 (2026-12-23; read-only, exploratory, decides nothing): stored Nycode runs of TB 2.1 that tried to run a file they had written with a program that
+does not exist in the image, and ended with an answer without ever running that program. Compared inside the task with the runs that got it (or had it).
+Numbers only. Usage: never-ran-scan.py <calls.jsonl>"""
+import collections, json, re, sys
+
+SEC = re.compile(r"feal|7z|filter-js|vulnerable|model-extraction|password|sanitize|^sec-|fix-code-vuln|crack")
+MISS = re.compile(r"(?:^|: )([\w.+/-]+): (?:command )?not found\s*$", re.M)
+WRITTEN = re.compile(r"(?:>>?|\btee(?:\s+-a)?)\s*[\"']?([\w./~-]+\.\w+)")
+RUNNERS = r"(?:python3?|node|ruby|perl|php|Rscript|julia|lua|java|gcc|g\+\+|cc|go|cargo|bash|sh)"
+runs = collections.defaultdict(lambda: {"calls": []})
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs[c["r"]]
+    r.update(task=c["task"], ok=c["ok"], end=c["end"])
+    if c["name"] == "bash":
+        r["calls"].append((c["i"], (c["args"] or {}).get("command") or "", c["out"] or ""))
+table = collections.defaultdict(lambda: [0, 0, 0, 0])
+for r in runs.values():
+    if "answer" not in r["end"]:
+        continue
+    r["calls"].sort()
+    names, tried, got = set(), {}, set()
+    for i, cmd, out in r["calls"]:
+        names |= {m.split("/")[-1] for m in WRITTEN.findall(cmd)}
+        gone = {m.split("/")[-1] for m in MISS.findall(out)}
+        for m in re.finditer(rf"(?<![\w/.-])({RUNNERS})\s+([^\n;&|]*)", cmd):
+            prog, rest = m[1], m[2]
+            on_file = any(re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", rest) for n in names)
+            if prog in gone and on_file:
+                tried.setdefault(prog, i)
+            elif prog not in gone:
+                got.add("python" if prog.startswith("python") else prog)
+    hit = any(("python" if p.startswith("python") else p) not in got for p in tried)
+    t = table[r["task"]]
+    t[0 if hit else 2] += 1
+    t[1 if hit else 3] += not r["ok"]
+tot = [sum(t[0] for t in table.values()), sum(t[1] for t in table.values())]
+print(f"runs that tried and never got the program: {tot[0]}, fail {tot[1]} ({tot[1] / max(1, tot[0]):.2f})")
+k = pts = 0
+for t, (a, b, c, d) in sorted(table.items(), key=lambda x: -x[1][1]):
+    if not a:
+        continue
+    k += bool(SEC.search(t))
+    pts += b / (a + c) / 81 * 100
+    print(f"   {f'(security {k})' if SEC.search(t) else t}: never ran {b}/{a} fail; the others {d}/{c}")
+print(f"all those failures together: {pts:.2f} points of TB")

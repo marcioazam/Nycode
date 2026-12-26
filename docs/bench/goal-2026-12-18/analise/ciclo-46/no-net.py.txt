@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only, exploratory): runs whose last reply says that the machine has no network, against what the run saw: `curl` or `wget` missing, a request
+that failed, a request that worked. Stored Nycode Terminal-Bench runs of the calls cache. Names (no security task) and numbers only.
+Usage: no-net.py <calls.jsonl>"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|^sec-")
+SAYS = re.compile(r"no (?:internet|network|outbound)|(?:without|lacks?|isn't any|not? have) (?:any )?(?:internet|network)|\boffline\b|internet (?:access )?(?:is|was) (?:not|un)|can(?:'t|not) reach (?:the )?(?:internet|network)", re.I)
+MISSING = re.compile(r"(?:curl|wget)['’]?: (?:command )?not found|failed to run command ['‘]?(?:curl|wget)", re.I)
+runs: dict = defaultdict(lambda: {"calls": []})
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs[c["trial"]]
+    r.update(task=c["task"], ok=c["ok"])
+    r["calls"].append((c["i"], str((c["args"] or {}).get("command") or ""), c["out"] or ""))
+
+
+def last_text(trial: str) -> str:
+    out = ""
+    for f in sorted((Path(trial) / "agent").glob("**/sessions/**/*.jsonl")):
+        for x in f.read_text(encoding="utf-8", errors="replace").split("\n"):
+            if '"assistant"' not in x:
+                continue
+            m = (json.loads(x)).get("message") or {}
+            t = "\n".join(b.get("text", "") for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "text")
+            out = t or out
+    return out
+
+
+tally, by = Counter(), defaultdict(Counter)
+missing_all = Counter()
+for trial, r in runs.items():
+    text = "\n".join(o for _, _, o in r["calls"])
+    miss = bool(MISSING.search(text))
+    missing_all[miss, r["ok"]] += 1
+    if not Path(trial).is_dir():
+        continue
+    t = last_text(trial)
+    if SAYS.search(t):
+        net = re.search(r"Temporary failure in name resolution|Could not resolve host|Network is unreachable|Connection (?:refused|timed out)|URLError|No route to host", text)
+        kind = "a request failed" if net else "curl or wget missing, nothing else tried" if miss else "neither"
+        tally[kind, r["ok"]] += 1
+        by[kind][("(security or biology)" if SEC.search(r["task"]) else r["task"], r["ok"])] += 1
+print(len(runs), "runs;", "curl or wget missing in", missing_all[True, True] + missing_all[True, False], "of them, passed", missing_all[True, True])
+for (k, ok), n in sorted(tally.items()):
+    print(f"{k:45} {'passed' if ok else 'failed'} {n}")
+for k, c in by.items():
+    print(k, dict((f"{t} {'ok' if ok else 'FAIL'}", n) for (t, ok), n in c.most_common(14)))

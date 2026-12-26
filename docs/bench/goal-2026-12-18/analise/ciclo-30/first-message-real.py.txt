@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Cycle 30, exploratory: the first message of a `-p` run with the real CLIs and the real API, to find where Nycode's extra ~0.3 s of round (i)
+goes. Nycode (bench bundle), the same with no-strict.ext.ts (`noflag`: the tools without the `strict` mark), the same without
+message threads (`nothread`: compat.supportsMessageThreads=false) and Pi 1.8.0 answer the same trivial prompt, in an order drawn per round; no Terminal-Bench task runs. diag.cjs, preloaded in both, writes the
+undici events with their times; the session file gives the user entry, the start of the request and the assistant entry.
+Token: the bench's own (emu.token()), in memory and in the environment of the two CLIs, as the bench passes it; never printed.
+Usage: first-message-real.py <reps> [out.jsonl]      (NY_CLI, STAGE: another Nycode bundle)"""
+
+import json
+import os
+import random
+import shutil
+import statistics as st
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "emu"))
+import emu  # noqa: E402
+
+H = Path.home()
+NY = os.environ.get("NY_CLI", str(H / "source/nycode-bench-g18/packages/coding-agent/dist/bundle/cli.js"))
+STAGE = Path(os.environ.get("STAGE", H / ".cache/bench/bench-nycode-9dc7842596d3"))
+PI = str(H / ".local/state/bench/pi-install-1.8.0/releases/1.8.0/node_modules/@earendil-works/pi-coding-agent/dist/cli.js")
+NODE = str(H / ".local/state/bench/goal18-tools/node22/node")
+PROMPT = "Which word completes the list: Monday, Tuesday, Wednesday, ...? Reply with that word only."
+TOKEN = emu.token()
+ARMS = ("nycode", "noflag", "nothread", "pi")
+
+
+def ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def one(kind: str) -> dict:
+    home = Path(tempfile.mkdtemp(prefix="g18-real.", dir="/tmp"))
+    for d in ("app", "s", "tmp"):
+        (home / d).mkdir()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "TMPDIR": str(home / "tmp"), "ANTHROPIC_OAUTH_TOKEN": TOKEN,
+           "DIAG_OUT": str(home / "diag.jsonl"), "NODE_OPTIONS": f"--require {HERE / 'diag.cjs'}"}  # fmt: skip
+    extra: list[str] = ["-e", str(HERE / "no-strict.ext.ts")] if kind == "noflag" else []
+    if kind != "pi":
+        a = home / ".nycode/agent"
+        a.mkdir(parents=True)
+        shutil.copy(STAGE / ".nycode/agent/settings.json", a)
+        env |= {"NYCODE_CODING_AGENT_DIR": str(a), "NYCODE_SKIP_VERSION_CHECK": "1"}
+        if kind == "nothread":
+            compat = {"supportsMessageThreads": False}
+            (a / "models.json").write_text(json.dumps({"providers": {"anthropic": {"modelOverrides": {"claude-sonnet-5-5": {"compat": compat}}}}}))
+        cli = NY
+    else:
+        (home / ".pi/agent").mkdir(parents=True)
+        cli = PI
+    p = subprocess.run([NODE, cli, "--print", "--mode", "json", "--session-dir", str(home / "s"), "--provider", "anthropic", "--model",
+                        "claude-sonnet-5-5", "--thinking", "medium", *extra], input=PROMPT, text=True, capture_output=True, env=env, cwd=home / "app",
+                       timeout=120, check=False)  # fmt: skip
+    ev = [json.loads(x) for x in (home / "diag.jsonl").read_text().splitlines()]
+    user = start = end = usage = None
+    for f in (home / "s").rglob("*.jsonl"):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            e = json.loads(x) if x.strip() else {}
+            m = e.get("message") or {}
+            if m.get("role") == "user" and user is None:
+                user = ts(e["timestamp"])
+            if m.get("role") == "assistant" and end is None:
+                start, end, usage = m["timestamp"] / 1000, ts(e["timestamp"]), m["usage"]
+    shutil.rmtree(home)
+    posts = [e for e in ev if e["ev"] == "create" and str(e.get("path", "")).startswith("/v1/messages")]
+    if not posts or end is None:
+        raise SystemExit(f"{kind}: no answer: {p.stderr[-300:]}")
+    at = {}
+    for e in ev:
+        if e.get("id") in (posts[0]["id"], None) and e["t"] >= posts[0]["t"] - 0.0005:
+            at.setdefault(e["ev"], e["t"])
+    return {"arm": kind, "posts": len(posts), "statuses": [e.get("status") for e in ev if e["ev"] == "headers"], "out": usage["output"], "read": usage["cacheRead"], "write": usage["cacheWrite"],
+            "user to start": start - user, "start to create": at["create"] - start, "create to sent": at["sendHeaders"] - at["create"],
+            "sent to headers": at["headers"] - at["sendHeaders"], "headers to last byte": at["trailers"] - at["headers"], "last byte to entry": end - at["trailers"],
+            "start to entry": end - start}  # fmt: skip
+
+
+rows = []
+rng = random.Random(20261222)
+for i in range(int(sys.argv[1]) + 1):
+    for kind in rng.sample(ARMS, len(ARMS)):
+        r = one(kind)
+        if i:  # the first pair fills the prompt cache
+            rows.append(r | {"round": i})
+if len(sys.argv) > 2:
+    Path(sys.argv[2]).write_text("".join(json.dumps(r) + "\n" for r in rows))
+for kind in ARMS:
+    rs = [r for r in rows if r["arm"] == kind]
+    print(f"{kind:7} n {len(rs)}; posts {sorted({r['posts'] for r in rs})}, statuses {sorted({tuple(r['statuses']) for r in rs})}, output {st.median(r['out'] for r in rs):.0f}, "
+          f"cache read {st.median(r['read'] for r in rs):.0f} write {st.median(r['write'] for r in rs):.0f}")  # fmt: skip
+by = {kind: {r["round"]: r for r in rows if r["arm"] == kind} for kind in ARMS}
+print(f"{'ms, medians':22} nycode noflag nothread  pi | nycode - noflag | nycode - nothread | nycode - pi     (paired by round, median [IC90])")
+for k in ("user to start", "start to create", "create to sent", "sent to headers", "headers to last byte", "last byte to entry", "start to entry"):
+    cells = []
+    for other in ("noflag", "nothread", "pi"):
+        d = [1000 * (by["nycode"][r][k] - by[other][r][k]) for r in by["nycode"]]
+        ms = sorted(st.median(rng.choices(d, k=len(d))) for _ in range(4000))
+        cells.append(f"{st.median(d):+5.0f} [{ms[200]:+.0f}; {ms[3799]:+.0f}]")
+    print(f"{k:22} " + " ".join(f"{1000 * st.median(r[k] for r in by[a].values()):6.0f}" for a in ARMS) + " | " + " | ".join(cells))

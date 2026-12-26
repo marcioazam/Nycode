@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Cycle 41 (2026-12-23): does the analysis of an A/B find its mechanism in the event stream that the product really writes? Runs the reader of each
+analysis (hn10, hn13, hn15, hn19) on the streams of the last manipulation checks (probe/out/<label>/run.out has the format of agent/pi.txt). Written
+after the reader of H-N19 looked for `message_end` where the product writes `entry_appended`: its synthetic tests passed, and the A/B would have ended
+NAO MEDIDO after being paid. Zero tokens. Usage: reader-on-probe.py [hnX ...]   (exit 1 when a treatment lacks the signal or a control has it)"""
+
+import importlib.util
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(T18))
+bad = 0
+for hyp in sys.argv[1:] or ["hn10", "hn13", "hn15", "hn19"]:
+    spec = importlib.util.spec_from_file_location(f"x_{hyp}", T18 / f"{hyp}-ab-analyze.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[f"x_{hyp}"] = mod
+    spec.loader.exec_module(mod)
+    h = getattr(mod, "h10", mod)
+    for label in sorted(p.name for p in (T18 / "probe/out").glob(f"{hyp}-manip-*")):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "agent").mkdir()
+            shutil.copy(T18 / "probe/out" / label / "run.out", Path(d) / "agent/pi.txt")
+            facts = h.run_facts(h.bash_calls(Path(d)))
+        ok = facts["readable"] and facts["note"] == label.endswith("-treat")
+        bad += not ok
+        print("ok  " if ok else "FAIL", label, facts)
+sys.exit(1 if bad else 0)

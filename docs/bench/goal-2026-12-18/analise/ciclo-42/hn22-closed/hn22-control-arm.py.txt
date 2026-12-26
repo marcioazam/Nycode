@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B: the control arm of the measurement checkout (cwd = the repository root), written into the local commit of
+ab-hn22-checkout.sh, never pushed. The PR has two sentences that ask for the check, one for a project with tests and one for a project without; the control
+runs the one sentence of H-N8 in both, from the same bundle: prompt.ts gives it for the two constants when NYCODE_AB_OLD_VERIFY=1, and with the variable
+unset the module is the one of the PR. Adds the arm `nycode-verify-after` to
+bench/arms.toml (after `nycode-verify-off`, same keys), the variable to `_ARM_ENV` of bench/harbor/nycode_agent.py and the arm to `STAGED_ARMS` of
+bench/stage/__init__.py. Every edit is a counted replacement: anything else stops it (exit 1) and nothing is written.
+`--verify`, in the measurement checkout: HEAD^..HEAD is these edits and the suite, byte for byte (so the treatment is the PR); exit 1 with the reason.
+Usage: cd <checkout> && hn22-control-arm.py [--verify]      hn22-control-arm.py --print-check | --print-run-tests | --print-old"""
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+OLD = ("Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for "
+       "each list of accepted forms one input just outside the list, which must be rejected.")  # fmt: skip
+CHECK = ("Write the check before the work, in a temporary file, from the request alone: for each rule and example it states, a comment that copies it and one "
+         "assertion under it, and for each list of accepted forms one input just outside the list, which must be rejected. Run it before the final reply.")  # fmt: skip
+RUN_TESTS = "Before the final reply, run the project's tests."
+VAR, ARM, OFF = "NYCODE_AB_OLD_VERIFY", "nycode-verify-after", "nycode-verify-off"
+PROMPT = "packages/coding-agent/src/extensions/headless-lean/prompt.ts"
+BLOCK = f'''
+# Local control arm (goal 2026-12-17 cycle 42, H-N22, never merged): the sentence of H-N8, the one `nycode` had before the PR.
+
+[{ARM}]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with {VAR}=1 (the headless verification sentence of H-N8; control for nycode)"
+stage_prefix = "bench-nycode"
+env = {{ {VAR} = "1" }}
+'''
+EDITS = {
+    PROMPT: [(f"export const {name} = `{new}`;\n",
+              f"// Local measurement checkout only (H-N22 A/B, never merged): the control arm runs the sentence of H-N8.\n"
+              f"export const {name} =\n\tprocess.env.{VAR} === \"1\"\n\t\t? `{OLD}`\n\t\t: `{new}`;\n")
+             for name, new in (("HEADLESS_CHECK", CHECK), ("HEADLESS_RUN_TESTS", RUN_TESTS))],
+    "bench/arms.toml": [(f'env = {{ NYCODE_HEADLESS_VERIFY = "0" }}\n', f'env = {{ NYCODE_HEADLESS_VERIFY = "0" }}\n{BLOCK}')],
+    "bench/harbor/nycode_agent.py": [('    "NYCODE_HEADLESS_VERIFY",\n', f'    "NYCODE_HEADLESS_VERIFY",\n    "{VAR}",\n')],
+    "bench/stage/__init__.py": [(f'    "{OFF}",\n', f'    "{OFF}",\n    "{ARM}",\n')],
+}  # fmt: skip
+
+
+SUITE_FILE, CLI = "bench/tasks/ab-hn22-tb.json", "bench/harbor/sota_cli.py"
+SUITE_ENTRY = re.compile(r'\n\n# Diagnostic branch only [^\n]*\nDEFAULT_SOTA_SUITES\["ab_hn22_tb"\] = \{\*\*DEFAULT_SOTA_SUITES\["sota_tb21"\], "tasks_file": "tasks/ab-hn22-tb.json"\}\n')
+
+
+class NotThePr(Exception):
+    pass
+
+
+def edited(name: str, text: str) -> str:
+    for old, new in EDITS[name]:
+        if text.count(old) != 1:
+            raise NotThePr(f"{name}: {text.count(old)} matches of {old.strip()[:90]!r}, want 1: this is not the PR head")
+        text = text.replace(old, new)
+    return text
+
+
+def verify() -> None:
+    def show(rev: str, name: str) -> str:
+        return subprocess.run(["git", "show", f"{rev}:{name}"], capture_output=True, text=True, check=True).stdout
+
+    names = subprocess.run(["git", "diff", "--name-only", "HEAD^", "HEAD"], capture_output=True, text=True, check=True).stdout.split()
+    if sorted(names) != sorted([*EDITS, SUITE_FILE, CLI]):
+        raise NotThePr(f"the local commit changes {names}")
+    for name in EDITS:
+        if show("HEAD", name) != edited(name, show("HEAD^", name)):
+            raise NotThePr(f"{name}: the local commit has more than the control arm")
+    if show("HEAD", SUITE_FILE) != (Path(__file__).resolve().parent / "ab-hn22-suite.json").read_text():
+        raise NotThePr(f"{SUITE_FILE} is not the registered suite")
+    cli, n = SUITE_ENTRY.subn("", show("HEAD", CLI))
+    if n != 1 or cli != show("HEAD^", CLI):
+        raise NotThePr(f"{CLI}: the local commit has more than the entry of the suite")
+
+
+def main(argv: list[str]) -> int:
+    texts = {"--print-check": CHECK, "--print-run-tests": RUN_TESTS, "--print-old": OLD}
+    if len(argv) == 1 and argv[0] in texts:
+        print(texts[argv[0]])
+        return 0
+    if argv not in ([], ["--verify"]):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        if argv:
+            verify()
+            print("the local commit is the control arm and the suite, nothing else")
+            return 0
+        out = {name: edited(name, Path(name).read_text()) for name in EDITS}
+    except NotThePr as e:
+        print(e, file=sys.stderr)
+        return 1
+    for name, text in out.items():
+        Path(name).write_text(text)
+    print(f"control arm {ARM} added ({len(out)} files)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

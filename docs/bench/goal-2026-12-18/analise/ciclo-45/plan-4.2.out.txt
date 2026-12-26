@@ -1,0 +1,75 @@
+plan-cache-stale ft2 #1: reward=1.0 turns=4 cost=0.0247 wall=17.2 stop=end_turn err=None
+plan-split-helpers ft4 #0: reward=1.0 turns=4 cost=0.0231 wall=17.2 stop=end_turn err=None
+plan-cache-stale ft4 #1: reward=1.0 turns=4 cost=0.029 wall=18.0 stop=end_turn err=None
+plan-cache-stale h8 #1: reward=1.0 turns=4 cost=0.0272 wall=18.2 stop=end_turn err=None
+plan-discount-bug ft2 #1: reward=1.0 turns=3 cost=0.0211 wall=14.3 stop=end_turn err=None
+plan-config-json h8 #1: reward=1.0 turns=4 cost=0.0355 wall=22.4 stop=end_turn err=None
+plan-config-json ft4 #1: reward=1.0 turns=4 cost=0.0335 wall=21.8 stop=end_turn err=None
+plan-config-json ft2 #1: reward=1.0 turns=5 cost=0.0439 wall=29.6 stop=end_turn err=None
+plan-discount-bug h8 #1: reward=1.0 turns=4 cost=0.023 wall=21.8 stop=end_turn err=None
+plan-discount-bug ft4 #1: reward=1.0 turns=3 cost=0.0203 wall=16.0 stop=end_turn err=None
+plan-i18n-messages ft4 #1: reward=1.0 turns=4 cost=0.0287 wall=19.2 stop=end_turn err=None
+plan-i18n-messages h8 #1: reward=1.0 turns=3 cost=0.0188 wall=16.6 stop=end_turn err=None
+plan-i18n-messages ft2 #1: reward=1.0 turns=4 cost=0.0347 wall=24.4 stop=end_turn err=None
+plan-ingest-exceptions ft4 #1: reward=1.0 turns=4 cost=0.0413 wall=25.3 stop=end_turn err=None
+plan-ingest-exceptions h8 #1: reward=1.0 turns=4 cost=0.0409 wall=24.4 stop=end_turn err=None
+plan-ingest-exceptions ft2 #1: reward=1.0 turns=5 cost=0.0486 wall=30.3 stop=end_turn err=None
+plan-pagination h8 #1: reward=1.0 turns=4 cost=0.0371 wall=25.1 stop=end_turn err=None
+plan-split-helpers #1: under 4 GB available, not run
+plan-split-helpers #1: under 4 GB available, not run
+plan-cache-stale #2: under 4 GB available, not run
+plan-cache-stale #2: under 4 GB available, not run
+plan-cache-stale #2: under 4 GB available, not run
+plan-config-json #2: under 4 GB available, not run
+plan-config-json #2: under 4 GB available, not run
+plan-config-json #2: under 4 GB available, not run
+plan-discount-bug #2: under 4 GB available, not run
+plan-discount-bug #2: under 4 GB available, not run
+plan-discount-bug #2: under 4 GB available, not run
+plan-i18n-messages #2: under 4 GB available, not run
+plan-i18n-messages #2: under 4 GB available, not run
+plan-i18n-messages #2: under 4 GB available, not run
+plan-ingest-exceptions #2: under 4 GB available, not run
+plan-ingest-exceptions #2: under 4 GB available, not run
+plan-ingest-exceptions #2: under 4 GB available, not run
+plan-pagination #2: under 4 GB available, not run
+plan-pagination #2: under 4 GB available, not run
+plan-pagination #2: under 4 GB available, not run
+plan-split-helpers #2: under 4 GB available, not run
+plan-split-helpers #2: under 4 GB available, not run
+plan-split-helpers #2: under 4 GB available, not run
+plan-cache-stale #3: under 4 GB available, not run
+plan-cache-stale #3: under 4 GB available, not run
+plan-cache-stale #3: under 4 GB available, not run
+plan-config-json #3: under 4 GB available, not run
+plan-config-json #3: under 4 GB available, not run
+plan-config-json #3: under 4 GB available, not run
+plan-discount-bug #3: under 4 GB available, not run
+plan-discount-bug #3: under 4 GB available, not run
+plan-discount-bug #3: under 4 GB available, not run
+plan-i18n-messages #3: under 4 GB available, not run
+plan-i18n-messages #3: under 4 GB available, not run
+plan-i18n-messages #3: under 4 GB available, not run
+plan-ingest-exceptions #3: under 4 GB available, not run
+plan-ingest-exceptions #3: under 4 GB available, not run
+plan-ingest-exceptions #3: under 4 GB available, not run
+plan-pagination #3: under 4 GB available, not run
+plan-pagination #3: under 4 GB available, not run
+plan-pagination #3: under 4 GB available, not run
+plan-split-helpers #3: under 4 GB available, not run
+plan-split-helpers #3: under 4 GB available, not run
+plan-split-helpers #3: under 4 GB available, not run
+plan-pagination ft4 #1: reward=1.0 turns=3 cost=0.0328 wall=23.0 stop=end_turn err=None
+plan-pagination ft2 #1: reward=1.0 turns=5 cost=0.0416 wall=31.8 stop=end_turn err=None
+plan-split-helpers h8 #1: reward=1.0 turns=4 cost=0.0228 wall=22.4 stop=end_turn err=None
+task                                                    h8                             ft2                             ft4
+plan-cache-stale              2/2   US$ 0.0296  4.0m   19s    2/2   US$ 0.0265  4.0m   16s    2/2   US$ 0.0280  4.0m   18s
+plan-config-json              2/2   US$ 0.0330  3.5m   20s    2/2   US$ 0.0408  4.5m   27s    2/2   US$ 0.0347  4.0m   22s
+plan-discount-bug             2/2   US$ 0.0231  4.0m   15s    2/2   US$ 0.0221  3.0m   14s    2/2   US$ 0.0203  3.0m   13s
+plan-i18n-messages            2/2   US$ 0.0197  3.0m   14s    2/2   US$ 0.0326  3.5m   21s    2/2   US$ 0.0284  4.0m   18s
+plan-ingest-exceptions        2/2   US$ 0.0391  4.0m   21s    2/2   US$ 0.0462  4.5m   26s    2/2   US$ 0.0411  4.0m   23s
+plan-pagination               2/2   US$ 0.0382  4.0m   21s    2/2   US$ 0.0396  4.5m   25s    2/2   US$ 0.0317  3.0m   20s
+plan-split-helpers            2/2   US$ 0.0238  4.0m   15s    1/1   US$ 0.0229  3.0m   13s    1/1   US$ 0.0231  4.0m   15s
+h8: 14/14, US$ 0.41 (0.0295 a run), errors 0
+ft2: 13/13, US$ 0.44 (0.0337 a run), errors 0
+ft4: 13/13, US$ 0.39 (0.0301 a run), errors 0

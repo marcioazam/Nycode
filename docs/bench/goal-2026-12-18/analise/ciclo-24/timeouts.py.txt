@@ -1,0 +1,48 @@
+"""Cycle 24, exploratory (read-only): every agent timeout of the round (i) TB arms, with the CPU quota and time limit of
+the task and, for the arms with a Pi-format session log, where the time went (bash seconds, seconds of the three longest
+calls, model seconds). Usage: timeouts.py [arm ...]"""
+
+import json
+import re
+import sys
+from importlib import util
+from pathlib import Path
+
+here = Path(__file__).resolve().parent
+spec = util.spec_from_file_location("sc", here / "slow-calls.py")
+assert spec and spec.loader
+sc = util.module_from_spec(spec)
+spec.loader.exec_module(sc)
+
+TB = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+TASKS = Path.home() / ".cache/harbor/tasks/packages/terminal-bench"
+
+
+def config(trial: Path, task: str) -> tuple[str, str]:
+    ref = json.loads((trial / "config.json").read_text())["task"]["ref"].removeprefix("sha256:")
+    toml = TASKS / task / ref / "task.toml"
+    text = toml.read_text() if toml.exists() else ""
+    cpus = re.search(r"^cpus\s*=\s*(\S+)", text, re.M)
+    limit = re.search(r"\[agent\][^\[]*?timeout_sec\s*=\s*(\S+)", text)
+    return (cpus.group(1) if cpus else "?"), (limit.group(1) if limit else "?")
+
+
+def main() -> None:
+    for arm in sys.argv[1:] or ("nycode", "cc-vanilla", "pi-vanilla"):
+        rows = [json.loads(x) for x in (TB / "arms" / arm / "runs.jsonl").read_text().splitlines()]
+        late = [r for r in rows if "AgentTimeoutError" in str(r.get("error"))]
+        print(f"== {arm}: {len(late)} agent timeouts, {sum(bool(r['passed']) for r in late)} of them passed")
+        for r in sorted(late, key=lambda r: (r["task_id"], r["rep"])):
+            trial = Path(str(r["trial_dir"])).expanduser()
+            task = r["task_id"].split("/")[-1]
+            cpus, limit = config(trial, task)
+            cs = sc.calls(trial) if arm != "cc-vanilla" else []
+            top = sorted((c["s"] for c in cs), reverse=True)[:3]
+            opened = sum(c["open"] for c in cs)
+            print(f"  {task:32} r{r['rep']} cpus {cpus:>3} limit {limit:>7} {'pass' if r['passed'] else 'FAIL'} "
+                  f"bash {sum(c['s'] for c in cs):6.0f} s in {len(cs):3} calls, top {[round(x) for x in top]}, "
+                  f"never returned {opened}")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

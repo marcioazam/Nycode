@@ -1,0 +1,13 @@
+['task_id', 'config', 'agent_info', 'agent_result', 'verifier_result', 'environment_setup', 'agent_setup', 'agent_execution', 'verifier']
+nycode environment_setup 324 median 3.9 p90 4.1 max 5.9 sum h 0.35
+nycode agent_setup 324 median 13.7 p90 24.2 max 32.3 sum h 1.32
+nycode agent_execution 324 median 40.2 p90 519.8 max 20413.4 sum h 23.09
+nycode verifier 324 median 8.5 p90 74.4 max 432.7 sum h 2.65
+cc-vanilla environment_setup 324 median 3.9 p90 4.1 max 5.2 sum h 0.35
+cc-vanilla agent_setup 324 median 257.9 p90 415.0 max 20251.0 sum h 29.17
+cc-vanilla agent_execution 324 median 34.2 p90 443.7 max 20450.6 sum h 22.94
+cc-vanilla verifier 324 median 7.9 p90 69.8 max 20452.0 sum h 8.1
+pi-vanilla environment_setup 324 median 4.0 p90 4.1 max 5.5 sum h 0.35
+pi-vanilla agent_setup 324 median 27.4 p90 41.5 max 20200.9 sum h 8.22
+pi-vanilla agent_execution 324 median 30.0 p90 650.5 max 20407.8 sum h 25.01
+pi-vanilla verifier 324 median 8.6 p90 72.7 max 311.2 sum h 2.63

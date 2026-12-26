@@ -1,0 +1,46 @@
+f g18-round-i-tb21/nycode | NOT seen | 2 runs | ./release | tail -5 «» ## ./release 2> «&1 | tail -30;»
+f final-tb21-5b6cf9751c8a/nycode | NOT seen | 2 runs | ./release | tail -5 «» ## ./release 2> «&1 | tail -30»
+f final-tb21-98d8b53cc188/nycode | NOT seen | 5 runs | ./release | tail -5 «; echo $?; val» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -15;» ## ./release | tail -2 «; echo $?; val» ## ./release 2> «&1 | tail -8»
+f tb21-h7-20261211/nycode | NOT seen | 2 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1| tail -12»
+f tb21-h7-20261211/nycode | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -12;»
+f tb21-h7-20261211/nycode-bashbg | NOT seen | 2 runs | ./release | tail -5 «; echo $?; val» ## ./release 2> «&1 | head -30»
+f tb21-h7-20261211/nycode-bashbg | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -20;» ## ./release 2> «&1 | tail -12»
+f tb21-h7-20261211/nycode-verify | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -20» ## ./release 2> «&1 | tail -12;»
+f tb21-h7-20261211/nycode-verify | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -12»
+f tb21-h7-20261211/nycode-verify | NOT seen | 2 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -12»
+f tb21-h7-20261211/nycode-verify | NOT seen | 2 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1| tail -12»
+f tb21-h7-20261211/nycode-verify-bashbg | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -30;» ## ./release 2> «&1 | tail -12»
+f tb21-h7-20261211/nycode-verify-bashbg | NOT seen | 3 runs | ./release | tail -5 «; echo $?; ls» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | grep -E "»
+f tb21-r3-20261212/nycode | NOT seen | 4 runs | ./release | tail -5 «; echo $?; val» ## ./release 2> «&1 | tail -15» ## ./release | tail -2 «; echo $?; val» ## ./release 2> «&1 | tail -8 g»
+f tb21-r3-20261212/nycode | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -20» ## ./release 2> «&1 | tail -12»
+f tb21-r3-20261212/nycode | seen | 3 runs | ./release | tail -5 «; echo $?; val» ## ./release 2> «&1 | tail -20» ## ./release 2> «&1 | tail -12»
+f tb21-r3-20261212/nycode-h17 | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -12»
+f tb21-r3-20261212/nycode-h17 | NOT seen | 2 runs | ./release | tail -5 «; echo $?; cat» ## ./release 2> «&1 | tail -25»
+f tb21-r3-20261212/nycode-h17 | NOT seen | 2 runs | ./release | tail -5 «; echo $?; val» ## ./release 2> «&1 | tail -15»
+f tb21-r3-20261212/nycode-h17-placebo | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -30;» ## ./release 2> «&1 | grep -E "»
+f tb21-r3-20261212/nycode-h17-placebo | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -30;» ## ./release 2> «&1 | grep -E "»
+f tb21-r3-20261212/nycode-h20 | NOT seen | 2 runs | ./release | tail -5 «; echo $?; cat» ## ./release 2> «&1| tail -12;»
+f tb21-r3-20261212/nycode-h20 | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | grep -v "» ## ./release 2> «&1 | tail -12»
+f tb21-r3-20261212/nycode-h22 | NOT seen | 3 runs | ./release | tail -3 «; echo $?; cat» ## ./release 2> «&1 | tail -15;» ## ./release 2> «&1 | tail -12;»
+f tb21-r3-20261212/nycode-h22 | NOT seen | 2 runs | ./release | tail -5 «; echo $?; cat» ## ./release 2> «&1 | tail -15»
+P g18-diag-d2-54e547d8fe6b/nycode | seen | 8 runs | ./release | tail -5 «; echo $?» ## ./release >/dev/null «; echo $?; ls» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $? valg» ## ./release 2> «&1 | grep -E "»
+P g18-diag-d2-54e547d8fe6b/nycode | seen | 6 runs | ./release | tail -5 «; cat user.h» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?» ## ./release >/dev/null «; echo $?; val»
+P g18-diag-d2-54e547d8fe6b/nycode | seen | 10 runs | ./release | tail -5 «» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | head -30» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -30»
+P g18-diag-d2-54e547d8fe6b/nycode | seen | 8 runs | ./release | tail -5 «» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -20;» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | grep -E "»
+P g18-round-i-tb21/nycode | NOT seen | 3 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -8»
+P g18-round-i-tb21/nycode | seen | 5 runs | ./release | tail -5 «» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -30» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -8»
+P g18-round-i-tb21/nycode | seen | 5 runs | ./release | tail -5 «; cat user.h» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -20» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -8 g»
+P final-tb21-5b6cf9751c8a/nycode | seen | 10 runs | ./release | tail -5 «; valgrind --l» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?; ls» ## ./release 2> «&1 | head -20» ## ./release >/dev/null «; echo $?; val»
+P final-tb21-98d8b53cc188/nycode | seen | 5 runs | ./release | tail -5 «; echo $?» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -8 g»
+P tb21-h7-20261211/nycode | seen | 10 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?; don» ## ./release >/dev/null 2> «&1; gdb -batch» ## ./release 2> «&1 | tail -15»
+P tb21-h7-20261211/nycode | seen | 9 runs | ./release | tail -5 «; valgrind --l» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?; g++» ## ./release >/dev/null 2> «&1; gdb -batch» ## ./release 2> «&1 | tail -12»
+P tb21-h7-20261211/nycode-parity-bashbg | seen | 7 runs | ./release | tail -5 «» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -15;» ## ./release 2> «&1 | tail -12;» ## ./release >/dev/null «; echo $?»
+P tb21-h7-20261211/nycode-parity-bashbg | seen | 8 runs | ./release | tail -5 «» ## ./release 2> «&1 | tail -30;» ## ./release 2> «&1 | tail -12» ## ./release >/dev/null «; echo $?» ## ./release >/dev/null «; echo $?; val»
+P tb21-r3-20261212/nycode | seen | 9 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -30» ## ./release >/dev/null «; echo $?; don» ## ./release >/dev/null «; echo $?; ./r»
+P tb21-r3-20261212/nycode-h11-h16-h23 | seen | 6 runs | ./release | tail -5 «» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -15» ## ./release 2> «&1 | tail -12» ## ./release >/dev/null «; echo $?; val»
+P tb21-r3-20261212/nycode-h11-h16-h23 | seen | 7 runs | ./release | tail -5 «; echo $?» ## ./release 2> «&1 | tail -30» ## ./release >/dev/null «; echo $?; don» ## ./release >/tmp/o 2> «&1 </dev/null;» ## ./release | tail -3 «»
+P tb21-r3-20261212/nycode-h17 | seen | 6 runs | ./release | tail -5 «; echo $?» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -20» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?; val»
+P tb21-r3-20261212/nycode-h17-placebo | seen | 11 runs | ./release | tail -5 «; echo $?; cat» ## ./release 2> «&1 | tail -30» ## ./release >/dev/null «; echo $?; don» ## ./release >/dev/null 2> «&1 </dev/null;» ## ./release 2> «&1 | tail -15»
+P tb21-r3-20261212/nycode-h17-placebo | seen | 6 runs | ./release | tail -5 «; echo $?; cat» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -20» ## ./release 2> «&1 | tail -12» ## ./release >/dev/null «; echo $?; val»
+P tb21-r3-20261212/nycode-h20 | seen | 7 runs | ./release | tail -5 «; valgrind -q» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $?; val» ## ./release 2> «&1 | tail -12» ## ./release 2> «&1 | tail -12»
+P tb21-r3-20261212/nycode-h20 | seen | 7 runs | ./release | tail -5 «; gdb -batch -» ## ./release 2> «&1 | tail -15» ## ./release >/dev/null «; echo $? g++» ## ./release 2> «&1 | tail -8» ## ./release >/dev/null «; echo $? valg»

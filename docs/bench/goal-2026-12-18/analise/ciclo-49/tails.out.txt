@@ -1,0 +1,17 @@
+hours of the Terminal-Bench part, mean of 20 orders
+  k 10,  6 slots, batches of 15 (default)     48.3   if every run is 15% slower  55.5
+  k 10,  6 slots, one batch per repetition    40.6   if every run is 15% slower  46.7
+  k 10,  6 slots, waves of 5, one queue each  39.2   if every run is 15% slower  45.1
+  k 10,  6 slots, one batch for all           39.1   if every run is 15% slower  44.9
+  k 10, 12 slots, batches of 15 (default)     36.1   if every run is 15% slower  41.5
+  k 10, 12 slots, one batch per repetition    22.4   if every run is 15% slower  25.7
+  k 10, 12 slots, waves of 5, one queue each  20.0   if every run is 15% slower  23.0
+  k 10, 12 slots, one batch for all           19.7   if every run is 15% slower  22.7
+  k 16,  6 slots, batches of 15 (default)     77.6   if every run is 15% slower  89.2
+  k 16,  6 slots, one batch per repetition    64.7   if every run is 15% slower  74.4
+  k 16,  6 slots, waves of 5, one queue each  62.7   if every run is 15% slower  72.1
+  k 16,  6 slots, one batch for all           62.2   if every run is 15% slower  71.5
+  k 16, 12 slots, batches of 15 (default)     58.3   if every run is 15% slower  67.0
+  k 16, 12 slots, one batch per repetition    35.8   if every run is 15% slower  41.2
+  k 16, 12 slots, waves of 5, one queue each  32.2   if every run is 15% slower  37.1
+  k 16, 12 slots, one batch for all           31.3   if every run is 15% slower  36.0

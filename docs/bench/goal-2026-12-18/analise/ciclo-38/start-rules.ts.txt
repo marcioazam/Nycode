@@ -1,0 +1,23 @@
+/**
+ * Item 19 of the headless-lean extension (docs/specs/0002-headless-lean.md): general rules of a top-level `-p` run, in a
+ * user message right after the request. There the model follows them; the same sentence in the system prompt changed
+ * nothing (ADR-0070). They cost ~130 tokens once: the prefix they add to every request is read from the cache.
+ */
+import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { wrapSystemReminder } from "../_shared/util/system-reminder.ts";
+
+export const START_RULES = wrapSystemReminder(`
+- If a file you were given has a defect in your way, fix it there instead of working around it, and say so, unless the request forbids it.
+- Start a program that you leave running with full paths, as the request writes them.
+- Before you finish, test what you deliver as its user will: from its final place, on the given data as it is, one check per rule of the request, one input just outside each list of accepted forms.
+`);
+
+/** Sends the rules after the first request of the process, on the runs that `applies` accepts. */
+export function registerStartRules(nycode: ExtensionAPI, applies: (ctx: ExtensionContext) => boolean): void {
+	let sent = false;
+	nycode.on("before_agent_start", (event, ctx) => {
+		if (sent || event.messageType !== "user" || !applies(ctx)) return undefined;
+		sent = true;
+		return { message: { customType: "headless-start-rules", content: START_RULES, display: false } };
+	});
+}

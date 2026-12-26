@@ -1,0 +1,17 @@
+{
+  "suite": "ab_hn13",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 1,
+  "tasks": [
+    "terminal-bench/mteb-retrieve"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/mteb-retrieve": "mteb"
+  },
+  "image_digests": {
+    "terminal-bench/mteb-retrieve": "alexgshaw/mteb-retrieve@sha256:223c83dec0b1b468f857dd378453288af0101e46b8c28931a50b7340c88ce43c"
+  }
+}

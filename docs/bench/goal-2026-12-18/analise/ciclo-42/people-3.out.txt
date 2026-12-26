@@ -1,0 +1,23 @@
+plan-people-store-v2 ft2 #4: reward=1.0 turns=3 cost=0.0354 wall=20.4 stop=end_turn err=None
+plan-people-store-v2 ft2 #1: reward=1.0 turns=3 cost=0.0363 wall=20.4 stop=end_turn err=None
+plan-people-store-v2 ft2 #0: reward=1.0 turns=3 cost=0.0391 wall=21.5 stop=end_turn err=None
+plan-people-store-v2 ft2 #3: reward=1.0 turns=3 cost=0.0377 wall=23.1 stop=end_turn err=None
+plan-people-store-v2 ft2 #2: reward=1.0 turns=3 cost=0.0405 wall=23.9 stop=end_turn err=None
+plan-people-store-v2 ft2 #5: reward=1.0 turns=3 cost=0.0367 wall=27.3 stop=end_turn err=None
+plan-people-store-v2 ft2 #7: reward=1.0 turns=3 cost=0.0353 wall=29.1 stop=end_turn err=None
+plan-people-store-v2 ft2 #6: reward=1.0 turns=3 cost=0.0363 wall=30.3 stop=end_turn err=None
+plan-people-store-v2 ft2 #9: reward=1.0 turns=3 cost=0.0352 wall=28.3 stop=end_turn err=None
+plan-people-store-v2 ft2 #8: reward=1.0 turns=3 cost=0.0375 wall=33.5 stop=end_turn err=None
+plan-people-store-v2 ft2 #10: reward=1.0 turns=3 cost=0.0365 wall=29.3 stop=end_turn err=None
+plan-people-store-v2 ft2 #13: reward=1.0 turns=4 cost=0.0393 wall=28.8 stop=end_turn err=None
+plan-people-store-v2 ft2 #11: reward=1.0 turns=4 cost=0.0438 wall=35.1 stop=end_turn err=None
+plan-people-store-v2 ft2 #12: reward=1.0 turns=4 cost=0.0415 wall=34.6 stop=end_turn err=None
+plan-people-store-v2 ft2 #14: reward=1.0 turns=4 cost=0.0422 wall=30.8 stop=end_turn err=None
+plan-people-store-v2 ft2 #15: reward=1.0 turns=3 cost=0.034 wall=20.6 stop=end_turn err=None
+plan-people-store-v2 ft2 #16: reward=1.0 turns=4 cost=0.0368 wall=22.8 stop=end_turn err=None
+plan-people-store-v2 ft2 #17: reward=1.0 turns=3 cost=0.0354 wall=20.4 stop=end_turn err=None
+plan-people-store-v2 ft2 #18: reward=1.0 turns=3 cost=0.0372 wall=26.7 stop=end_turn err=None
+plan-people-store-v2 ft2 #19: reward=1.0 turns=3 cost=0.0351 wall=26.2 stop=end_turn err=None
+task                                                   ft2
+plan-people-store-v2         20/20  US$ 0.0376  3.2m   22s
+ft2: 20/20, US$ 0.75 (0.0376 a run), errors 0

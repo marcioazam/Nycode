@@ -1,0 +1,46 @@
+tasks 81; R 7; guards 6; outside R: sum of rates 62.750, sum of mean cost US$ 6.722; R in round (i): 7.00, US$ 0.2805
+== k 16: 416 runs, work/jobs ~1.4 h at 6 jobs, ~US$ 13
+  answered B high                             ADOTA 0.937 | cost 1.000, not inferior 0.949, pass veto 0.013, cost veto 0.000
+  answered B low                              ADOTA 0.867 | cost 0.880, not inferior 0.949, pass veto 0.010, cost veto 0.002
+  answered half of B low                      ADOTA 0.606 | cost 0.609, not inferior 0.944, pass veto 0.007, cost veto 0.001
+  answered no effect                          ADOTA 0.210 | cost 0.215, not inferior 0.961, pass veto 0.009, cost veto 0.003
+  answered R costs 5% more                    ADOTA 0.073 | cost 0.074, not inferior 0.953, pass veto 0.009, cost veto 0.002
+  answered B low, every R task loses 5 pp     ADOTA 0.223 | cost 0.234, not inferior 0.330, pass veto 0.008, cost veto 0.001
+  answered B low, guards cost 5% more         ADOTA 0.421 | cost 0.876, not inferior 0.955, pass veto 0.009, cost veto 0.513
+  all rows B high                             ADOTA 0.856 | cost 0.993, not inferior 0.894, pass veto 0.043, cost veto 0.000
+  all rows B low                              ADOTA 0.744 | cost 0.795, not inferior 0.903, pass veto 0.059, cost veto 0.002
+  all rows half of B low                      ADOTA 0.485 | cost 0.508, not inferior 0.891, pass veto 0.053, cost veto 0.001
+  all rows no effect                          ADOTA 0.211 | cost 0.224, not inferior 0.898, pass veto 0.046, cost veto 0.003
+  all rows R costs 5% more                    ADOTA 0.088 | cost 0.090, not inferior 0.882, pass veto 0.043, cost veto 0.003
+  all rows B low, every R task loses 5 pp     ADOTA 0.185 | cost 0.199, not inferior 0.279, pass veto 0.049, cost veto 0.001
+  all rows B low, guards cost 5% more         ADOTA 0.355 | cost 0.786, not inferior 0.887, pass veto 0.042, cost veto 0.504
+== k 20: 520 runs, work/jobs ~1.7 h at 6 jobs, ~US$ 17
+  answered B high                             ADOTA 0.961 | cost 1.000, not inferior 0.982, pass veto 0.020, cost veto 0.001
+  answered B low                              ADOTA 0.889 | cost 0.907, not inferior 0.980, pass veto 0.019, cost veto 0.003
+  answered half of B low                      ADOTA 0.620 | cost 0.634, not inferior 0.982, pass veto 0.018, cost veto 0.002
+  answered no effect                          ADOTA 0.208 | cost 0.212, not inferior 0.977, pass veto 0.023, cost veto 0.000
+  answered R costs 5% more                    ADOTA 0.048 | cost 0.048, not inferior 0.980, pass veto 0.014, cost veto 0.001
+  answered B low, every R task loses 5 pp     ADOTA 0.185 | cost 0.191, not inferior 0.335, pass veto 0.016, cost veto 0.000
+  answered B low, guards cost 5% more         ADOTA 0.448 | cost 0.906, not inferior 0.977, pass veto 0.022, cost veto 0.492
+  all rows B high                             ADOTA 0.886 | cost 0.997, not inferior 0.944, pass veto 0.062, cost veto 0.002
+  all rows B low                              ADOTA 0.788 | cost 0.847, not inferior 0.932, pass veto 0.071, cost veto 0.001
+  all rows half of B low                      ADOTA 0.518 | cost 0.545, not inferior 0.945, pass veto 0.055, cost veto 0.003
+  all rows no effect                          ADOTA 0.194 | cost 0.206, not inferior 0.947, pass veto 0.056, cost veto 0.000
+  all rows R costs 5% more                    ADOTA 0.068 | cost 0.070, not inferior 0.949, pass veto 0.057, cost veto 0.001
+  all rows B low, every R task loses 5 pp     ADOTA 0.182 | cost 0.194, not inferior 0.338, pass veto 0.058, cost veto 0.003
+  all rows B low, guards cost 5% more         ADOTA 0.378 | cost 0.840, not inferior 0.937, pass veto 0.056, cost veto 0.516
+== k 24: 624 runs, work/jobs ~2.1 h at 6 jobs, ~US$ 20
+  answered B high                             ADOTA 0.946 | cost 1.000, not inferior 0.979, pass veto 0.033, cost veto 0.000
+  answered B low                              ADOTA 0.908 | cost 0.937, not inferior 0.980, pass veto 0.030, cost veto 0.000
+  answered half of B low                      ADOTA 0.637 | cost 0.659, not inferior 0.984, pass veto 0.031, cost veto 0.000
+  answered no effect                          ADOTA 0.191 | cost 0.196, not inferior 0.977, pass veto 0.028, cost veto 0.000
+  answered R costs 5% more                    ADOTA 0.033 | cost 0.033, not inferior 0.987, pass veto 0.026, cost veto 0.000
+  answered B low, every R task loses 5 pp     ADOTA 0.172 | cost 0.184, not inferior 0.294, pass veto 0.026, cost veto 0.000
+  answered B low, guards cost 5% more         ADOTA 0.433 | cost 0.939, not inferior 0.983, pass veto 0.026, cost veto 0.521
+  all rows B high                             ADOTA 0.877 | cost 0.999, not inferior 0.935, pass veto 0.063, cost veto 0.000
+  all rows B low                              ADOTA 0.792 | cost 0.875, not inferior 0.947, pass veto 0.089, cost veto 0.000
+  all rows half of B low                      ADOTA 0.518 | cost 0.569, not inferior 0.952, pass veto 0.086, cost veto 0.000
+  all rows no effect                          ADOTA 0.197 | cost 0.213, not inferior 0.942, pass veto 0.091, cost veto 0.000
+  all rows R costs 5% more                    ADOTA 0.045 | cost 0.049, not inferior 0.950, pass veto 0.085, cost veto 0.000
+  all rows B low, every R task loses 5 pp     ADOTA 0.174 | cost 0.204, not inferior 0.284, pass veto 0.105, cost veto 0.001
+  all rows B low, guards cost 5% more         ADOTA 0.390 | cost 0.890, not inferior 0.959, pass veto 0.070, cost veto 0.526

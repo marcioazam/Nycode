@@ -1,0 +1,84 @@
+== Nycode TB cost x1.0
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 1.000  TB (a) 0.180
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.257
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.380
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.473
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 1.000  TB (a) 0.180
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.347
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.580
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.817
+== Nycode TB cost x1.1
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.927  TB (a) 0.177
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 0.943  TB (a) 0.253
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 0.947  TB (a) 0.370
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 0.963  TB (a) 0.470
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.927  TB (a) 0.177
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 0.943  TB (a) 0.337
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 0.967  TB (a) 0.567
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 0.983  TB (a) 0.800
+== Nycode TB cost x1.15
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.717  TB (a) 0.143
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 0.740  TB (a) 0.207
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 0.777  TB (a) 0.317
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 0.810  TB (a) 0.413
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.717  TB (a) 0.143
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 0.763  TB (a) 0.287
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 0.853  TB (a) 0.517
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 0.900  TB (a) 0.733
+== Nycode TB cost x1.2
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.413  TB (a) 0.077
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 0.457  TB (a) 0.117
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 0.510  TB (a) 0.210
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 0.547  TB (a) 0.280
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.413  TB (a) 0.077
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 0.493  TB (a) 0.180
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 0.573  TB (a) 0.367
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 0.640  TB (a) 0.547
+== Nycode TB cost x1.25
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.153  TB (a) 0.033
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 0.183  TB (a) 0.050
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 0.207  TB (a) 0.093
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 0.227  TB (a) 0.130
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.153  TB (a) 0.033
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 0.197  TB (a) 0.077
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 0.270  TB (a) 0.180
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 0.363  TB (a) 0.317
+== Nycode TB cost x1.3
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.023  TB (a) 0.003
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 0.030  TB (a) 0.010
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 0.037  TB (a) 0.020
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 0.053  TB (a) 0.033
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.023  TB (a) 0.003
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 0.037  TB (a) 0.020
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 0.073  TB (a) 0.050
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 0.133  TB (a) 0.120
+== Nycode TB cost x1.4
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.000  TB (a) 0.000
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 0.000  TB (a) 0.000
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 0.000  TB (a) 0.000
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 0.000  TB (a) 0.000
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 0.000  TB (a) 0.000
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 0.000  TB (a) 0.000
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 0.000  TB (a) 0.000
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 0.000  TB (a) 0.000

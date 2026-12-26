@@ -1,0 +1,186 @@
+fee-table date #0: reward=None turns=0 cost=0.0 wall=0.9 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table h8 #0: reward=None turns=0 cost=0.0 wall=1.0 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers date #0: reward=None turns=0 cost=0.0 wall=0.6 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers h8 #0: reward=None turns=0 cost=0.0 wall=0.6 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool h8 #0: reward=None turns=0 cost=0.0 wall=0.6 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool date #0: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table date #1: reward=None turns=0 cost=0.0 wall=0.6 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table h8 #1: reward=None turns=0 cost=0.0 wall=0.7 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers date #1: reward=None turns=0 cost=0.0 wall=0.7 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers h8 #1: reward=None turns=0 cost=0.0 wall=0.7 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool h8 #1: reward=None turns=0 cost=0.0 wall=0.7 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool date #1: reward=None turns=0 cost=0.0 wall=0.7 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table date #2: reward=None turns=0 cost=0.0 wall=0.6 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table h8 #2: reward=None turns=0 cost=0.0 wall=0.8 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers h8 #2: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers date #2: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool h8 #2: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool date #2: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table date #3: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table h8 #3: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers h8 #3: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers date #3: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool date #3: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool h8 #3: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table h8 #4: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table date #4: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers h8 #4: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers date #4: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool h8 #4: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool date #4: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table h8 #5: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+fee-table date #5: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers h8 #5: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+maintainers date #5: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool date #5: reward=None turns=0 cost=0.0 wall=0.5 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+best-tool h8 #5: reward=None turns=0 cost=0.0 wall=0.4 stop= err=AssertionError: fatal: detected dubious ownership in repository at '/app'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /app
+
+task                                                    h8                            date
+best-tool                     0/0   US$ 0.0000  0.0m    0s    0/0   US$ 0.0000  0.0m    0s
+fee-table                     0/0   US$ 0.0000  0.0m    0s    0/0   US$ 0.0000  0.0m    0s
+maintainers                   0/0   US$ 0.0000  0.0m    0s    0/0   US$ 0.0000  0.0m    0s
+h8: 0/0, US$ 0.00 (0.0000 a run), errors 54
+date: 0/0, US$ 0.00 (0.0000 a run), errors 54

@@ -1,0 +1,28 @@
+"""Medians per configuration of cpu-exp.out (two passes). Usage: cpu-exp-median.py <cpu-exp.out>"""
+import re
+import sys
+from collections import defaultdict
+from statistics import median
+
+FIELDS = {
+    "tesseract s/frame": r"tesseract ([\d.]+) s per frame",
+    "throttled s": r"throttled ([\d.]+) s",
+    "wide s": r"wide team \d+, \d+ regions, ([\d.]+) s",
+    "fine ms/region": r"fine team \d+, \d+ regions, [\d.]+ s, ([\d.]+) ms each",
+    "matmul 1200 s": r"matmul 1200x1200 x6: ([\d.]+) s",
+}
+rows: dict[str, list[str]] = defaultdict(list)
+for line in open(sys.argv[1]):
+    m = re.match(r"\[pass \d+\] (.*?): nproc", line)
+    if m:
+        rows[m.group(1)].append(line)
+print("| Configuration | n | " + " | ".join(FIELDS) + " | tesseract min..max |")
+print("|---" * (len(FIELDS) + 3) + "|")
+for name, lines in rows.items():
+    cells, frame = [], []
+    for field, pattern in FIELDS.items():
+        values = [float(v.group(1)) for line in lines if (v := re.search(pattern, line))]
+        cells.append(f"{median(values):.3g}" if len(values) == len(lines) else f"? ({len(values)})")
+        if field.startswith("tesseract"):
+            frame = values
+    print(f"| {name} | {len(lines)} | " + " | ".join(cells) + f" | {min(frame):.2f}..{max(frame):.2f} |")

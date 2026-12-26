@@ -97,7 +97,8 @@ async function probeProjectTrust(dirs: Dirs): Promise<boolean> {
 		stderr += chunk.toString();
 	});
 	const code = await new Promise<number | null>((resolvePromise, reject) => {
-		const timeout = setTimeout(() => child.kill("SIGKILL"), 20_000);
+		// The CLI starts from its sources: 3 s alone, over 20 s on a starved machine (gate 2026-12-23). A ceiling, not a delay.
+		const timeout = setTimeout(() => child.kill("SIGKILL"), 100_000);
 		child.on("error", (error) => {
 			clearTimeout(timeout);
 			reject(error);
@@ -118,13 +119,13 @@ describe("saved project trust for projects without trust-requiring resources", (
 		new ProjectTrustStore(dirs.agentDir).set(dirs.projectDir, false);
 
 		expect(await probeProjectTrust(dirs)).toBe(false);
-	}, 30_000);
+	}, 120_000);
 
 	it("auto-trusts when no decision is saved", async () => {
 		const dirs = setup();
 
 		expect(await probeProjectTrust(dirs)).toBe(true);
-	}, 30_000);
+	}, 120_000);
 
 	it("resolveProjectTrusted honors the saved decision before auto-trust", async () => {
 		const dirs = setup();

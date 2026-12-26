@@ -1,0 +1,14 @@
+"""How do the 46 stored first commands continue after the pipeline? (single pipeline at the end of the command, or more)"""
+import json, re
+from collections import Counter
+from pathlib import Path
+runs = json.loads((Path.home() / ".local/state/bench/goal18-tools/research/cycle26/first-release.json").read_text())
+c = Counter(); ok = Counter()
+for r in runs:
+    m = re.search(r"\./release\b[^\n;&]*\|\s*tail[^\n;&]*(.*)$", r["cmd"], re.S)
+    rest = (m.group(1).strip() if m else "?")
+    k = "ends the command" if rest == "" else "followed by more: " + rest[:24]
+    c[k] += 1; ok[k] += bool(r["ok"])
+for k, n in c.most_common():
+    print(n, ok[k], repr(k))
+print(sum(v for k, v in c.items() if k != "ends the command"), "of", len(runs), "followed by more")

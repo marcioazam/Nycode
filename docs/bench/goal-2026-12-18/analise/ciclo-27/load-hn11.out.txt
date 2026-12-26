@@ -1,0 +1,99 @@
+sysstat: 1164 samples, 2026-12-14 00:10:01 to 2026-12-22 11:20:01
+runs 3578, with a measured load 2066, outside the days of sysstat 1512
+cell = passes/runs, cut runs, agent s median/max, verifier s median/max, verifier timeouts
+
+bn-fit-modify
+  load 0-12    20/20 cut 0 agent 18/37 ver 21/111 vto 0
+  load 12-24   8/8 cut 0 agent 21/35 ver 21/89 vto 0
+  load 24-36   -
+  load 36-     -
+
+merge-diff-arc-agi-task
+  load 0-12    8/8 cut 0 agent 56/85 ver 7/8 vto 0
+  load 12-24   14/14 cut 0 agent 60/72 ver 10/14 vto 0
+  load 24-36   -
+  load 36-     -
+
+regex-log
+  load 0-12    18/18 cut 0 agent 23/28 ver 7/14 vto 0
+  load 12-24   -
+  load 24-36   4/4 cut 0 agent 21/25 ver 9/10 vto 0
+  load 36-     -
+
+sparql-university
+  load 0-12    13/13 cut 0 agent 22/28 ver 7/11 vto 0
+  load 12-24   13/15 cut 0 agent 25/30 ver 11/15 vto 0
+  load 24-36   -
+  load 36-     -
+
+sqlite-db-truncate
+  load 0-12    17/17 cut 0 agent 19/24 ver 6/7 vto 0
+  load 12-24   5/5 cut 0 agent 17/21 ver 6/8 vto 0
+  load 24-36   -
+  load 36-     -
+
+torch-tensor-parallelism
+  load 0-12    16/16 cut 0 agent 19/155 ver 149/322 vto 0
+  load 12-24   1/1 cut 0 agent 23/23 ver 114/114 vto 0
+  load 24-36   3/4 cut 0 agent 20/29 ver 193/900 vto 1
+  load 36-     1/1 cut 0 agent 285/285 ver 298/298 vto 0
+
+write-compressor
+  load 0-12    18/18 cut 0 agent 46/78 ver 8/14 vto 0
+  load 12-24   1/1 cut 0 agent 102/102 ver 10/10 vto 0
+  load 24-36   -
+  load 36-     3/3 cut 0 agent 46/228 ver 47/62 vto 0
+
+cobol-modernization
+  load 0-12    20/20 cut 0 agent 25/44 ver 5/12 vto 0
+  load 12-24   8/8 cut 0 agent 24/29 ver 6/8 vto 0
+  load 24-36   -
+  load 36-     -
+
+constraints-scheduling
+  load 0-12    19/19 cut 0 agent 14/18 ver 8/11 vto 0
+  load 12-24   5/5 cut 0 agent 15/15 ver 10/13 vto 0
+  load 24-36   4/4 cut 0 agent 16/16 ver 13/17 vto 0
+  load 36-     -
+
+fix-code-vulnerability
+  load 0-12    7/7 cut 0 agent 15/22 ver 4/4 vto 0
+  load 12-24   12/12 cut 0 agent 15/19 ver 4/5 vto 0
+  load 24-36   3/3 cut 0 agent 17/20 ver 4/5 vto 0
+  load 36-     -
+
+hf-model-inference
+  load 0-12    14/14 cut 0 agent 44/54 ver 9/13 vto 0
+  load 12-24   -
+  load 24-36   4/4 cut 0 agent 56/57 ver 19/24 vto 0
+  load 36-     4/4 cut 0 agent 65/67 ver 17/22 vto 0
+
+openssl-selfsigned-cert
+  load 0-12    13/13 cut 0 agent 11/16 ver 5/6 vto 0
+  load 12-24   14/14 cut 0 agent 12/16 ver 6/10 vto 0
+  load 24-36   1/1 cut 0 agent 15/15 ver 12/12 vto 0
+  load 36-     -
+
+pypi-server
+  load 0-12    14/14 cut 0 agent 20/23 ver 7/10 vto 0
+  load 12-24   10/10 cut 0 agent 21/27 ver 8/12 vto 0
+  load 24-36   4/4 cut 0 agent 21/23 ver 10/11 vto 0
+  load 36-     -
+
+rstan-to-pystan
+  load 0-12    6/6 cut 0 agent 439/1284 ver 8/9 vto 0
+  load 12-24   2/2 cut 0 agent 710/718 ver 10/13 vto 0
+  load 24-36   -
+  load 36-     7/14 cut 7 agent 1800/1800 ver 14/49 vto 0
+
+all tasks
+  load 0-12    pass 0.850 of 1198, cut 0.033
+  load 12-24   pass 0.795 of 650, cut 0.038
+  load 24-36   pass 0.816 of 114, cut 0.009
+  load 36-     pass 0.721 of 104, cut 0.135
+same task, load 12-24 minus 0-12: 79 cells; ok -0.0036 (se 0.0164); cut +0.0052 (se 0.0058); agent s x1.08; ver s x1.26
+same task, load 24- minus 0-24: 53 cells; ok -0.0709 (se 0.0285); cut +0.0191 (se 0.0216); agent s x1.23; ver s x1.40
+same task, load 24- minus 0-12: 53 cells; ok -0.0677 (se 0.0315); cut +0.0228 (se 0.0202); agent s x1.23; ver s x1.54
+same task and source arm, load 12-24 minus 0-12: 267 cells; ok -0.0074 (se 0.0202); cut +0.0133 (se 0.0106); agent s x1.06; ver s x1.19
+same task and source arm, load 24- minus 0-24: 168 cells; ok -0.0746 (se 0.0273); cut +0.0058 (se 0.0153); agent s x1.11; ver s x1.22
+same task and source arm, load 24- minus 0-12: 116 cells; ok -0.0911 (se 0.0336); cut +0.0369 (se 0.0163); agent s x1.12; ver s x1.41

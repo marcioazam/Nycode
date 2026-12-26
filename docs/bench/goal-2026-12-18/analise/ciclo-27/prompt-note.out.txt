@@ -1,0 +1,115 @@
+## nycode  list python3,python,pip,pip3,node,git,gcc,cc,g++,make,curl,file,xxd,unzip,ps,pgrep,pkill,strings,sqlite3,bc
+arm nycode: {'turns': 2582, 'runs': 324, 'runs hit': 91}; turns in which every call failed only for something missing: {'first bash turn, new and in the lists': 37, 'later, new and in the lists': 76, 'first bash turn, new, not in the lists': 27, 'later, new, not in the lists': 18, 'already reported': 1}
+  named: python3 42, file 15, xxd 11, py:numpy 11, python 9, py:pandas 7, pip 6, py:matplotlib 4, py:PIL 4, py:torch 4, sqlite3 3, pgrep 3, strings 3, make 2, gcc 2, unzip 2, git 1, ps 1
+  not in the lists: py:toml 4, coqc 4, ocaml 4, ffprobe 4, 7z 4, py:huggingface_hub 3, py:lxml 3, py:mobile_sam 3, R 3, py:html5lib 3, ss 2, py:pexpect 2, py:fasttext 1, free 1
+upper: cost(F)     US$ 0.93 of 27.82 (3.4%); per-task geometric mean cost x0.9425 wall x0.9513
+lower: min(F, N)   US$ 0.47 of 27.82 (1.7%); per-task geometric mean cost x0.9691 wall x0.9737
+34 tasks hit: cost x0.8684 (upper) x0.9279 (lower); wall x0.8878 x0.9385
+    polyglot-c-py                      4/4 cost -37.9% / -31.2%  wall -30.9% / -23.7%
+    regex-log                          4/4 cost -49.0% / -27.5%  wall -46.6% / -19.0%
+    bn-fit-modify                      4/4 cost -20.0% / -16.9%  wall -21.8% / -18.7%
+    write-compressor                   4/4 cost -45.5% / -15.0%  wall -40.9% / - 6.2%
+    pytorch-model-cli                  4/4 cost -22.6% / -14.2%  wall - 9.2% / - 6.3%
+    gcode-to-text                      4/4 cost -14.0% / -13.9%  wall -14.1% / -14.1%
+    sparql-university                  2/4 cost -21.8% / -11.9%  wall -22.7% / -15.9%
+    torch-tensor-parallelism           3/4 cost -15.2% / - 8.8%  wall -15.0% / - 8.3%
+    kv-store-grpc                      2/4 cost - 8.9% / - 8.8%  wall - 6.4% / - 6.4%
+    password-recovery                  2/4 cost -10.6% / - 8.5%  wall -11.6% / - 9.4%
+    merge-diff-arc-agi-task            3/4 cost - 8.5% / - 6.7%  wall - 4.5% / - 4.5%
+    dna-assembly                       4/4 cost -25.9% / - 6.7%  wall -23.2% / - 3.0%
+    rstan-to-pystan                    3/4 cost -17.9% / - 6.7%  wall - 1.7% / - 0.7%
+    polyglot-rust-c                    2/4 cost -13.7% / - 6.4%  wall - 6.6% / - 5.7%
+    torch-pipeline-parallelism         2/4 cost - 8.0% / - 5.9%  wall - 8.4% / - 8.4%
+    raman-fitting                      4/4 cost -12.2% / - 5.9%  wall - 9.9% / - 9.4%
+    overfull-hbox                      2/4 cost - 8.8% / - 5.7%  wall - 8.7% / - 5.2%
+    feal-differential-cryptanalysis    1/4 cost - 4.9% / - 4.9%  wall - 0.5% / - 0.5%
+    crack-7z-hash                      3/4 cost -13.2% / - 4.1%  wall - 2.1% / - 2.1%
+    sqlite-db-truncate                 4/4 cost - 6.1% / - 3.7%  wall - 9.8% / - 9.5%
+    build-pov-ray                      2/4 cost - 6.6% / - 3.0%  wall - 1.6% / - 1.6%
+    dna-insert                         4/4 cost -11.8% / - 2.7%  wall - 4.9% / - 3.4%
+    sqlite-with-gcov                   1/4 cost - 2.8% / - 2.4%  wall - 0.6% / - 0.6%
+    build-pmars                        1/4 cost - 3.6% / - 2.3%  wall - 1.4% / - 1.4%
+    gpt2-codegolf                      3/4 cost - 2.1% / - 2.1%  wall - 1.9% / - 1.9%
+    feal-linear-cryptanalysis          1/4 cost - 8.9% / - 2.0%  wall -32.4% / - 8.2%
+    path-tracing-reverse               4/4 cost - 3.0% / - 1.9%  wall - 4.1% / - 1.9%
+    financial-document-processor       4/4 cost - 1.2% / - 1.2%  wall - 3.7% / - 3.7%
+    adaptive-rejection-sampler         1/4 cost - 5.4% / - 1.0%  wall - 0.4% / - 0.3%
+    path-tracing                       2/4 cost - 0.7% / - 0.7%  wall - 0.9% / - 0.9%
+    make-mips-interpreter              3/4 cost - 0.6% / - 0.6%  wall - 0.0% / - 0.0%
+    vulnerable-secret                  1/4 cost - 0.7% / - 0.6%  wall - 1.2% / - 1.0%
+    install-windows-3.11               2/4 cost - 0.8% / - 0.5%  wall - 1.1% / - 0.2%
+    extract-moves-from-video           1/4 cost - 0.1% / - 0.1%  wall - 0.0% / - 0.0%
+## nycode --no-modules list python3,python,pip,pip3,node,git,gcc,cc,g++,make,curl,file,xxd,unzip,ps,pgrep,pkill,strings,sqlite3,bc
+arm nycode: {'turns': 2582, 'runs': 324, 'runs hit': 75}; turns in which every call failed only for something missing: {'first bash turn, new and in the lists': 33, 'later, new and in the lists': 53, 'first bash turn, new, not in the lists': 31, 'later, new, not in the lists': 41, 'already reported': 1}
+  named: python3 42, file 12, xxd 11, python 9, pip 6, sqlite3 3, pgrep 3, strings 3, make 2, gcc 2, git 1, unzip 1, ps 1
+  not in the lists: py:numpy 11, py:pandas 9, py:matplotlib 4, py:PIL 4, py:toml 4, py:torch 4, coqc 4, ocaml 4, ffprobe 4, 7z 4, py:huggingface_hub 3, py:lxml 3, py:mobile_sam 3, R 3
+upper: cost(F)     US$ 0.77 of 27.82 (2.8%); per-task geometric mean cost x0.9523 wall x0.9575
+lower: min(F, N)   US$ 0.36 of 27.82 (1.3%); per-task geometric mean cost x0.9759 wall x0.9793
+31 tasks hit: cost x0.8800 (upper) x0.9382 (lower); wall x0.8927 x0.9467
+    polyglot-c-py                      4/4 cost -37.9% / -31.2%  wall -30.9% / -23.7%
+    regex-log                          4/4 cost -49.0% / -27.5%  wall -46.6% / -19.0%
+    write-compressor                   4/4 cost -45.5% / -15.0%  wall -40.9% / - 6.2%
+    sparql-university                  2/4 cost -21.8% / -11.9%  wall -22.7% / -15.9%
+    torch-tensor-parallelism           3/4 cost -15.2% / - 8.8%  wall -15.0% / - 8.3%
+    kv-store-grpc                      2/4 cost - 8.9% / - 8.8%  wall - 6.4% / - 6.4%
+    password-recovery                  2/4 cost -10.6% / - 8.5%  wall -11.6% / - 9.4%
+    merge-diff-arc-agi-task            3/4 cost - 8.5% / - 6.7%  wall - 4.5% / - 4.5%
+    dna-assembly                       4/4 cost -25.9% / - 6.7%  wall -23.2% / - 3.0%
+    polyglot-rust-c                    2/4 cost -13.7% / - 6.4%  wall - 6.6% / - 5.7%
+    torch-pipeline-parallelism         2/4 cost - 8.0% / - 5.9%  wall - 8.4% / - 8.4%
+    bn-fit-modify                      2/4 cost - 7.2% / - 5.9%  wall - 7.6% / - 6.3%
+    overfull-hbox                      2/4 cost - 8.8% / - 5.7%  wall - 8.7% / - 5.2%
+    crack-7z-hash                      3/4 cost -13.2% / - 4.1%  wall - 2.1% / - 2.1%
+    sqlite-db-truncate                 4/4 cost - 6.1% / - 3.7%  wall - 9.8% / - 9.5%
+    build-pov-ray                      2/4 cost - 6.6% / - 3.0%  wall - 1.6% / - 1.6%
+    dna-insert                         4/4 cost -11.8% / - 2.7%  wall - 4.9% / - 3.4%
+    rstan-to-pystan                    2/4 cost - 7.7% / - 2.6%  wall - 0.7% / - 0.1%
+    sqlite-with-gcov                   1/4 cost - 2.8% / - 2.4%  wall - 0.6% / - 0.6%
+    build-pmars                        1/4 cost - 3.6% / - 2.3%  wall - 1.4% / - 1.4%
+    gpt2-codegolf                      3/4 cost - 2.1% / - 2.1%  wall - 1.9% / - 1.9%
+    feal-linear-cryptanalysis          1/4 cost - 8.9% / - 2.0%  wall -32.4% / - 8.2%
+    path-tracing-reverse               4/4 cost - 3.0% / - 1.9%  wall - 4.1% / - 1.9%
+    pytorch-model-cli                  1/4 cost - 1.7% / - 1.6%  wall - 0.7% / - 0.7%
+    financial-document-processor       4/4 cost - 1.2% / - 1.2%  wall - 3.7% / - 3.7%
+    adaptive-rejection-sampler         1/4 cost - 5.4% / - 1.0%  wall - 0.4% / - 0.3%
+    raman-fitting                      1/4 cost - 0.6% / - 0.6%  wall - 0.8% / - 0.8%
+    make-mips-interpreter              3/4 cost - 0.6% / - 0.6%  wall - 0.0% / - 0.0%
+    vulnerable-secret                  1/4 cost - 0.7% / - 0.6%  wall - 1.2% / - 1.0%
+    install-windows-3.11               2/4 cost - 0.8% / - 0.5%  wall - 1.1% / - 0.2%
+    extract-moves-from-video           1/4 cost - 0.1% / - 0.1%  wall - 0.0% / - 0.0%
+## pi-vanilla
+arm pi-vanilla: {'turns': 2413, 'runs': 324, 'runs hit': 82}; turns in which every call failed only for something missing: {'first bash turn, new and in the lists': 33, 'later, new and in the lists': 70, 'first bash turn, new, not in the lists': 28, 'later, new, not in the lists': 23, 'already reported': 1}
+  named: python3 38, python 11, file 10, py:numpy 9, xxd 8, py:pandas 7, pip 5, py:PIL 5, sqlite3 4, py:torch 4, py:matplotlib 3, py:scipy 3, pgrep 2, strings 2, unzip 1, gcc 1, bc 1
+  not in the lists: py:huggingface_hub 4, py:toml 4, ss 4, py:lxml 4, py:html5lib 4, ocaml 4, coqc 4, ffprobe 4, 7z 4, fdisk 3, py:kv 2, py:mobile_sam 2, py:cryptography 2, pdftotext 2
+upper: cost(F)     US$ 0.87 of 26.71 (3.3%); per-task geometric mean cost x0.9394 wall x0.9437
+lower: min(F, N)   US$ 0.48 of 26.71 (1.8%); per-task geometric mean cost x0.9688 wall x0.9733
+29 tasks hit: cost x0.8398 (upper) x0.9153 (lower); wall x0.8507 x0.9273
+    regex-log                          4/4 cost -57.3% / -36.4%  wall -59.0% / -28.4%
+    write-compressor                   4/4 cost -53.0% / -31.6%  wall -57.6% / -24.6%
+    polyglot-c-py                      4/4 cost -51.7% / -22.2%  wall -43.6% / -16.9%
+    bn-fit-modify                      4/4 cost -24.6% / -21.3%  wall -27.6% / -26.6%
+    torch-pipeline-parallelism         4/4 cost -23.1% / -15.0%  wall -25.0% / -16.3%
+    rstan-to-pystan                    4/4 cost -31.2% / -13.5%  wall - 3.2% / - 1.8%
+    sparql-university                  2/4 cost -19.9% / - 9.0%  wall -20.9% / -10.2%
+    pytorch-model-cli                  4/4 cost - 8.7% / - 8.7%  wall -21.9% / - 4.0%
+    gcode-to-text                      3/4 cost - 9.0% / - 7.6%  wall - 9.3% / - 9.2%
+    vulnerable-secret                  1/4 cost -13.9% / - 7.2%  wall - 9.0% / - 5.5%
+    feal-linear-cryptanalysis          1/4 cost - 6.2% / - 6.2%  wall -20.1% / - 0.0%
+    cobol-modernization                2/4 cost -15.7% / - 6.0%  wall - 9.8% / - 8.3%
+    sqlite-db-truncate                 4/4 cost - 8.3% / - 5.2%  wall -15.6% / -15.3%
+    merge-diff-arc-agi-task            2/4 cost - 7.6% / - 4.4%  wall - 3.4% / - 1.9%
+    dna-assembly                       3/4 cost -16.6% / - 4.4%  wall -14.5% / - 2.7%
+    dna-insert                         4/4 cost -21.9% / - 4.2%  wall - 8.0% / - 4.8%
+    largest-eigenval                   3/4 cost - 3.6% / - 3.6%  wall - 2.3% / - 2.3%
+    password-recovery                  3/4 cost - 5.9% / - 3.5%  wall - 7.4% / - 4.9%
+    path-tracing                       3/4 cost - 4.7% / - 3.3%  wall - 0.2% / - 0.1%
+    sqlite-with-gcov                   1/4 cost - 3.0% / - 3.0%  wall - 0.6% / - 0.6%
+    kv-store-grpc                      1/4 cost - 3.0% / - 3.0%  wall - 2.2% / - 2.2%
+    raman-fitting                      4/4 cost - 3.5% / - 2.6%  wall - 4.4% / - 4.4%
+    overfull-hbox                      2/4 cost - 4.5% / - 2.1%  wall - 2.0% / - 1.4%
+    financial-document-processor       4/4 cost - 2.7% / - 1.7%  wall - 5.2% / - 4.1%
+    extract-moves-from-video           4/4 cost - 1.9% / - 1.7%  wall - 0.1% / - 0.1%
+    build-pov-ray                      1/4 cost - 1.3% / - 1.3%  wall - 0.8% / - 0.8%
+    adaptive-rejection-sampler         1/4 cost - 6.1% / - 1.1%  wall - 0.5% / - 0.3%
+    path-tracing-reverse               4/4 cost - 0.6% / - 0.6%  wall - 1.3% / - 1.3%
+    gpt2-codegolf                      1/4 cost - 0.5% / - 0.5%  wall - 0.3% / - 0.3%

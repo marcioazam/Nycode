@@ -1,0 +1,56 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): which programs count the host's 24 CPUs on their own and use them, in the
+stored Nycode runs. Two signs in a bash output line of at most 400 characters: "-j23"/"-j24"/"-j 24" (also --jobs), or a number
+23/24 next to a word for parallel units (workers, jobs, threads, processes, cores, cpus). A line that only repeats `nproc` output
+(the bare number) is not counted. Counts by task and the pass rate of runs with and without the sign.
+Usage: host-count.py <calls.jsonl> [--show TASK] [--max N]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--show")
+ap.add_argument("--max", type=int, default=12)
+a = ap.parse_args()
+SIGNS = {
+    "-jN": re.compile(r"(?:-j|--jobs[= ]|--parallel[= ])\s*2[34]\b"),
+    "N units": re.compile(r"\b2[34]\s+(?:worker|job|thread|process|core|cpu|parallel)s?\b", re.I),
+    "units: N": re.compile(r"\b(?:workers?|jobs|threads?|n_jobs|num_threads|processes|cores|cpus?|cpu_count|CPU\(s\)|omp_get_max_threads)\s*(?:\(\))?\s*[:=]\s*2[34]\b", re.I),
+}
+runs: dict[int, dict] = {}
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": int(c["ok"]), "s": Counter(), "ex": []})
+    if c["name"] != "bash":
+        continue
+    for ln in (c["out"] or "").split("\n"):
+        if len(ln) > 400:
+            continue
+        for k, rx in SIGNS.items():
+            if rx.search(ln):
+                r["s"][k] += 1
+                if len(r["ex"]) < 2:
+                    r["ex"].append(ln.strip()[:150])
+by = defaultdict(list)
+for r in runs.values():
+    by[r["task"]].append(r)
+print("runs", len(runs), "with a sign", sum(bool(r["s"]) for r in runs.values()))
+num = den = 0.0
+for t in sorted(by):
+    xs = by[t]
+    s = [r for r in xs if r["s"]]
+    rest = [r for r in xs if not r["s"]]
+    if not s:
+        continue
+    if rest:
+        w = len(s) * len(rest) / len(xs)
+        num += w * (sum(r["ok"] for r in s) / len(s) - sum(r["ok"] for r in rest) / len(rest))
+        den += w
+    kinds = Counter(k for r in s for k in r["s"])
+    print(f"{t:36} with {sum(r['ok'] for r in s)}/{len(s)}  rest {sum(r['ok'] for r in rest)}/{len(rest)}  {dict(kinds)}")
+    if a.show in (t, "all"):
+        for r in s[: a.max]:
+            print("    ", r["ok"], r["ex"])
+print("within-task difference (sign minus rest):", round(num / den, 3) if den else None)

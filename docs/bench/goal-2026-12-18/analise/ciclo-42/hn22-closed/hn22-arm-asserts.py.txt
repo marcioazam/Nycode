@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B: static asserts on a PR-head checkout (cwd = the repository root), shared by
+ab-hn22-checkout.sh and ab-hn22-run.sh (hn22-ab-prereg.md, "Desenho"). hn22-control-arm.py adds the control arm, the passthrough of the
+variable to the container and the staging of the arm; the A/B measures nothing else, so a checkout without them would run
+the treatment twice. Asserts: arm `nycode-verify-after` of bench/arms.toml equals `nycode` in bin, runner, version, effort
+and stage_prefix, has env == {NYCODE_AB_OLD_VERIFY = "1"} and no key beyond the arm schema; `nycode` has no env; the
+variable is in `_ARM_ENV` of bench/harbor/nycode_agent.py; the arm is in `STAGED_ARMS` of bench/stage/__init__.py.
+Prints `arm asserts ok` (exit 0); an assertion failure prints its reason on stderr (exit 1).
+Usage: cd <checkout> && hn22-arm-asserts.py"""
+
+import ast
+import sys
+import tomllib
+from pathlib import Path
+
+BASE, ARM, VAR = "nycode", "nycode-verify-after", "NYCODE_AB_OLD_VERIFY"
+KEYS = ("bin", "runner", "version", "effort", "stage_prefix")
+
+
+def module_tuple(path: Path, name: str) -> tuple:
+    """The literal tuple assigned to `name` at the top level of `path`."""
+    for n in ast.parse(path.read_text()).body:
+        if isinstance(n, ast.Assign) and any(
+            getattr(t, "id", None) == name for t in n.targets
+        ):
+            return ast.literal_eval(n.value)
+    raise AssertionError(f"{path} has no top-level {name}")
+
+
+def check(root: Path) -> None:
+    cfg = tomllib.loads((root / "bench/arms.toml").read_text())
+    assert ARM in cfg, f"bench/arms.toml has no arm {ARM}: this is not the PR head"
+    base, off = cfg[BASE], cfg[ARM]
+    assert "env" not in base, f"the treatment arm {BASE} has an env: {base['env']}"
+    for key in KEYS:
+        assert key in base and off.get(key) == base[key], (
+            f"arm {ARM} differs from {BASE} in {key}: {off.get(key)!r} vs {base.get(key)!r}"
+        )
+    assert off.get("env") == {VAR: "1"}, f"arm {ARM} env is {off.get('env')!r}"
+    assert set(off) <= {*KEYS, "profile", "env"}, (
+        f"extra keys in arm {ARM}: {sorted(off)}"
+    )
+    agent, stage = (
+        root / "bench/harbor/nycode_agent.py",
+        root / "bench/stage/__init__.py",
+    )
+    assert VAR in module_tuple(agent, "_ARM_ENV"), (
+        f"{VAR} is not in _ARM_ENV of {agent}"
+    )
+    assert ARM in module_tuple(stage, "STAGED_ARMS"), (
+        f"{ARM} is not in STAGED_ARMS of {stage}"
+    )
+
+
+def main() -> int:
+    try:
+        check(Path.cwd())
+    except (AssertionError, OSError, ValueError, SyntaxError) as e:
+        print(f"arm asserts failed: {e}", file=sys.stderr)
+        return 1
+    print("arm asserts ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

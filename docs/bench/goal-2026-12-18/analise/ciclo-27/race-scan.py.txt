@@ -1,0 +1,152 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): the tool calls that one assistant message sends together, and the race between
+them. Nycode and Pi start all of them at once, so a `read` can run before the `bash` of the same message that writes the file.
+For each arm of round (i) TB: composition of the messages with 2+ calls; `read` calls placed after a `bash` of the same message,
+split in: missing (ENOENT), stale (the bash writes the file, and the file was already read or written before: the read may return
+the old content), other; what the next message does. Paths and counts only, no trajectory text.
+Usage: race-scan.py <round (i) TB dir> [--arm nycode] [--show]"""
+
+import argparse
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--show", action="store_true")
+a = ap.parse_args()
+
+
+def text(c: object) -> str:
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))  # type: ignore[union-attr]
+
+
+def steps(trial: Path) -> list[list[dict]]:
+    """Each assistant message with tool calls: a list of {name, args, err, out, ms}."""
+    out: list[list[dict]] = []
+    if a.arm.startswith("cc"):
+        by_msg: dict[str, list[dict]] = {}
+        order: list[str] = []
+        calls: dict[str, dict] = {}
+        for line in (trial / "agent/claude-code.txt").open(encoding="utf-8", errors="replace"):
+            if '"tool_use"' not in line and '"tool_result"' not in line:
+                continue
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            m = r.get("message") or {}
+            for b in m.get("content") or []:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    c = {"name": str(b.get("name")).lower(), "args": b.get("input") or {}, "err": False, "out": "", "ms": 0.0}
+                    calls[b["id"]] = c
+                    mid = str(m.get("id"))
+                    if mid not in by_msg:
+                        by_msg[mid] = []
+                        order.append(mid)
+                    by_msg[mid].append(c)
+                elif b.get("type") == "tool_result" and b.get("tool_use_id") in calls:
+                    c = calls[b["tool_use_id"]]
+                    c["err"] = bool(b.get("is_error"))
+                    c["out"] = text(b.get("content"))
+        return [by_msg[k] for k in order]
+    ms = messages(trial)
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    for m in ms:
+        if m.get("role") != "assistant":
+            continue
+        cs = []
+        for b in m.get("content") or []:
+            if isinstance(b, dict) and b.get("type") == "toolCall":
+                x = res.get(b.get("id")) or {}
+                cs.append(
+                    {"name": str(b.get("name")).lower(), "args": b.get("arguments") or {}, "err": bool(x.get("isError")), "out": text(x.get("content")), "ms": float(x.get("durationMs") or 0)}
+                )
+        if cs:
+            out.append(cs)
+    return out
+
+
+def path_of(c: dict) -> str:
+    return str(c["args"].get("path") or c["args"].get("file_path") or "")
+
+
+comp: Counter[str] = Counter()
+kind: Counter[str] = Counter()
+kind_task: dict[str, Counter[str]] = defaultdict(Counter)
+runs_kind: dict[str, set[str]] = defaultdict(set)
+after: dict[str, Counter[str]] = defaultdict(Counter)
+n_msgs = n_multi = n_runs = 0
+overlap = serial = longest = 0.0
+bb_runs = set()
+ok_by_run: dict[str, tuple[str, bool]] = {}
+rows = []
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    rid = Path(r["trial_dir"]).name
+    ok_by_run[rid] = (task, bool(r.get("passed")))
+    n_runs += 1
+    ss = steps(Path(r["trial_dir"]))
+    known: set[str] = set()  # basenames of files a read returned, or a bash command named, in earlier messages
+    for i, cs in enumerate(ss):
+        n_msgs += 1
+        if len(cs) > 1:
+            n_multi += 1
+            comp["+".join(c["name"] for c in cs) if len(cs) <= 3 else f"{len(cs)} calls: " + ",".join(sorted({c["name"] for c in cs}))] += 1
+            b = [c["ms"] for c in cs if c["name"] == "bash"]
+            if len(b) > 1:
+                bb_runs.add(rid)
+                serial += sum(b) / 1000
+                longest += max(b) / 1000
+            for j, c in enumerate(cs):
+                if c["name"] != "read":
+                    continue
+                before = [x for x in cs[:j] if x["name"] == "bash"]
+                if not before:
+                    continue
+                p = path_of(c)
+                base = os.path.basename(p)
+                named = any(base and base in str(x["args"].get("command") or "") for x in before)
+                if c["err"] and "ENOENT" in c["out"] or c["err"] and "does not exist" in c["out"]:
+                    k = "missing: the file did not exist yet"
+                elif named and base in known:
+                    k = "stale risk: the bash names the file, which existed before"
+                elif named:
+                    k = "the bash names the file, first use, read worked"
+                else:
+                    k = "the bash does not name the file"
+                kind[k] += 1
+                kind_task[k][task] += 1
+                runs_kind[k].add(rid)
+                nxt = ss[i + 1] if i + 1 < len(ss) else []
+                again = any(x["name"] == "read" and path_of(x) == p for x in nxt)
+                after[k]["next message reads the same file again" if again else "next message does not"] += 1
+                if a.show:
+                    rows.append((task, rid[-7:], i, k[:7], base, "again" if again else "", "err" if c["err"] else "", f"{before[-1]['ms']/1000:.1f}s", f"{c['ms']:.0f}ms"))
+        for c in cs:
+            if c["name"] == "read" and not c["err"]:
+                known.add(os.path.basename(path_of(c)))
+            elif c["name"] == "bash":
+                known.update(os.path.basename(x) for x in re.findall(r"[\w./-]+\.(?:png|jpg|jpeg|bmp|gif|ppm|txt|md|py|c|h|js|json|log|csv|sh|s|tex|html|out)\b", str(c["args"].get("command") or "")))
+print(f"arm {a.arm}: {n_runs} runs, {n_msgs} messages with tool calls, {n_multi} with 2 or more ({100*n_multi/n_msgs:.1f}%)")
+for k, n in comp.most_common(16):
+    print(f"  {n:4d}  {k}")
+print(f"messages with 2+ bash calls: in {len(bb_runs)} runs; sum of their bash times {serial:.0f} s, longest of each message {longest:.0f} s, so running them one after the other would add at most {serial-longest:.0f} s over {n_runs} runs")
+print("read calls after a bash of the same message:")
+for k, n in kind.most_common():
+    ok = [ok_by_run[r][1] for r in runs_kind[k]]
+    print(f"  {n:4d} in {len(runs_kind[k])} runs ({sum(ok)} passed)  {k}; {dict(after[k])}")
+    print("        ", dict(kind_task[k].most_common(12)))
+for x in rows:
+    print("  ", *x)

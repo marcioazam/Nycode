@@ -1,0 +1,20 @@
+== pooled rows: extract-elf 16/16 (0.029), gpt2-codegolf 13/16 (0.206), pypi-server 16/16 (0.029), vulnerable-secret 14/16 (0.147), write-compressor 16/16 (0.029)
+k16 V4: false veto 0.155; one task at 0.5: 0.632 to 0.847; one task at 0.7: 0.287 to 0.584
+k16 V5: false veto 0.096; one task at 0.5: 0.525 to 0.780; one task at 0.7: 0.200 to 0.481
+k16 V6: false veto 0.055; one task at 0.5: 0.416 to 0.698; one task at 0.7: 0.130 to 0.379
+k20 V4: false veto 0.182; one task at 0.5: 0.722 to 0.911; one task at 0.7: 0.342 to 0.671
+k20 V5: false veto 0.122; one task at 0.5: 0.634 to 0.868; one task at 0.7: 0.255 to 0.583
+k20 V6: false veto 0.077; one task at 0.5: 0.539 to 0.813; one task at 0.7: 0.181 to 0.491
+k24 V4: false veto 0.204; one task at 0.5: 0.788 to 0.947; one task at 0.7: 0.388 to 0.737
+k24 V5: false veto 0.143; one task at 0.5: 0.718 to 0.921; one task at 0.7: 0.304 to 0.663
+k24 V6: false veto 0.097; one task at 0.5: 0.638 to 0.885; one task at 0.7: 0.228 to 0.583
+== all stored runs: extract-elf 42/42 (0.012), gpt2-codegolf 37/42 (0.128), pypi-server 42/42 (0.012), vulnerable-secret 70/70 (0.007), write-compressor 42/42 (0.012)
+k16 V4: false veto 0.055; one task at 0.5: 0.823 to 0.931; one task at 0.7: 0.383 to 0.660
+k16 V5: false veto 0.021; one task at 0.5: 0.711 to 0.875; one task at 0.7: 0.244 to 0.523
+k16 V6: false veto 0.007; one task at 0.5: 0.572 to 0.791; one task at 0.7: 0.138 to 0.384
+k20 V4: false veto 0.077; one task at 0.5: 0.907 to 0.973; one task at 0.7: 0.492 to 0.770
+k20 V5: false veto 0.034; one task at 0.5: 0.839 to 0.948; one task at 0.7: 0.354 to 0.663
+k20 V6: false veto 0.013; one task at 0.5: 0.745 to 0.907; one task at 0.7: 0.233 to 0.542
+k24 V4: false veto 0.096; one task at 0.5: 0.951 to 0.989; one task at 0.7: 0.581 to 0.845
+k24 V5: false veto 0.047; one task at 0.5: 0.912 to 0.979; one task at 0.7: 0.452 to 0.765
+k24 V6: false veto 0.021; one task at 0.5: 0.854 to 0.960; one task at 0.7: 0.329 to 0.668

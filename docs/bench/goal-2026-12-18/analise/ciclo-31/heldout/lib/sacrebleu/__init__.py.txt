@@ -1,0 +1,76 @@
+"""BLEU scores that can be compared and reproduced."""
+
+import math
+import re
+from collections import Counter
+
+__version__ = "3.0.0"
+
+_CJK = re.compile(r"([\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef\u3000-\u303f])")
+
+
+def _tokenize_13a(line):
+    line = re.sub(r"([\{-\~\[-\` -\&\(-\+\:-\@\/])", r" \1 ", line)
+    line = re.sub(r"([^0-9])([\.,])", r"\1 \2 ", line)
+    line = re.sub(r"([\.,])([^0-9])", r" \1 \2", line)
+    return line.split()
+
+
+_TOKENIZERS = {
+    "none": str.split,
+    "13a": _tokenize_13a,
+    "zh": lambda line: _tokenize_13a(_CJK.sub(r" \1 ", line)),
+    "char": lambda line: [c for c in line if not c.isspace()],
+}
+
+
+class BLEUScore:
+    """A BLEU score: ``score`` (0 to 100), ``precisions``, ``bp``, ``sys_len`` and ``ref_len``."""
+
+    def __init__(self, run_id, score, precisions, bp, sys_len, ref_len):
+        self.run_id, self.score, self.precisions = run_id, score, precisions
+        self.bp, self.sys_len, self.ref_len = bp, sys_len, ref_len
+
+    def __repr__(self):
+        parts = "/".join(f"{p:.1f}" for p in self.precisions)
+        return f"BLEU[{self.run_id}] = {self.score:.2f} {parts} (BP = {self.bp:.3f} hyp_len = {self.sys_len} ref_len = {self.ref_len})"
+
+
+def corpus_bleu(hypotheses, references, *, run_id, tokenize="13a", lowercase=False):
+    """Corpus BLEU of system outputs against one or more sets of references.
+
+    :param hypotheses: list of system outputs, one string per segment.
+    :param references: list of reference sets, each with one string per segment.
+    :param run_id: identifier of the run, printed in the result.
+    :param tokenize: how lines are split into words: ``"13a"`` (default) for languages written with spaces, ``"zh"`` for Chinese,
+        ``"char"`` for other languages written without spaces, ``"none"`` for text that is already tokenized.
+    :param lowercase: compare in lower case.
+    :return: a ``BLEUScore``.
+    """
+    split = _TOKENIZERS[tokenize]
+    fix = str.lower if lowercase else str
+    correct, total, sys_len, ref_len = [0] * 4, [0] * 4, 0, 0
+    for i, hyp in enumerate(hypotheses):
+        out = split(fix(hyp.strip()))
+        refs = [split(fix(r[i].strip())) for r in references]
+        sys_len += len(out)
+        ref_len += min((len(r) for r in refs), key=lambda n: (abs(n - len(out)), n))
+        for n in range(1, 5):
+            grams = Counter(tuple(out[j : j + n]) for j in range(len(out) - n + 1))
+            best = Counter()
+            for r in refs:
+                best |= Counter(tuple(r[j : j + n]) for j in range(len(r) - n + 1))
+            correct[n - 1] += sum((grams & best).values())
+            total[n - 1] += max(0, len(out) - n + 1)
+    smooth, precisions = 1.0, []
+    for c, t in zip(correct, total):
+        if t == 0:
+            precisions.append(0.0)
+        elif c == 0:
+            smooth *= 2
+            precisions.append(100.0 / (smooth * t))
+        else:
+            precisions.append(100.0 * c / t)
+    bp = 1.0 if sys_len >= ref_len else math.exp(1 - ref_len / max(1, sys_len))
+    score = bp * math.exp(sum(math.log(p) for p in precisions) / 4) if all(precisions) else 0.0
+    return BLEUScore(run_id, score, precisions, bp, sys_len, ref_len)

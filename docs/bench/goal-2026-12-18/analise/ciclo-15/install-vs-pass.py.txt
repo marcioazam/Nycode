@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Cycle 16 (read-only): do toolchain installs line up with Nycode failures? Per round (i) TB task where any Nycode
+run spent time in apt/pip installs naming a compiler (trial_info of wall-power-cf.py): Nycode runs with the install,
+seconds, Nycode/CC/Pi passes, Nycode agent timeouts (error text), and pass rate of Nycode runs with vs without it.
+Usage: install-vs-pass.py <wall-power-cf.py> <round (i) TB dir>"""
+
+import importlib.util
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("wpcf", sys.argv[1])
+assert spec is not None and spec.loader is not None
+wp = importlib.util.module_from_spec(spec)
+saved, sys.argv = sys.argv, [sys.argv[1]]
+spec.loader.exec_module(wp)
+sys.argv = saved
+
+
+def main() -> None:
+    tb = Path(sys.argv[2])
+    passes: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    ny: dict[str, list[tuple[float, bool, str]]] = defaultdict(list)
+    for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+        for line in open(tb / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            t = str(r["task_id"]).split("/")[-1]
+            passes[t][arm] += bool(r.get("passed"))
+            if arm == "nycode" and r.get("trial_dir"):
+                _, tc = wp.trial_info(Path(r["trial_dir"]), False)
+                ny[t].append((tc, bool(r.get("passed")), str(r.get("error") or "")[:40]))
+    w_pass = w_n = o_pass = o_n = 0
+    for t in sorted(ny):
+        runs = ny[t]
+        hit = [x for x in runs if x[0] > 0]
+        if not hit:
+            continue
+        for tc, p, _ in runs:
+            if tc > 0:
+                w_n, w_pass = w_n + 1, w_pass + p
+            else:
+                o_n, o_pass = o_n + 1, o_pass + p
+        errs = sorted({e for _, p, e in runs if not p and e})
+        print(f"{t:34} install runs {len(hit)}/{len(runs)} secs {sum(x[0] for x in hit):6.0f} "
+              f"pass ny {passes[t]['nycode']} cc {passes[t]['cc-vanilla']} pi {passes[t]['pi-vanilla']} "
+              f"fail-errs {errs}")  # fmt: skip
+    print(f"\nin these tasks: Nycode runs with install {w_pass}/{w_n} pass, without {o_pass}/{o_n}")
+
+
+if __name__ == "__main__":
+    main()

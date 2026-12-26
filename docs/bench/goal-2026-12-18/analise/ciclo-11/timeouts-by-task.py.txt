@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Cycle 11 scouting 2026-12-21 (read-only, exploratory): AgentTimeoutError rows per task and arm in a round dir,
+with each task's pass count per arm. Usage: timeouts-by-task.py <round dir>"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+root = Path(sys.argv[1]) / "arms"
+to = defaultdict(lambda: defaultdict(int))
+ok = defaultdict(lambda: defaultdict(int))
+for arm_dir in sorted(root.iterdir()):
+    for line in (arm_dir / "runs.jsonl").open():
+        r = json.loads(line)
+        task = str(r.get("task_id", "")).split("/")[-1]
+        ok[task][arm_dir.name] += bool(r.get("passed"))
+        to[task][arm_dir.name] += "AgentTimeoutError" in str(r.get("error") or "")
+arms = sorted(p.name for p in root.iterdir())
+print("task".ljust(34) + "  ".join(f"{a[:6]} to/pass" for a in arms))
+for task in sorted(t for t in to if any(to[t].values())):
+    print(task.ljust(34) + "  ".join(f"{to[task][a]:>9}/{ok[task][a]}" for a in arms))

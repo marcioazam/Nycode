@@ -1,0 +1,16 @@
+unset NYCODE_BASH_PIPE_CRASH
+__nycode_pipe() {
+	local s i=0 n=$#
+	[ -z "${__nycode_said-}" ] || return 0
+	while [ $((i += 1)) -lt $n ]; do
+		s=$(kill -l "$1" 2>/dev/null) || s=
+		case $1$s in 1[35]?ILL | 1[35]?TRAP | 1[35]?ABRT | 1[35]?BUS | 1[35]?FPE | 1[35]?KILL | 1[35]?SEGV | 1[35]?XCPU | 1[35]?XFSZ | 1[35]?SYS)
+			__nycode_said=1
+			echo "[pipeline: command $i of $n was killed by SIG$s (status $1); reported once per call]" >&2
+			return 0
+			;;
+		esac
+		shift
+	done
+}
+trap 'case "${PIPESTATUS[*]-}" in *1[35][2-9]?*) __nycode_pipe "${PIPESTATUS[@]}";; esac' DEBUG EXIT

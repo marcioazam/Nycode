@@ -1,0 +1,4 @@
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+int main(int c, char **v) { puts("line 1"); puts("done"); fflush(stdout); raise(c > 1 ? atoi(v[1]) : SIGSEGV); return 0; }

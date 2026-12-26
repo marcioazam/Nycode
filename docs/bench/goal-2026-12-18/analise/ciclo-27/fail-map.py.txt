@@ -1,0 +1,41 @@
+"""Cycle 27 (read-only, exploratory): for every task with failures in the stored Nycode TB 2.1 runs, the sets of verifier tests
+that failed, with counts. Names only (no message, no trajectory text).
+Usage: fail-map.py <calls.jsonl> [--min 2] [--skip task,task]"""
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--min", type=int, default=2)
+ap.add_argument("--skip", default="")
+a = ap.parse_args()
+skip = set(a.skip.split(","))
+runs: dict[int, dict] = {}
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    runs.setdefault(c["r"], {k: c[k] for k in ("task", "ok", "end", "trial")})
+total: Counter[str] = Counter()
+fails: Counter[str] = Counter()
+sets: dict[str, Counter[tuple[str, ...]]] = defaultdict(Counter)
+for r in runs.values():
+    total[r["task"]] += 1
+    if r["ok"]:
+        continue
+    fails[r["task"]] += 1
+    f = Path(r["trial"]) / "verifier/ctrf.json"
+    names: list[str] = []
+    if f.is_file():
+        data = json.loads(f.read_text(encoding="utf-8", errors="replace"))
+        names = [t["name"].split("::")[-1][:60] for t in data.get("results", {}).get("tests", []) if t.get("status") != "passed"]
+    if "answer" not in r["end"]:
+        names = ["(timeout) " + ",".join(names)[:80]]
+    sets[r["task"]][tuple(sorted(names))] += 1
+for t, n in fails.most_common():
+    if n < a.min or t in skip:
+        continue
+    print(f"{t} {n}/{total[t]}")
+    for s, k in sets[t].most_common(6):
+        print(f"    {k:3d}  {'; '.join(s)[:200] or '(no ctrf)'}")

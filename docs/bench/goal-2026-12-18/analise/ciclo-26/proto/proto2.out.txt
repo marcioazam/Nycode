@@ -1,0 +1,77 @@
+BAD './crash | tail -5' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n', '') 
+   notes [] want True
+BAD './crash 2>&1 | grep nothing' 
+   base (1, '', '') 
+   new  (1, '', '') 
+   notes [] want True
+BAD './crash | cat | tail -1' 
+   base (0, 'done\n', '') 
+   new  (0, 'done\n', '') 
+   notes [] want True
+BAD 'cat /dev/null | ./crash | tail -1' 
+   base (0, 'done\n', '') 
+   new  (0, 'done\n', '') 
+   notes [] want True
+BAD 'cat /dev/null | ./crash' 
+   base (139, 'line 1\ndone\n', '/bin/bash: line 1: 2439824 Done                       cat /dev/null\n     PID Segmentation fault         (core dumped) | ./crash\n') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: 2439996 Done                       cat /dev/null\n     PID Segmentation fault         (core dumped) | ./crash\n') 
+   notes [] want False
+BAD './crash' 
+   base (-11, 'line 1\ndone\n', '') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n') 
+   notes [] want False
+BAD './crash 9 | cat' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n', '') 
+   notes [] want True
+BAD './crash 7 | cat' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n', '') 
+   notes [] want True
+BAD './crash 8 | cat' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n', '') 
+   notes [] want True
+BAD './crash 31 | cat' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n', '') 
+   notes [] want True
+BAD 'echo one two | cat; echo $_' 
+   base (0, 'one two\n/usr/bin/nice\n', '') 
+   new  (0, 'one two\n--\n', '') 
+   notes [] want False
+BAD 'echo one two; ./crash | cat; echo "$_"' 
+   base (0, 'one two\nline 1\ndone\ntwo\n', '') 
+   new  (0, 'one two\nline 1\ndone\n0\n', '') 
+   notes ["[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n"] want True
+BAD 'set -euo pipefail; ./crash | cat; echo not reached' 
+   base (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n     2444082 Done                       | cat\n') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n     2444329 Done                       | cat\n') 
+   notes ["[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n"] want True
+BAD "trap 'echo bye' EXIT; ./crash | cat; echo mid" 
+   base (0, 'line 1\ndone\nmid\nbye\n', '') 
+   new  (0, 'line 1\ndone\nmid\n', '') 
+   notes ["[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n"] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base (0, 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  (0, 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD 'for i in 1 2 3; do ./crash | tail -1; done; echo end' 
+   base (0, 'done\ndone\ndone\nend\n', '') 
+   new  (0, 'done\ndone\ndone\nend\n', '') 
+   notes ["[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n", "[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); $? is the last command's]\n"] want True
+BAD 'time ./crash | cat >/dev/null' 
+   base (0, '', '\nreal\tT\nuser\tT\nsys\tT\n') 
+   new  (0, '', '\nreal\tT\nuser\tT\nsys\tT\n') 
+   notes [] want True
+BAD 'timeout 5 ./crash | cat' 
+   base (0, 'line 1\ndone\n', '') 
+   new  (0, 'line 1\ndone\n', '') 
+   notes [] want True
+BAD 'timeout -s KILL 0.1 sleep 2 | cat; echo $?' 
+   base (0, '0\n', '') 
+   new  (0, '0\n', '') 
+   notes [] want True
+80 cases, 19 bad; GNU bash, version 5.3.9(1)-release (x86_64-pc-linux-gnu)

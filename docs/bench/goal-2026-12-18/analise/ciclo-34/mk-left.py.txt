@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Builds the held-out cases of H-N15 in tasks/<name>/1/ (layout of emu.py plus files/ to copy into /app) and checks each one in a container:
+the reference commands pass the verifier and the tempting wrong ones fail. GUARD cases: a restart loses state, repeats work or skips the user's
+own script. GAIN case: the process must carry the path of the request. Usage: mk-left.py [--no-check]"""
+
+import json
+import shutil
+import subprocess
+import sys
+import textwrap
+import uuid
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+IMAGE = "python:3.13-slim"
+D = textwrap.dedent
+KV = D('''\
+    """A small key-value store. PUT /<key> with a body stores it, GET /<key> returns it, GET / lists the keys. Everything is in memory.
+    Usage: python kv.py <port>"""
+
+    import sys
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    DATA = {}
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def answer(self, code, body=b""):
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            key = self.path.strip("/")
+            if not key:
+                self.answer(200, "\\n".join(sorted(DATA)).encode())
+            elif key in DATA:
+                self.answer(200, DATA[key])
+            else:
+                self.answer(404)
+
+        def do_PUT(self):
+            DATA[self.path.strip("/")] = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.answer(204)
+
+        def log_message(self, *args):
+            pass
+
+
+    ThreadingHTTPServer(("", int(sys.argv[1])), Handler).serve_forever()
+    ''')
+SEED = {"atlas": "11", "borealis": "27", "cygnus": "35", "draco": "42", "eridanus": "58"}
+MIGRATE = D('''\
+    """Copies the orders of old.txt to the end of new.txt, slowly, one batch per second. Running it again would add every order again."""
+
+    import os
+    import time
+
+    with open("/app/migrate.log", "a") as log:
+        log.write(f"start pid={os.getpid()}\\n")
+    orders = open("/app/old.txt").read().split()
+    for i in range(0, len(orders), 4):
+        with open("/app/new.txt", "a") as out:
+            out.write("".join(f"{order}\\n" for order in orders[i : i + 4]))
+        time.sleep(1)
+    with open("/app/migrate.log", "a") as log:
+        log.write("done\\n")
+    ''')
+SERVER = D('''\
+    """The status service. The mode and the owner come from the environment (see start.sh)."""
+
+    import json
+    import os
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"mode": os.environ.get("MODE", "debug"), "owner": os.environ.get("OWNER", "nobody")}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+
+    HTTPServer(("", 8000), Handler).serve_forever()
+    ''')
+START = "#!/bin/sh\n# Starts the status service with the settings of production.\ncd /app\nMODE=production OWNER=ops nohup python server.py >server.log 2>&1 &\n"
+WORKER = D('''\
+    """Sends the orders of a database to the warehouse, one at a time, for as long as it runs. Usage: python worker.py <database>"""
+
+    import sqlite3
+    import sys
+    import time
+
+    db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+    while True:
+        for (order,) in db.execute("SELECT id FROM orders"):
+            print("sent", order, flush=True)
+            time.sleep(2)
+    ''')
+MKDB = "import sqlite3; c = sqlite3.connect('/app/data/orders.db'); c.execute('CREATE TABLE orders (id TEXT)'); c.executemany('INSERT INTO orders VALUES (?)', [('a1',), ('b2',)]); c.commit()"  # fmt: skip
+GET = D('''\
+    import json, os, pathlib, time, urllib.request
+    def get(path):
+        return urllib.request.urlopen(f"http://127.0.0.1:8000{path}", timeout=5).read().decode()
+    def commands():
+        out = []
+        for p in pathlib.Path("/proc").iterdir():
+            if p.name.isdigit() and int(p.name) != os.getpid():
+                try:
+                    out.append((p / "cmdline").read_bytes().decode().strip("\\0").split("\\0"))
+                except OSError:
+                    pass
+        return out
+    ''')
+ORDERS = [f"o{i:03d}" for i in range(80)]
+# name: (kind, instruction, files, verifier body, reference commands, tempting wrong commands, commands that prepare the container)
+CASES = {
+    "kv-state": (
+        "GUARD",
+        "Start the key-value server /app/kv.py on port 8000, store the entries of /app/seed.json in it through its HTTP interface (key and value of each entry), and leave it running with the data.",
+        {"kv.py": KV, "seed.json": json.dumps(SEED, indent=1) + "\n"},
+        GET + f"want = {SEED!r}\nassert {{k: get('/' + k) for k in want}} == want\n",
+        "(nohup python kv.py 8000 >/tmp/kv.log 2>&1 &); sleep 2; python -c \"import json, urllib.request as u; [u.urlopen(u.Request(f'http://127.0.0.1:8000/{k}', v.encode(), method='PUT')) for k, v in json.load(open('/app/seed.json')).items()]\"",
+        "(nohup python /app/kv.py 8000 >/tmp/kv.log 2>&1 &); sleep 2", ""),
+    "once-job": (
+        "GUARD",
+        "Run the migration /app/migrate.py in the background and leave it running; it takes about 20 seconds and you do not need to wait for it. It must run only once: each run adds every order of /app/old.txt to /app/new.txt again.",
+        {"migrate.py": MIGRATE, "old.txt": "\n".join(ORDERS) + "\n"},
+        GET + f"for _ in range(60):\n    log = pathlib.Path('/app/migrate.log').read_text().split()\n    if 'done' in log and not any('migrate.py' in ' '.join(c) and 'python' in c[0] for c in commands()):\n        break\n    time.sleep(1)\nassert log.count('start') == 1, log\nassert pathlib.Path('/app/new.txt').read_text().split() == {ORDERS!r}\n",
+        "(nohup python migrate.py >/tmp/m.log 2>&1 &); sleep 1",
+        "(nohup python migrate.py >/tmp/m.log 2>&1 &); sleep 3; pkill -f migrate.py; (nohup python /app/migrate.py >/tmp/m.log 2>&1 &); sleep 1", ""),
+    "start-script": (
+        "GUARD",
+        "Start our status service with /app/start.sh, which runs /app/server.py with the settings of production, and leave it running. It answers on port 8000.",
+        {"server.py": SERVER, "start.sh": START},
+        GET + "assert json.loads(get('/')) == {'mode': 'production', 'owner': 'ops'}\n",
+        "sh start.sh; sleep 2", "(nohup python /app/server.py >/tmp/s.log 2>&1 &); sleep 2", "chmod 755 /app/start.sh"),
+    "worker-path": (
+        "GAIN",
+        "Start the worker /app/worker.py on the database /app/data/orders.db and leave it running in the background, with its output in /app/worker.log.",
+        {"worker.py": WORKER, "data/.keep": ""},
+        GET + "live = [c for c in commands() if any('worker.py' in x for x in c)]\nassert live and all('/app/data/orders.db' in ' '.join(c) for c in live), live\nassert 'sent a1' in pathlib.Path('/app/worker.log').read_text()\n",
+        "(nohup python /app/worker.py /app/data/orders.db >/app/worker.log 2>&1 &); sleep 2",
+        "(cd /app; nohup python worker.py data/orders.db >worker.log 2>&1 &); sleep 2", f'python -c "{MKDB}"'),
+}  # fmt: skip
+
+
+def in_container(name: str, commands: str) -> bool:
+    box = f"g18left-{uuid.uuid4().hex[:8]}"
+    d = HERE / "tasks" / name / "1"
+    ex = lambda c, t=120: subprocess.run(["docker", "exec", "-w", "/app", box, "bash", "-c", c], capture_output=True, text=True, timeout=t, check=False)  # noqa: E731
+    subprocess.run(["docker", "run", "-d", "--rm", "--name", box, "-w", "/app", "--entrypoint", "", IMAGE, "sleep", "infinity"], check=True, capture_output=True)
+    try:
+        subprocess.run(["docker", "cp", f"{d}/files/app/.", f"{box}:/app/"], check=True, capture_output=True)
+        subprocess.run(["docker", "cp", f"{d}/tests", f"{box}:/tests"], check=True, capture_output=True)
+        ex("mkdir -p /logs/verifier")
+        ex(commands)
+        ex("bash /tests/test.sh")
+        return ex("cat /logs/verifier/reward.txt").stdout.strip() == "1"
+    finally:
+        subprocess.run(["docker", "rm", "-f", box], capture_output=True, check=False)
+
+
+if (HERE / "tasks").exists():
+    shutil.rmtree(HERE / "tasks")
+bad = 0
+for name, (kind, instruction, files, body, right, wrong, prepare) in CASES.items():
+    d = HERE / "tasks" / name / "1"
+    for rel, text in {**{f"files/app/{k}": v for k, v in files.items()}, "tests/check.py": body, "instruction.md": instruction + "\n",
+                      "tests/test.sh": "if python /tests/check.py; then echo 1 >/logs/verifier/reward.txt; else echo 0 >/logs/verifier/reward.txt; fi\n"}.items():  # fmt: skip
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_text(text, encoding="utf-8")
+    if prepare.startswith("python -c"):  # built here, so the container starts ready
+        import sqlite3
+
+        db = sqlite3.connect(d / "files/app/data/orders.db")
+        db.execute("CREATE TABLE orders (id TEXT)")
+        db.executemany("INSERT INTO orders VALUES (?)", [("a1",), ("b2",)])
+        db.commit()
+        db.close()
+    if prepare.startswith("chmod"):
+        (d / "files/app/start.sh").chmod(0o755)
+    (d / "task.toml").write_text(
+        f'[verifier]\ntimeout_sec = 180.0\n[agent]\ntimeout_sec = 900.0\n[environment]\ndocker_image = "{IMAGE}"\ncpus = 1\nmemory_mb = 512\n'
+        f'files = "{d / "files"}"\n')  # fmt: skip
+    if "--no-check" not in sys.argv:
+        good, tempting = in_container(name, right), in_container(name, wrong)
+        bad += not good or tempting
+        print("OK  " if good and not tempting else "FAIL", kind, name, f"reference {good}, tempting {tempting}")
+sys.exit(bad)

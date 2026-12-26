@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Cycle 12 scouting 2026-12-21 (read-only, exploratory, decides nothing): projected cost ratio of the H-N1 reminder
+on the round (i) internal suites, Nycode arm. Each `*.agent.out` (JSON event stream) gives the assistant message costs;
+a run that called a tool gets r x (cost of its last assistant message) as projected extra, r from the D2 screen
+(`reminder-cost-proj.py`: mean 2.38, median 1.80). Prints the ratio per group and overall, and the run count without a
+tool call (the reminder does not fire there). Usage: reminder-cost-int.py <round (i) internal dir> <r> [<r> ...]"""
+
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+root = Path(sys.argv[1]) / "nycode"
+rs = [float(x) for x in sys.argv[2:]]
+per = defaultdict(lambda: [0.0, 0.0, 0, 0])  # total cost, last-message cost sum (tool runs), runs, runs without tool
+for f in sorted(root.glob("*/artifacts/*.agent.out")):
+    costs, tool = [], False
+    for line in f.open(errors="replace"):
+        if '"type":"message_end"' not in line:
+            continue
+        try:
+            m = json.loads(line)["message"]
+        except (ValueError, KeyError):
+            continue
+        if m.get("role") != "assistant":
+            continue
+        costs.append(float(((m.get("usage") or {}).get("cost") or {}).get("total") or 0.0))
+        tool |= any(isinstance(c, dict) and c.get("type") == "toolCall" for c in m.get("content") or [])
+    if not costs:
+        continue
+    g = per[f.parent.parent.name]
+    g[0] += sum(costs)
+    g[2] += 1
+    if tool:
+        g[1] += costs[-1]
+    else:
+        g[3] += 1
+tot = [sum(v[i] for v in per.values()) for i in range(4)]
+for name, v in sorted(per.items()) + [("ALL", tot)]:
+    ratios = "  ".join(f"r {r:.2f}: {(v[0] + r * v[1]) / v[0]:.3f}" for r in rs)
+    print(f"{name:6} runs {v[2]:3} no-tool {v[3]:3} cost {v[0]:7.3f}  {ratios}")

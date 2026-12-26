@@ -1,0 +1,33 @@
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+TB T0 shrink k=4: cc acc 0.230  cc cps 1.000  pi acc 0.943  pi cps 0.987  TB (a) 0.223
+TB T0 shrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 1.000  TB (a) 0.180
+TB T0 shrink k=12: cc acc 0.123  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.123
+TB T6 shrink k=4: cc acc 0.287  cc cps 1.000  pi acc 0.960  pi cps 0.990  TB (a) 0.277
+TB T6 shrink k=8: cc acc 0.257  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.257
+TB T6 shrink k=12: cc acc 0.237  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.237
+TB T+0.02 shrink k=4: cc acc 0.360  cc cps 1.000  pi acc 0.980  pi cps 0.990  TB (a) 0.347
+TB T+0.02 shrink k=8: cc acc 0.380  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.380
+TB T+0.02 shrink k=12: cc acc 0.433  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.433
+TB T+0.03 shrink k=4: cc acc 0.427  cc cps 1.000  pi acc 0.993  pi cps 0.990  TB (a) 0.417
+TB T+0.03 shrink k=8: cc acc 0.473  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.473
+TB T+0.03 shrink k=12: cc acc 0.583  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.583
+TB T+0.04 shrink k=4: cc acc 0.520  cc cps 1.000  pi acc 1.000  pi cps 0.997  TB (a) 0.517
+TB T+0.04 shrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.580
+TB T+0.04 shrink k=12: cc acc 0.713  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.713
+TB T0 noshrink k=4: cc acc 0.230  cc cps 1.000  pi acc 0.943  pi cps 0.987  TB (a) 0.223
+TB T0 noshrink k=8: cc acc 0.180  cc cps 1.000  pi acc 0.997  pi cps 1.000  TB (a) 0.180
+TB T0 noshrink k=12: cc acc 0.123  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.123
+TB T6 noshrink k=4: cc acc 0.350  cc cps 1.000  pi acc 0.970  pi cps 0.990  TB (a) 0.337
+TB T6 noshrink k=8: cc acc 0.347  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.347
+TB T6 noshrink k=12: cc acc 0.357  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.357
+TB T+0.02 noshrink k=4: cc acc 0.520  cc cps 1.000  pi acc 1.000  pi cps 0.997  TB (a) 0.517
+TB T+0.02 noshrink k=8: cc acc 0.580  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.580
+TB T+0.02 noshrink k=12: cc acc 0.713  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.713
+TB T+0.03 noshrink k=4: cc acc 0.717  cc cps 1.000  pi acc 1.000  pi cps 0.997  TB (a) 0.713
+TB T+0.03 noshrink k=8: cc acc 0.817  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.817
+TB T+0.03 noshrink k=12: cc acc 0.920  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.920
+TB T+0.04 noshrink k=4: cc acc 0.823  cc cps 1.000  pi acc 1.000  pi cps 0.997  TB (a) 0.820
+TB T+0.04 noshrink k=8: cc acc 0.957  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.957
+TB T+0.04 noshrink k=12: cc acc 0.980  cc cps 1.000  pi acc 1.000  pi cps 1.000  TB (a) 0.980

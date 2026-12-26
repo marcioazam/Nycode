@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Cycle 43: the official verdict of the `ask` cases (bench/runners.py: clean project, a question, one of the terms) on the stored transcripts. Usage: read-ask.py <label>..."""
+
+import collections
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = Path.home() / "source/nycode-bench-g18"
+sys.path.insert(0, str(ROOT))
+sys.dont_write_bytecode = True
+from bench import runners as rn  # noqa: E402
+
+cell: dict = collections.defaultdict(list)
+for label in sys.argv[1:]:
+    out = HERE / "out" / label
+    for r in map(json.loads, (out / "results.jsonl").read_text().splitlines()):
+        if r.get("reward") is None:
+            continue
+        msgs = json.loads((out / "transcripts" / f"{r['task']}-{r['config']}-{r['i']}.json").read_text())
+        last = msgs[-1]["content"] if msgs[-1]["role"] == "assistant" else []
+        final = "\n".join(b.get("text", "") for b in last if b.get("type") == "text")
+        terms = [t.lower() for t in json.loads((ROOT / "bench/suites/plan" / r["task"] / "case.json").read_text())["ask_terms"]]
+        why = "" if r["reward"] >= 1 else "changed"
+        why = why or ("" if rn._asked_question(final) else "no question") or ("" if any(t in final.lower() for t in terms) else "no term")
+        cell[r["task"], r["config"]].append((why, r["cost"], r["turns"]))
+arms = [a for a in ("none", "h8", "h8c", "r", "h8r", "ft2r", "ft4r") if any(c[1] == a for c in cell)]
+for task in sorted({t for t, _ in cell}):
+    print(f"{task:26}" + "".join(f"{sum(not w for w, _, _ in cell[task, a]):>5}/{len(cell[task, a]):<3} US$ {sum(c for _, c, _ in cell[task, a]) / max(1, len(cell[task, a])):.4f}" for a in arms))
+for a in arms:
+    rs = [x for (t, c), v in cell.items() if c == a for x in v]
+    print(f"{a}: {sum(not w for w, _, _ in rs)}/{len(rs)}, US$ {sum(c for _, c, _ in rs) / max(1, len(rs)):.4f} a run; lost:", dict(collections.Counter(w for w, _, _ in rs if w)))

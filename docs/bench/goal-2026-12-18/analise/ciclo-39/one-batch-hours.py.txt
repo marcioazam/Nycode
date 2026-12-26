@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Cycle 39: hours of an A/B with the wait at the end of each repetition and with all trials in one batch, same order rule, 6 jobs. Durations of
+whole trials (setup + agent + verifier) from ../cycle27/ab-hours.py. Usage: one-batch-hours.py <suite.json>:<k> ..."""
+
+import heapq
+import importlib.util
+import json
+import random
+import statistics as st
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.argv, args = [sys.argv[0], "/dev/null:0:6"], sys.argv[1:]
+spec = importlib.util.spec_from_file_location("ab_hours", HERE.parent / "cycle27/ab-hours.py")
+src = Path(spec.origin).read_text().split("\ndef suite(")[0]
+ns: dict = {"__name__": "x"}
+exec(compile(src, spec.origin, "exec"), ns)
+dur = ns["dur"]
+rng = random.Random(7)
+
+
+def run(trials: list[str], jobs: int = 6) -> float:
+    ends = [0.0] * jobs
+    for t in trials:
+        heapq.heappush(ends, heapq.heappop(ends) + rng.choice(dur[t]))
+    return max(ends)
+
+
+for a in args:
+    path, k = a.rsplit(":", 1)
+    tasks = [str(t).split("/")[-1] for t in json.loads(Path(path).read_text())["tasks"]]
+    missing = [t for t in tasks if t not in dur]
+    if missing:
+        print(Path(path).name, "no durations for", missing)
+        tasks = [t for t in tasks if t in dur]
+    waits, one = [], []
+    for _ in range(300):
+        reps = [rng.sample(tasks * 2, 2 * len(tasks)) for _ in range(int(k))]
+        waits.append(sum(run(r) for r in reps) / 3600)
+        one.append(run([t for r in reps for t in r]) / 3600)
+    print(f"{Path(path).name:24} k {k:>2}: with the waits {st.median(waits):.2f} h, one batch {st.median(one):.2f} h, {st.median(waits) - st.median(one):.2f} h less")

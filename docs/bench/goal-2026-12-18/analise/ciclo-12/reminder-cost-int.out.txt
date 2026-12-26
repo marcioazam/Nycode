@@ -1,0 +1,6 @@
+s11    runs   6 no-tool   0 cost   0.126  r 2.38: 1.253  r 1.80: 1.191
+s4     runs  36 no-tool   2 cost   0.822  r 2.38: 1.672  r 1.80: 1.508
+s5     runs  30 no-tool   0 cost   0.983  r 2.38: 1.312  r 1.80: 1.236
+s8     runs  36 no-tool   0 cost   5.031  r 2.38: 1.232  r 1.80: 1.175
+s9     runs  18 no-tool   0 cost   0.541  r 2.38: 1.635  r 1.80: 1.480
+ALL    runs 126 no-tool   2 cost   7.503  r 2.38: 1.320  r 1.80: 1.242

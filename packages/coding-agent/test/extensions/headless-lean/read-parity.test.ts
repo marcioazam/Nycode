@@ -109,7 +109,7 @@ describe("rewriteReadSurface", () => {
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
 /** Runs headless-lean's `before_provider_request` on a payload in a hermetic agent dir holding `settings`. */
-function request(ctx: unknown, extraEnv: Record<string, string | undefined>, settings: object = {}): Payload {
+function request(ctx: object, extraEnv: Record<string, string | undefined>, settings: object = {}): Payload {
 	for (const [k, v] of Object.entries(extraEnv)) vi.stubEnv(k, v);
 	const dir = mkdtempSync(join(tmpdir(), "hlean-read-parity-"));
 	writeFileSync(join(dir, "settings.json"), JSON.stringify(settings));
@@ -121,10 +121,11 @@ function request(ctx: unknown, extraEnv: Record<string, string | undefined>, set
 		},
 	} as never);
 	const p = payload();
-	const out = handlers.before_provider_request?.({ payload: p }, ctx) ?? p;
+	const sessionManager = { getBranch: () => [] };
+	const out = handlers.before_provider_request?.({ payload: p }, { sessionManager, ...ctx }) ?? p;
 	return out as Payload;
 }
-const ANTHROPIC = { model: { api: "anthropic-messages" } };
+const ANTHROPIC = { cwd: "/w", model: { api: "anthropic-messages" } };
 const FULL = ["path", "offset", "limit", "pages", "allow_large"];
 const REDUCED = ["path", "offset", "limit"];
 const parityFile = (parity: boolean) => ({ harness: { headless: { parity } } });

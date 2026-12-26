@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Cycle 28 (read-only): in how many round (i) internal runs of Nycode the reminder would fire with a trigger of 6 and of 8 model messages
+(the bench counts them as `turns`). Usage: int-fires.py <round (i) internal dir>"""
+
+import json
+import sys
+from pathlib import Path
+
+turns = [json.loads(line).get("turns") or 0 for f in sorted((Path(sys.argv[1]) / "nycode").glob("*/runs.jsonl")) for line in f.open(encoding="utf-8")]
+print(f"{len(turns)} runs; " + "; ".join(f"{t} messages or more: {sum(n >= t for n in turns)}" for t in (6, 8)))

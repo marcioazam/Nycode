@@ -1,0 +1,10 @@
+out-arch-boundary-01       none US$ 0.0086, 3.3 msgs (n 6); h8r US$ 0.0095, 3.0 msgs (n 6); ratio 1.10
+out-diagnose-crossfile     none US$ 0.0101, 3.0 msgs (n 6); h8r US$ 0.0093, 3.0 msgs (n 6); ratio 0.92
+out-negative-trap          none US$ 0.0064, 2.8 msgs (n 6); h8r US$ 0.0072, 3.0 msgs (n 6); ratio 1.13
+out-perf-seed-01           none US$ 0.0063, 3.0 msgs (n 6); h8r US$ 0.0072, 3.0 msgs (n 6); ratio 1.15
+out-review-adjacent        none US$ 0.0115, 3.0 msgs (n 6); h8r US$ 0.0127, 3.0 msgs (n 6); ratio 1.11
+out-review-uncommitted     none US$ 0.0054, 3.0 msgs (n 6); h8r US$ 0.0071, 3.0 msgs (n 6); ratio 1.32
+out-ui-motion-fix          none US$ 0.0119, 3.5 msgs (n 6); h8r US$ 0.0135, 3.7 msgs (n 6); ratio 1.14
+out-ui-review              none US$ 0.0229, 2.0 msgs (n 6); h8r US$ 0.0258, 2.5 msgs (n 6); ratio 1.13
+cost: median ratio 1.127 (5th to 95th percentile 1.070 to 1.187), 1 of 8 over 1.25
+turns: median ratio 1.000 (5th to 95th percentile 1.000 to 1.000), 0 of 8 over 1.25

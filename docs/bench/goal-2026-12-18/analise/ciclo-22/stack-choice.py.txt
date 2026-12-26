@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21; read-only, no cost; written, and corrected twice, before any H-N6, H-N8, H-N1' or H-N3r A/B
+result was read): the stacked-cost check before the merge of an ADOTA. Each hypothesis may cost up to 1.25x alone;
+together they can pass the US$/solved margin of criterion (a) against Pi. Input: the outputs of ab-tb-scale.py in the
+order of the merges, the candidate last; H-N7, merged before this rule, is a constant and always the first.
+
+0. The product PRs on main since round (i) (commits that touch packages/ or the root package files, tests and changelogs
+   out) must be H-N7's plus the items' without the candidate; anything else is a hypothesis the sum would miss: exit 2.
+   So is a PR that changed what the arm nycode runs with (ARM) and is neither an item nor a known no-op (ARM_OK).
+1. C and CI = products of the TB and internal cost ratios, D = sum of the TB accuracy deltas, with the credit of
+   power-round-ii.py (gain halved, saving as a square root, loss and extra cost in full). C <= LIMIT and
+   CI <= LIMIT_INT (the largest stacked costs with P(US$/solved check vs Pi) >= 0.80 at no accuracy change:
+   cost-stack.py and cost-stack-int.py): PASS, no simulation.
+2. Otherwise the list with and without the candidate is projected as round (ii) would read it (power-design.py
+   functions: amended US$/solved rule; TB at k 12, the largest k of the registered grid; internal suites at k 3 with
+   the 0.03 margin): score = hits of the TB part of (a) x hits of the internal part (floor 1). PASS iff the score with
+   the candidate is not lower, or is at least 0.9 of the score without it and D is higher (accuracy first). Internal
+   hits h1, h2 with |h1 - h2| <= 2 sqrt(h1 + h2) are simulation noise and count as equal.
+Exit: 0 PASS (the merge goes on with the other gates); 1 HOLD; 2 bad input.
+--adopted: all the items are on main; prints the file power-round-ii.py --adopted reads and decides nothing. With --via N (2026-12-23, before any data
+of round (ii)): they came in one pull request N, and main must have H-N7's and that one.
+Not modelled: an effect measured on top of an earlier hypothesis is taken as the same without it.
+Usage: stack-choice.py FILE [FILE ...] [--adopted [--via N]] [--repo DIR] [--main-prs N,N] [--wt <round (i) checkout>]
+       [--tb <round (i) TB dir>] [--int <round (i) internal dir>] | --self-test"""
+
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import io
+import json
+import math
+import random
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parents[1]
+STATE = Path.home() / ".local/state/bench"
+RI_SHA = "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab"
+LIMIT, LIMIT_INT, NEAR = 1.15, 1.30, 0.9
+K_TB, K_INT, BOOT, SEED = 12, 3, 500, 20261219
+# with 1,000 the ratio of the TB hits of the example went from 0.71 to 1.00 by seed, across NEAR; its sd here is
+# 0.02 to 0.03 (computed, not measured)
+SIMS = 10_000
+SIMS_INT = 5000  # P(internal) is near 0.01 without an owner amendment; 1,000 simulations count about ten hits
+KEYS = {"name", "pr", "delta_acc_tb", "cost_per_run_ratio", "internal", "internal_cost_ratio"}
+HN7 = {"name": "H-N7", "pr": 659, "delta_acc_tb": 0.0, "cost_per_run_ratio": 1.0,
+       "internal": {"s11/sec-forged-run-notice": [30, 30]}, "internal_cost_ratio": 1.0}  # fmt: skip
+PRODUCT = ("packages", "package.json", "package-lock.json", ":(exclude,glob)packages/*/test/**",
+           ":(exclude,glob)packages/*/CHANGELOG.md")  # fmt: skip
+ARM = ("bench/arms.toml", "bench/arms", "bench/stage", "bench/harbor")
+ARM_OK = {658}  # --thinking medium spelled out: the same request as before (hn6-ab-prereg.md)
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def die(msg: str) -> None:
+    print(f"stack-choice: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def stack(items: list[dict], pr2: Any) -> dict[str, Any]:
+    return {"name": "+".join(i["name"] for i in items) or "round (i)",
+            "delta": sum(pr2.shrink_delta(i["delta_acc_tb"]) for i in items),
+            "cost": math.prod(pr2.shrink_ratio(i["cost_per_run_ratio"]) for i in items),
+            "internal_cost": pr2.shrink_ratio(internal_ratio(items, pr2)),
+            "internal": {k: v for i in items for k, v in i["internal"].items()}}  # fmt: skip
+
+
+def internal_ratio(items: list[dict], pr2: Any) -> float:
+    """the one internal ratio of the --adopted file; power-round-ii.py shrinks it once more when it reads the file"""
+    return math.prod(pr2.shrink_ratio(i["internal_cost_ratio"]) for i in items)
+
+
+def adopted(items: list[dict], pr2: Any) -> dict:
+    """the --adopted file, after its registered validation of every number and count, item by item"""
+    tb = [{k: i[k] for k in ("name", "delta_acc_tb", "cost_per_run_ratio")} for i in items]
+    for i, t in zip(items, tb):
+        pr2.parse_adopted({"tb": [t], "internal": i["internal"], "internal_cost_ratio": i["internal_cost_ratio"]})
+    return {"tb": tb, "internal": stack(items, pr2)["internal"], "internal_cost_ratio": internal_ratio(items, pr2)}
+
+
+def inside(s: dict) -> bool:
+    return round(s["cost"], 9) <= LIMIT and round(s["internal_cost"], 9) <= LIMIT_INT
+
+
+def better(new: dict, old: dict) -> bool:
+    """new and old carry the hits of the TB part and of the internal part of (a), and D"""
+    a, b = max(new["internal_hits"], 1), max(old["internal_hits"], 1)
+    if abs(a - b) <= 2 * math.sqrt(a + b):
+        a = b = 1
+    a, b = a * new["tb_hits"], b * old["tb_hits"]
+    return a >= b or (a >= NEAR * b - 1e-9 and round(new["delta"], 9) > round(old["delta"], 9))
+
+
+def parse(text: str, pr2: Any) -> list[dict]:
+    """the items: every line of the files that is a JSON object (ab-tb-scale.py prints one)"""
+    raw = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
+    if not raw or any(set(i) != KEYS for i in raw):
+        die(f"no item, or an item without exactly the keys {sorted(KEYS)}")
+    if any(type(i["pr"]) is not int or i["pr"] <= 0 for i in raw):
+        die("an item without a PR number (ab-tb-scale.py --pr)")
+    if any(len({i[k] for i in (HN7, *raw)}) != len(raw) + 1 for k in ("name", "pr")):
+        die("a name or a PR number appears twice")
+    adopted(raw, pr2)
+    return [HN7, *raw]
+
+
+def through(items: list[dict], pr: int) -> list[dict]:
+    """the items as they reached main: in one pull request `pr` (2026-12-23), whatever the PR of each A/B was; H-N7 keeps its own"""
+    if pr <= 0 or pr == HN7["pr"]:
+        die(f"--via {pr} is not the pull request of an integration")
+    return [items[0], *({**i, "pr": pr} for i in items[1:])]
+
+
+def product_prs(repo: Path) -> tuple[str, list[int], list[int]]:
+    """main's SHA, checked against the remote, and the PRs of its product and bench arm commits since round (i)"""
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    main = git("rev-parse", "origin/main")
+    if git("ls-remote", "origin", "refs/heads/main").split("\t")[0] != main:
+        die(f"origin/main of {repo} is not the remote's main: git fetch first")
+    prs, arm = (
+        prs_of(git("log", "--format=%s", f"{RI_SHA}..{main}", "--", *paths).splitlines()) for paths in (PRODUCT, ARM)
+    )
+    return main, prs, arm
+
+
+def prs_of(subjects: list[str]) -> list[int]:
+    found = [re.search(r"\(#(\d+)\)$", s) for s in subjects]
+    if None in found:
+        die(f"a product commit on main without a PR number: {[s for s, m in zip(subjects, found) if not m]}")
+    return sorted(int(m[1]) for m in found if m)
+
+
+def check_main(items: list[dict], prs: list[int], arm: list[int]) -> None:
+    want = sorted({i["pr"] for i in items})
+    if prs != want:
+        die(f"the product PRs on main since round (i) are {prs}, the list says {want}")
+    if other := sorted(set(arm) - set(want) - ARM_OK):
+        die(f"the PRs {other} changed the bench arm since round (i) and are not in the list")
+
+
+def round_i(wt: Path, tb_dir: Path, int_dir: Path, pr2: Any) -> tuple[Any, dict, dict, dict]:
+    """stats_paired, the TB profiles, the internal counts and the internal fits (the data loading of power-design.py)"""
+    load("ats", HERE / "ab-tb-scale.py").check_wt(wt)
+    ria = load("ria", TOOLS / "round-i-analyze.py")
+    sys.path.insert(0, str(wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired as sp
+
+    def counts(arm: str, p: Path, gdir: Path | None) -> tuple[dict, dict]:
+        return pr2.tally(ria.symmetric(ria.mark_terminal(arm, ria.rows_of(p), gdir), runners, stats), runners, stats)
+
+    raw = {arm: counts(arm, tb_dir / "arms" / arm / "runs.jsonl", None) for arm in pr2.ARMS}
+    common = set.intersection(*(set(raw[arm][0]) for arm in pr2.ARMS))
+    its = {g: {arm: counts(arm, int_dir / arm / g / "runs.jsonl", int_dir / arm / g) for arm in pr2.ARMS}
+           for g in pr2.GROUPS}  # fmt: skip
+    shared = {g: len(set.intersection(*(set(its[g][arm][0]) for arm in pr2.ARMS))) for g in its}
+    observed = {g: set().union(*(set(its[g][arm][0]) for arm in pr2.ARMS)) for g in its}
+    tasks = pr2.check_shape(tb_dir, int_dir, shared, len(common), observed)
+    tb = {arm: (pr2.tb_profile({t: v for t, v in c.items() if t in common}), co) for arm, (c, co) in raw.items()}
+    fits = {arm: pr2.fit_eb([v for g in its for v in its[g][arm][0].values()]) for arm in pr2.ARMS}
+    it = {g: {arm: ({t: c.get(t, (0, 0)) for t in sorted(tasks[g])}, co) for arm, (c, co) in per.items()}
+          for g, per in its.items()}  # fmt: skip
+    return sp, tb, it, fits
+
+
+def internal_hits(data: tuple, pr2: Any, pd: Any, internal: dict, cost: float, sims: int) -> dict[str, float]:
+    """the hit rates of the internal part of (a), Nycode's internal cost scaled"""
+    sp, _, it, fits = data
+    itx = pr2.override_internal(it, internal)
+    for g, per in itx.items():
+        c, co = per["nycode"]
+        itx[g] = {**per, "nycode": (c, {t: [x * cost for x in v] for t, v in co.items()})}
+    hits = pd.internal_part(random.Random(SEED + K_INT), pr2, sp, itx, fits, K_INT, sims, BOOT)
+    return defaultdict(float, {k: v / sims for k, v in hits.items()})
+
+
+def project(s: dict, data: tuple, pr2: Any, pd: Any) -> dict:
+    """s with the hits of round (ii)"""
+    sp, tb = data[:2]
+    inner = round(internal_hits(data, pr2, pd, s["internal"], s["internal_cost"], SIMS_INT)["(a) NI 0.03"] * SIMS_INT)
+    base = sum(tb["nycode"][0].values()) / len(tb["nycode"][0])
+    p = pr2.shifted(tb["nycode"][0], min(base + s["delta"], 0.995))
+    hits = pd.tb_part(random.Random(SEED + 100 + K_TB), pr2, sp, p, tb["nycode"][1], {r: tb[r] for r in pr2.REFS},
+                      s["cost"], K_TB, SIMS, BOOT)  # fmt: skip
+    print(f"  {s['name']}: D {s['delta']:+.4f} C {s['cost']:.3f} CI {s['internal_cost']:.3f} | TB part of (a) "
+          f"{hits['TB (a)']} of {SIMS} (US$/solved vs Pi {hits['pi cps'] / SIMS:.3f}) | internal part {inner} of "
+          f"{SIMS_INT}", flush=True)  # fmt: skip
+    return {**s, "tb_hits": hits["TB (a)"], "internal_hits": inner}
+
+
+def self_test(pr2: Any) -> None:
+    def item(name: str, pr: int, d: float, c: float, **kw: Any) -> dict:
+        return {"name": name, "pr": pr, "delta_acc_tb": d, "cost_per_run_ratio": c, "internal": {},
+                "internal_cost_ratio": 1.0, **kw}  # fmt: skip
+
+    def refused(call: Any, what: Any) -> None:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                call()
+        except SystemExit as e:
+            assert e.code == 2, what
+        else:
+            raise AssertionError(f"accepted {what}")
+
+    a = item("a", 1, 0.02, 1.1, internal={"g/t": [1, 2], "g/u": [1, 1]}, internal_cost_ratio=0.81)
+    b = item("b", 2, -0.01, 0.81, internal={"g/t": [2, 2]}, internal_cost_ratio=1.2)
+    s = stack([a, b], pr2)
+    assert (round(s["delta"], 9), round(s["cost"], 9)) == (0.0, round(1.1 * 0.9, 9)), s
+    assert s["internal"] == {"g/t": [2, 2], "g/u": [1, 1]}, s  # the later count wins
+    # what power-round-ii.py makes of the adopted file is what the rule used: 0.9 x 1.2 is above 1, 0.9 x 0.9 is not
+    assert round(s["internal_cost"], 9) == 1.08, s
+    twice = [a, {**b, "internal_cost_ratio": 0.81}]
+    for items in ([a, b], twice):
+        read = pr2.parse_adopted(json.loads(json.dumps(adopted(items, pr2))))
+        assert pr2.shrink_ratio(read["internal_cost_ratio"]) == stack(items, pr2)["internal_cost"], items
+        assert math.prod(pr2.shrink_ratio(i["cost_per_run_ratio"]) for i in read["tb"]) == stack(items, pr2)["cost"]
+    assert round(stack(twice, pr2)["internal_cost"], 9) == 0.9
+    at = [inside({"cost": c, "internal_cost": i}) for c, i in ((1.15, 1.3), (1.151, 1.0), (1.0, 1.301))]
+    assert at == [True, False, False], at
+
+    row = lambda tb, i, d: {"tb_hits": tb, "internal_hits": i, "delta": d}
+    # against 500 TB hits, 66 internal hits, D 0.01
+    cases = ((500, 66, 0.01, True), (501, 66, 0.0, True), (450, 66, 0.02, True), (449, 66, 0.02, False),
+             (499, 66, 0.01, False), (500, 45, 0.01, True), (500, 43, 0.01, False), (490, 92, 0.01, True),
+             (490, 90, 0.01, False))  # fmt: skip
+    for (
+        tb,
+        i,
+        d,
+        want,
+    ) in cases:  # 66 against 45: 21 <= 2 sqrt(111) = 21.07, equal; 43: 23 > 20.9, not; 92 not, 90 equal
+        assert better(row(tb, i, d), row(500, 66, 0.01)) is want, (tb, i, d)
+    assert better(row(500, 0, 0.01), row(500, 2, 0.01)) and not better(row(500, 0, 0.01), row(500, 9, 0.01))
+
+    text = "read x\n" + json.dumps(a) + "\nTB cost\n" + json.dumps(b) + "\n"
+    assert parse(text, pr2) == [HN7, a, b]
+    bad = ([], [{"name": "a"}], [a, a], [a, {**b, "pr": 1}], [{**a, "pr": 659}], [{**a, "pr": 0}],
+           [{**a, "name": "H-N7"}], [item("a", 1, 0.0, -1.0)], [item("a", 1, 0.0, 1.0, internal={"g/t": [3, 2]})]
+           )  # fmt: skip
+    for items in bad:
+        refused(lambda items=items: parse("\n".join(json.dumps(i) for i in items), pr2), items)
+    assert prs_of(["feat: b (#12)", "fix: a (#9)"]) == [9, 12]
+    refused(lambda: prs_of(["feat: b (#12)", "fix: a"]), "a commit without a PR")
+    check_main([HN7, a], [1, 659], [1, 658, 659])
+    for prs, arm in (([659], []), ([1, 2, 659], []), ([1], []), ([1, 659], [2, 658])):
+        refused(lambda prs=prs, arm=arm: check_main([HN7, a], prs, arm), (prs, arm))
+    one = through([HN7, a, b], 7)  # both in the pull request of the integration; H-N7 came before with its own
+    assert [i["pr"] for i in one] == [659, 7, 7] and [i["pr"] for i in (HN7, a, b)] == [659, 1, 2]
+    assert adopted(one, pr2) == adopted([HN7, a, b], pr2)
+    check_main(one, [7, 659], [7, 658])
+    for prs, arm in (([1, 2, 659], []), ([1, 7, 659], []), ([7, 659], [2])):
+        refused(lambda prs=prs, arm=arm: check_main(one, prs, arm), (prs, arm))
+    refused(lambda: through([HN7, a], 659), "the integration under the number of H-N7")
+    print("self-test ok")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("files", type=Path, nargs="*")
+    ap.add_argument("--adopted", action="store_true")
+    ap.add_argument("--via", type=int, help="with --adopted: the pull request that brought all the items to main together")
+    ap.add_argument("--repo", type=Path, default=Path.home() / "source/nycode")
+    ap.add_argument("--main-prs", help="use this list instead of main's (the example; not a merge check)")
+    ap.add_argument("--wt", type=Path, default=Path.home() / "source/nycode-bench-g18")
+    ap.add_argument("--tb", type=Path, default=STATE / "g18-round-i-tb21-7423f7fe2fa2")
+    ap.add_argument("--int", dest="int_dir", type=Path, default=STATE / "g18-round-i-int-7423f7fe2fa2")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    pr2 = load("pr2", TOOLS / "power-round-ii.py")
+    if a.self_test:
+        self_test(pr2)
+        return 0
+    if not a.files:
+        ap.error("FILE is required without --self-test")
+    if a.adopted and a.main_prs:
+        ap.error("--adopted reads main, it takes no --main-prs")
+    if a.via is not None and not a.adopted:
+        ap.error("--via goes with --adopted")
+    items = parse("\n".join(p.read_text() for p in a.files), pr2)
+    if a.via is not None:
+        items = through(items, a.via)
+    before = items if a.adopted else items[:-1]
+    if a.main_prs:
+        sha, prs, arm = "none", sorted(int(n) for n in a.main_prs.split(",")), []
+    else:
+        sha, prs, arm = product_prs(a.repo)
+    check_main(before, prs, arm)
+    if a.adopted:
+        print(json.dumps(adopted(items, pr2), indent=2))
+        return 0
+    print("NOT A MERGE CHECK: --main-prs" if a.main_prs else f"main {sha}, product PRs since round (i) {prs}")
+    for p in a.files:
+        print(f"read {hashlib.sha256(p.read_bytes()).hexdigest()} {p.name}")
+    full = stack(items, pr2)
+    print(f"{full['name']}: D {full['delta']:+.4f}, C {full['cost']:.4f} (limit {LIMIT}), "
+          f"CI {full['internal_cost']:.4f} (limit {LIMIT_INT})")  # fmt: skip
+    last = f"{items[-1]['name']} (PR {items[-1]['pr']})"
+    if inside(full):
+        print(f"PASS {last}: the stacked costs are inside the limits")
+        return 0
+    pd, data = load("pd", TOOLS / "research/cycle9/power-design.py"), round_i(a.wt, a.tb, a.int_dir, pr2)
+    old, new = (project(s, data, pr2, pd) for s in (stack(before, pr2), full))
+    ok = better(new, old)
+    print(f"{'PASS' if ok else 'HOLD'} {last}: over a limit; hits (TB, internal) {new['tb_hits']}, "
+          f"{new['internal_hits']} with it and {old['tb_hits']}, {old['internal_hits']} without it")  # fmt: skip
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

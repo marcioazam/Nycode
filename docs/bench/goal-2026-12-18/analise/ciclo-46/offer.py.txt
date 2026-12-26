@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Cycle 46 (read-only, exploratory): the failures that end in a short run (fewer than 8 model messages, out of the reach of H-N1') with a doubt of the model's own
+in the last reply, by task, over every stored Nycode run of Terminal-Bench 2.1 that is on disk. `points`: share of the task's runs that are such failures / 81, the
+most that a reminder about the doubt could give there. The passes with the same mark are what it would cost. Marks: DOUBT and OFFER of ../cycle31/caveat-gate.py.
+Names of security and biology tasks are not printed. Usage: doubt-short.py <calls.jsonl> [--quotes task]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SRC = (HERE.parent / "cycle31/caveat-gate.py").read_text()
+NS: dict = {"re": re}
+exec(SRC[SRC.index("OFFER = ") : SRC.index("args = [")], NS)  # the two regular expressions, as they were read then
+SEC = re.compile(r"feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|^protein")
+FIXED = {"mteb-retrieve", "chess-best-move", "custom-memory-heap-crash"}  # each has an adopted change of its own
+ok, task = {}, {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    ok[c["trial"]], task[c["trial"]] = c["ok"], c["task"]
+quote = sys.argv[3] if sys.argv[2:3] == ["--quotes"] else ""
+by: dict = defaultdict(lambda: [0, 0, 0, 0, 0])  # runs, short failures, with a mark, short passes, with a mark
+for trial, passed in ok.items():
+    d = Path(trial) / "agent"
+    if not d.is_dir():
+        continue
+    ids, last = set(), ""
+    for f in sorted(d.glob("**/sessions/**/*.jsonl")):
+        for x in f.read_text(encoding="utf-8", errors="replace").split("\n"):
+            if '"assistant"' not in x:
+                continue
+            e = json.loads(x)
+            m = e.get("message") or {}
+            if m.get("role") != "assistant":
+                continue
+            ids.add(m.get("id") or e.get("id"))
+            last = "\n".join(b.get("text", "") for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "text") or last
+    v = by[task[trial]]
+    v[0] += 1
+    if last:
+        mark = NS["OFFER"].search(last)
+        i = 3 if passed else 1
+        v[i] += 1
+        v[i + 1] += bool(mark)
+        if quote and task[trial] == quote and not passed and mark:
+            print("-", last[max(0, mark.start() - 160) : mark.end() + 200].replace("\n", " "), "\n")
+if quote:
+    sys.exit(0)
+tot = sum(v[2] / v[0] for t, v in by.items() if t not in FIXED) / 81 * 100
+print(f"{sum(v[0] for v in by.values())} runs; short failures with a doubt, points: {tot:.2f} without the tasks that have a change of their own")
+for t, v in sorted(by.items(), key=lambda x: -x[1][2] / x[1][0])[:32]:
+    if v[2]:
+        name = "(security or biology)" if SEC.search(t) else t
+        print(f"{name:36} runs {v[0]:3}  short failures {v[1]:3}, with a doubt {v[2]:3} ({100 * v[2] / v[0] / 81:.2f} points)  short passes {v[3]:3}, with a doubt {v[4]:3}{'  has a change of its own' if t in FIXED else ''}")
+p, q = sum(v[3] for v in by.values()), sum(v[4] for v in by.values())
+print(f"short passes {p}, with a doubt {q} ({q / p:.0%})")

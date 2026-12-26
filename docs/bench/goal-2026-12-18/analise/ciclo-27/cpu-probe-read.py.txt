@@ -1,0 +1,18 @@
+"""Cycle 27: the slowdown of a 1-CPU container against how busy the machine is, from cpu-probe.csv. `running` = threads ready to run
+besides nothing else (it includes the six of the probe itself). Quiet time of the loop: the smallest value seen, or --quiet S.
+Usage: cpu-probe-read.py <csv> [--quiet S]"""
+
+import csv
+import statistics as st
+import sys
+
+rows = [{k: (float(v) if k != "time" else v) for k, v in r.items()} for r in csv.DictReader(open(sys.argv[1]))]
+quiet = float(sys.argv[3]) if len(sys.argv) > 3 else min(r["loop_cpu"] for r in rows)
+print(f"{len(rows)} samples, {rows[0]['time']} to {rows[-1]['time']}; quiet loop {quiet:.2f} s")
+for key, bins in (("running", (0, 12, 18, 24, 36, 10**9)), ("load1", (0, 10, 20, 24, 36, 10**9)), ("load15", (0, 10, 20, 24, 36, 10**9))):
+    for a, b in zip(bins, bins[1:]):
+        x = [r for r in rows if a <= r[key] < b]
+        if x:
+            print(f"  {key:8} {a:3}-{b if b < 10**9 else '':3} n {len(x):3}  slower x{st.median(r['loop_cpu'] for r in x) / quiet:.2f} (max {max(r['loop_cpu'] for r in x) / quiet:.2f})"
+                  f"  wall/CPU {st.median(r['wall_cpu'] for r in x):.3f} (max {max(r['wall_cpu'] for r in x):.3f})  150 starts {st.median(r['spawn_wall'] for r in x):.3f} s"
+                  f"  memory stalls {st.median(r['psi_mem'] for r in x):.1f}%")  # fmt: skip

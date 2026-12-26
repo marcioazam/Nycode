@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory, decides nothing): how much of the TB cost of round (i) is prompt cache
+written again after it expired (5 min idle) or was lost? For each request after the first, new = context now - context
+of the previous request (input + cacheRead + cacheWrite), and rewritten = cacheWrite + input - max(new, 0), floored at
+0: tokens the previous request already had in the cache and this one paid for again. idle = the time between the end of
+the previous assistant message and this one's start is not stored, so the gap between the two assistant entries is used.
+Usage: cache-rewrite.py <round (i) tb dir> [arm ...]"""
+
+import json
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import _lines, _session  # noqa: E402
+
+WRITE, READ = 2.5e-6, 0.1e-6
+
+
+def entries(trial: Path) -> list[tuple[float, dict]]:
+    s, out = _session(trial), []
+    for line in _lines(s) if s else []:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("type") == "message" and e["message"].get("role") == "assistant":
+            u = e["message"].get("usage") or {}
+            if sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "cacheWrite", "output")):
+                ts = datetime.fromisoformat(str(e["timestamp"]).replace("Z", "+00:00")).timestamp()
+                out.append((ts, u, e["message"].get("model")))
+    return out
+
+
+def main() -> None:
+    rd = Path(sys.argv[1])
+    for arm in sys.argv[2:] or ["nycode", "pi-vanilla"]:
+        spent = wasted = 0.0
+        by_gap, by_task, big = defaultdict(lambda: [0, 0.0]), defaultdict(float), 0
+        pings = 0.0
+        for line in (rd / "arms" / arm / "runs.jsonl").open():
+            r = json.loads(line)
+            spent += float(r["cost_usd"])
+            es = entries(Path(r["trial_dir"]))
+            for (t0, u0, m0), (t1, u1, m1) in zip(es, es[1:]):
+                c0, c1 = (sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "cacheWrite")) for u in (u0, u1))
+                again = max(0, int(u1.get("cacheWrite") or 0) + int(u1.get("input") or 0) - max(c1 - c0, 0))
+                if again < 500:
+                    continue
+                gap, usd = t1 - t0, again * (WRITE - READ)
+                kind = "other model" if m0 != m1 else "> 290 s" if gap > 290 else "<= 290 s"
+                by_gap[kind][0] += 1
+                by_gap[kind][1] += usd
+                by_task[str(r["task_id"]).split("/")[-1]] += usd
+                wasted += usd
+                if kind == "> 290 s":
+                    big += 1
+                    pings += int(gap // 270) * c0 * READ
+        print(f"{arm}: US$ {spent:.2f}; paid again US$ {wasted:.2f} = {wasted / spent:.3f} of the cost")
+        for k, (n, usd) in sorted(by_gap.items()):
+            print(f"   {k:12} {n:4} requests, US$ {usd:.2f} = {usd / spent:.3f}")
+        print(f"   a cache-read ping every 270 s in the {big} long gaps would cost US$ {pings:.2f}")
+        for t, usd in sorted(by_task.items(), key=lambda x: -x[1])[:8]:
+            print(f"      {t:36} US$ {usd:.2f}")
+
+
+if __name__ == "__main__":
+    main()

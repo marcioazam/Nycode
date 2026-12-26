@@ -1,0 +1,41 @@
+plan-split-helpers ft5-n #0: reward=1.0 turns=3 cost=0.0202 wall=20.7 stop=end_turn err=None
+plan-pagination ft5-n #0: reward=1.0 turns=4 cost=0.0303 wall=25.0 stop=end_turn err=None
+multi-collkit ft5-n #1: reward=1.0 turns=4 cost=0.0384 wall=29.9 stop=end_turn err=None
+plan-people-store-v2 ft5-n #0: reward=1.0 turns=3 cost=0.0357 wall=30.5 stop=end_turn err=None
+multi-fmtkit ft5-n #1: reward=1.0 turns=3 cost=0.0343 wall=28.2 stop=end_turn err=None
+multi-moneykit ft5-n #1: reward=1.0 turns=3 cost=0.0291 wall=24.5 stop=end_turn err=None
+multi-pathkit ft5-n #1: reward=1.0 turns=3 cost=0.0263 wall=27.9 stop=end_turn err=None
+multi-numkit ft5-n #1: reward=1.0 turns=4 cost=0.0509 wall=46.0 stop=end_turn err=None
+multi-textkit ft5-n #1: reward=1.0 turns=3 cost=0.0304 wall=37.1 stop=end_turn err=None
+multi-textdiff ft5-n #1: reward=1.0 turns=5 cost=0.0401 wall=61.0 stop=end_turn err=None
+multi-schedkit ft5-n #1: reward=1.0 turns=5 cost=0.0376 wall=64.3 stop=end_turn err=None
+multi-timekit ft5-n #1: reward=1.0 turns=3 cost=0.0349 wall=39.7 stop=end_turn err=None
+plan-cache-stale ft5-n #1: reward=1.0 turns=3 cost=0.0172 wall=15.6 stop=end_turn err=None
+plan-discount-bug ft5-n #1: reward=1.0 turns=4 cost=0.0182 wall=13.2 stop=end_turn err=None
+multi-validkit ft5-n #1: reward=1.0 turns=3 cost=0.0406 wall=37.2 stop=end_turn err=None
+plan-config-json ft5-n #1: reward=1.0 turns=3 cost=0.0342 wall=22.6 stop=end_turn err=None
+plan-i18n-messages ft5-n #1: reward=1.0 turns=3 cost=0.0236 wall=19.6 stop=end_turn err=None
+plan-pagination ft5-n #1: reward=1.0 turns=3 cost=0.0282 wall=18.2 stop=end_turn err=None
+plan-ingest-exceptions ft5-n #1: reward=1.0 turns=5 cost=0.0356 wall=27.0 stop=end_turn err=None
+plan-people-store-v2 ft5-n #1: reward=1.0 turns=3 cost=0.0377 wall=23.8 stop=end_turn err=None
+plan-split-helpers ft5-n #1: reward=1.0 turns=3 cost=0.0206 wall=19.4 stop=end_turn err=None
+task                                                 ft5-n
+multi-collkit                 2/2   US$ 0.0386  4.0m   25s
+multi-fmtkit                  2/2   US$ 0.0357  3.0m   22s
+multi-moneykit                2/2   US$ 0.0302  3.0m   18s
+multi-numkit                  2/2   US$ 0.0497  3.5m   31s
+multi-pathkit                 2/2   US$ 0.0263  3.0m   18s
+multi-schedkit                2/2   US$ 0.0377  4.0m   33s
+multi-textdiff                2/2   US$ 0.0346  4.0m   29s
+multi-textkit                 2/2   US$ 0.0294  3.0m   24s
+multi-timekit                 2/2   US$ 0.0339  3.0m   36s
+multi-validkit                2/2   US$ 0.0415  3.0m   34s
+plan-cache-stale              2/2   US$ 0.0204  3.0m   19s
+plan-config-json              2/2   US$ 0.0345  3.5m   25s
+plan-discount-bug             2/2   US$ 0.0195  4.0m   19s
+plan-i18n-messages            2/2   US$ 0.0246  3.0m   19s
+plan-ingest-exceptions        2/2   US$ 0.0347  4.5m   25s
+plan-pagination               2/2   US$ 0.0292  3.5m   20s
+plan-people-store-v2          2/2   US$ 0.0367  3.0m   25s
+plan-split-helpers            2/2   US$ 0.0204  3.0m   19s
+ft5-n: 36/36, US$ 1.16 (0.0321 a run), errors 0

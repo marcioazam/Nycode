@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B manipulation check (hn22-ab-prereg.md, "Desenho"): zero tokens. The first request bodies (req-0.json) of the
+measurement bundle in a project without tests and in one with a test file, each with the treatment env and with NYCODE_AB_OLD_VERIFY=1. Required: the
+treatment has the block `<headless>\\n<sentence>\\n</headless>` exactly once, with the sentence of the PR for that project; the control the same block with the
+sentence of H-N8 in both projects; no other `<headless>`; and with one sentence put in the place of the other the two bodies of a project are equal (the
+throwaway work dir of each probe aside).
+Prints `MANIP OK` (exit 0) or `MANIP FAIL: <reason>` (exit 1).
+Usage: hn22-manip-diff.py <treatment> <control> <treatment, with tests> <control, with tests>   (four req-0.json)"""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def _load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+shared = _load("hn22_shared_diff", "hn8-manip-diff.py")  # normalize, first_diff and system_blocks, reviewed there
+arm = _load("hn22_arm", "hn22-control-arm.py")
+OLD, CHECK, RUN_TESTS = (f"<headless>\n{s}\n</headless>" for s in (arm.OLD, arm.CHECK, arm.RUN_TESTS))
+
+
+def check_pair(project: str, new: str, treat: dict, ctrl: dict) -> str | None:
+    """None when the two bodies of one project differ by the sentence and nothing else; else the reason."""
+    try:
+        blocks = {"treatment": shared.system_blocks(treat, "treatment"), "control": shared.system_blocks(ctrl, "control")}
+    except TypeError as e:
+        return f"{project}: {e}"
+    for label, own in (("treatment", new), ("control", OLD)):
+        mine, all_ = (sum(b["text"].count(x) for b in blocks[label]) for x in (own, "<headless>"))
+        if (mine, all_) != (1, 1):
+            return f"{project}: the {label} system has its block {mine} times and {all_} `<headless>` (want 1 and 1)"
+    swapped = {**treat, "system": [{**b, "text": b["text"].replace(new, OLD)} for b in blocks["treatment"]]}
+    where = shared.first_diff(shared.normalize(swapped), shared.normalize({**ctrl, "system": blocks["control"]}))
+    return f"{project}: the request bodies differ beyond the sentence at {where}" if where else None
+
+
+def check(treat: dict, ctrl: dict, treat_tests: dict, ctrl_tests: dict) -> str | None:
+    return check_pair("no tests", CHECK, treat, ctrl) or check_pair("with tests", RUN_TESTS, treat_tests, ctrl_tests)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 4:
+        print("usage: hn22-manip-diff.py <treatment> <control> <treatment, with tests> <control, with tests>", file=sys.stderr)
+        return 2
+    try:
+        why = check(*(json.loads(Path(p).read_text()) for p in argv))
+    except (OSError, ValueError) as e:
+        why = f"unreadable request: {type(e).__name__}: {e}"
+    print(f"MANIP FAIL: {why}" if why else "MANIP OK")
+    return 1 if why else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

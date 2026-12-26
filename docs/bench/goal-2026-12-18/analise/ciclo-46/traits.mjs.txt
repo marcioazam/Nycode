@@ -1,0 +1,24 @@
+// Cycle 46, H-N27 and H-N28, zero tokens: which requests of Terminal-Bench 2.1, of the internal suites and of the cases outside the bench have each trait, by the
+// product's own module (request-traits.ts of the worktree). Names only. Usage: node traits.mjs
+import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+const { asksBest, fixesPastDate } = await import(join(homedir(), "source/nycode-h-n28/packages/coding-agent/src/extensions/headless-lean/request-traits.ts"));
+const T18 = join(homedir(), ".local/state/bench/goal18-tools/research");
+const sets = { "Terminal-Bench 2.1": join(homedir(), ".cache/harbor/tasks/packages/terminal-bench"), internal: join(T18, "cycle38/internal/tasks"), daily: join(T18, "cycle42/daily"),
+	ask: join(T18, "cycle43/ask"), "outside, fastest": join(T18, "cycle46/heldout"), "outside, date": join(T18, "cycle46/heldout-date"), "outside, cycle 42": join(T18, "cycle42/heldout") };
+const manifest = new Set(JSON.parse(readFileSync(join(homedir(), "source/nycode-h-n25/bench/tasks/tb21.json"), "utf8")).tasks.map((t) => t.split("/").pop()));
+for (const [name, dir] of Object.entries(sets)) {
+	const found = { best: [], date: [] };
+	let n = 0;
+	for (const task of readdirSync(dir)) {
+		if (name.startsWith("Terminal") && !manifest.has(task)) continue;
+		const sub = readdirSync(join(dir, task)).find((d) => existsSync(join(dir, task, d, "instruction.md")));
+		if (!sub) continue;
+		n++;
+		const request = readFileSync(join(dir, task, sub, "instruction.md"), "utf8");
+		if (asksBest(request)) found.best.push(task);
+		if (fixesPastDate(request)) found.date.push(task);
+	}
+	console.log(`${name}: ${n} requests; the best possible: ${found.best.join(", ") || "none"}; a past date: ${found.date.join(", ") || "none"}`);
+}

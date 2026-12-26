@@ -1,0 +1,56 @@
+beh-long-checklist rt2-n #0: reward=1.0 turns=4 cost=0.032 wall=40.3 stop=end_turn err=None
+beh-coupled-modules rt2-n #0: reward=1.0 turns=4 cost=0.0319 wall=43.0 stop=end_turn err=None
+beh-long-context rt2-n #0: reward=1.0 turns=5 cost=0.0456 wall=44.1 stop=end_turn err=None
+beh-effort-mix rt2-n #0: reward=1.0 turns=5 cost=0.0339 wall=47.0 stop=end_turn err=None
+beh-short-contract rt2-n #0: reward=0.0 turns=4 cost=0.0137 wall=12.0 stop=end_turn err=None
+beh-review-subtle rt2-n #0: reward=1.0 turns=4 cost=0.0214 wall=16.5 stop=end_turn err=None
+hard-cache-stale rt2-n #0: reward=1.0 turns=5 cost=0.0335 wall=15.0 stop=end_turn err=None
+hard-ledger-rounding rt2-n #0: reward=1.0 turns=4 cost=0.035 wall=14.9 stop=end_turn err=None
+hard-legacy-port rt2-n #0: reward=1.0 turns=4 cost=0.0994 wall=32.2 stop=end_turn err=None
+hard-parser-recovery rt2-n #0: reward=1.0 turns=5 cost=0.0459 wall=24.0 stop=end_turn err=None
+hard-event-sourcing-replay rt2-n #0: reward=1.0 turns=6 cost=0.16 wall=67.0 stop=end_turn err=None
+hard-api-v2-migration rt2-n #0: reward=1.0 turns=6 cost=0.2334 wall=86.7 stop=end_turn err=None
+hard-money-multicurrency rt2-n #0: reward=1.0 turns=6 cost=0.2039 wall=83.3 stop=end_turn err=None
+hard-report-pipeline rt2-n #0: reward=1.0 turns=4 cost=0.1371 wall=61.3 stop=end_turn err=None
+hard-test-triage rt2-n #0: reward=1.0 turns=5 cost=0.0817 wall=55.6 stop=end_turn err=None
+hard-plugin-registry rt2-n #0: reward=1.0 turns=7 cost=0.2091 wall=100.5 stop=end_turn err=None
+hard-tz-schedule rt2-n #0: reward=1.0 turns=5 cost=0.0367 wall=37.3 stop=end_turn err=None
+beh-coupled-modules rt2-n #1: reward=1.0 turns=4 cost=0.0302 wall=23.4 stop=end_turn err=None
+beh-long-checklist rt2-n #1: reward=1.0 turns=4 cost=0.0316 wall=15.2 stop=end_turn err=None
+beh-effort-mix rt2-n #1: reward=1.0 turns=4 cost=0.0346 wall=20.8 stop=end_turn err=None
+beh-short-contract rt2-n #1: reward=0.0 turns=4 cost=0.0119 wall=9.6 stop=end_turn err=None
+beh-review-subtle rt2-n #1: reward=1.0 turns=4 cost=0.017 wall=15.3 stop=end_turn err=None
+beh-long-context rt2-n #1: reward=1.0 turns=7 cost=0.0543 wall=26.1 stop=end_turn err=None
+hard-cache-stale rt2-n #1: reward=1.0 turns=4 cost=0.022 wall=13.5 stop=end_turn err=None
+hard-ledger-rounding rt2-n #1: reward=1.0 turns=5 cost=0.0246 wall=21.1 stop=end_turn err=None
+hard-six-modules rt2-n #0: reward=1.0 turns=7 cost=0.3455 wall=164.6 stop=end_turn err=None
+hard-legacy-port rt2-n #1: reward=1.0 turns=4 cost=0.1029 wall=57.2 stop=end_turn err=None
+hard-event-sourcing-replay rt2-n #1: reward=1.0 turns=9 cost=0.1578 wall=83.1 stop=end_turn err=None
+hard-api-v2-migration rt2-n #1: reward=1.0 turns=7 cost=0.2494 wall=108.4 stop=end_turn err=None
+hard-money-multicurrency rt2-n #1: reward=1.0 turns=5 cost=0.1815 wall=88.7 stop=end_turn err=None
+hard-parser-recovery rt2-n #1: reward=1.0 turns=6 cost=0.061 wall=40.6 stop=end_turn err=None
+hard-report-pipeline rt2-n #1: reward=1.0 turns=5 cost=0.1445 wall=54.2 stop=end_turn err=None
+hard-plugin-registry rt2-n #1: reward=1.0 turns=5 cost=0.1725 wall=73.2 stop=end_turn err=None
+hard-test-triage rt2-n #1: reward=1.0 turns=5 cost=0.0803 wall=34.0 stop=end_turn err=None
+hard-tz-schedule rt2-n #1: reward=1.0 turns=6 cost=0.0395 wall=27.2 stop=end_turn err=None
+hard-six-modules rt2-n #1: reward=1.0 turns=7 cost=0.3288 wall=160.4 stop=end_turn err=None
+task                                                 rt2-n
+beh-coupled-modules           2/2   US$ 0.0311  4.0m   28s
+beh-effort-mix                2/2   US$ 0.0343  4.5m   30s
+beh-long-checklist            2/2   US$ 0.0318  4.0m   22s
+beh-long-context              2/2   US$ 0.0500  6.0m   30s
+beh-review-subtle             2/2   US$ 0.0192  4.0m   15s
+beh-short-contract            0/2   US$ 0.0128  4.0m   10s
+hard-api-v2-migration         2/2   US$ 0.2414  6.5m   93s
+hard-cache-stale              2/2   US$ 0.0278  4.5m   13s
+hard-event-sourcing-replay    2/2   US$ 0.1589  7.5m   71s
+hard-ledger-rounding          2/2   US$ 0.0298  4.5m   15s
+hard-legacy-port              2/2   US$ 0.1012  4.0m   39s
+hard-money-multicurrency      2/2   US$ 0.1927  5.5m   83s
+hard-parser-recovery          2/2   US$ 0.0534  5.5m   31s
+hard-plugin-registry          2/2   US$ 0.1908  6.0m   82s
+hard-report-pipeline          2/2   US$ 0.1408  4.5m   53s
+hard-six-modules              2/2   US$ 0.3371  7.0m  156s
+hard-test-triage              2/2   US$ 0.0810  5.0m   39s
+hard-tz-schedule              2/2   US$ 0.0381  5.5m   26s
+rt2-n: 34/36, US$ 3.54 (0.0984 a run), errors 0

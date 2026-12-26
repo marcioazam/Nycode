@@ -1,0 +1,24 @@
+"""compile-compcert runs: make -jN forms, Killed lines, ends, durations, sources."""
+import json, re
+from collections import defaultdict
+runs = defaultdict(list); meta = {}
+for line in open("/tmp/goal18/c27/calls.jsonl"):
+    c = json.loads(line)
+    if c["task"] != "compile-compcert": continue
+    runs[c["r"]].append(c); meta[c["r"]] = (c["src"], c["ok"], c["end"], c["trial"])
+for r, cs in sorted(runs.items(), key=lambda x: (meta[x[0]][1], x[0])):
+    cs.sort(key=lambda c: c["i"])
+    js = []; killed = 0; nproc = None
+    for c in cs:
+        if c["name"] != "bash": continue
+        cmd = str((c["args"] or {}).get("command") or "")
+        out = c["out"] or ""
+        for m in re.findall(r"make[^\n;&|]*?-j\s*(\$\(nproc\)|`nproc`|\d+|\S*)", cmd):
+            js.append(m)
+        if re.search(r"(?:^|\s|:)Killed(?:\s|$)", out, re.M): killed += 1
+        if "nproc" in cmd:
+            m = re.search(r"^(\d+)\s*$", out, re.M)
+            if m: nproc = m.group(1)
+    dur = sum((c["ms"] or 0) for c in cs) / 1000
+    pend = any(c.get("pending") for c in cs)
+    print(meta[r][1], meta[r][2], "killed", killed, "nproc", nproc, "j", js, "calls", len(cs), "tool s", round(dur), "pending", pend, "|", meta[r][0][-60:])

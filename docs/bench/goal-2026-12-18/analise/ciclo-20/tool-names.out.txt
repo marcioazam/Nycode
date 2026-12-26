@@ -1,0 +1,8 @@
+trajectories: 324
+tool calls by name:
+   2200 bash
+    235 read
+     14 write
+      3 edit
+files with a 'Tool <name> not found' error: 0
+path arguments starting with @: 0

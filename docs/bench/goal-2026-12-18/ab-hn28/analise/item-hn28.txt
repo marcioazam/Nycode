@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 064da2763513e324bb05094405f5d88cffb4a35b5c7a67f03259664560124123 /home/marcio/.local/state/bench/g18-ab-hn28-6f47e85dfe32/arms/nycode-traits-off/runs.jsonl
+read 85c24e7965c2623c0959bb29e1830fb271294fd5892ef5ae26779367c71acce0 /home/marcio/.local/state/bench/g18-ab-hn28-6f47e85dfe32/arms/nycode/runs.jsonl
+H-N28: 2 TB tasks, 40 + 40 runs; extra outside them: none; own: mteb-leaderboard, sparql-university
+{"name": "H-N28", "pr": 673, "delta_acc_tb": 0.008025, "cost_per_run_ratio": 1.003415, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 1.003, IC90 [1.001; 1.006], extra 0.000 last calls; registered (no extra outside) 1.003
+internal suites: not measured, 1.0 assumed

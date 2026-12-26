@@ -1,0 +1,14 @@
+all                                           3412 runs  520 fail 0.15
+8 messages or more (in use)                   1164 runs  199 fail 0.17
+under 8, no program ran                         97 runs   42 fail 0.43
+under 8, by eye or hand                        230 runs   62 fail 0.27
+under 8, both                                   77 runs   37 fail 0.48
+under 8, none of the two                      1998 runs  254 fail 0.13
+under 8 messages and no program ran, per task: runs, fail | runs under 8
+  constraints-scheduling                41   0 |  42
+  chess-best-move                       39  38 |  45
+  sanitize-git-repo                      9   3 |  40
+  torch-tensor-parallelism               3   0 |  40
+  feal-differential-cryptanalysis        2   0 |  48
+  password-recovery                      2   0 |  15
+  mteb-leaderboard                       1   1 |   7

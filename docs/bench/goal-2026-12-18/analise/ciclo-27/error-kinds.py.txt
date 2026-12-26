@@ -1,0 +1,72 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): what the failed calls of round (i) TB look like, by tool and by the kind of
+error line. Prints counts and short error templates (numbers, paths and quoted names replaced); no text from the
+security-type tasks.
+Usage: error-kinds.py <round (i) TB dir> [--arm nycode] [--top 40]"""
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--top", type=int, default=40)
+a = ap.parse_args()
+SEC = {
+    "feal-linear-cryptanalysis", "feal-differential-cryptanalysis", "crack-7z-hash", "break-filter-js-from-html",
+    "filter-js-from-html", "vulnerable-secret", "model-extraction-relu-logits", "password-recovery", "sanitize-git-repo",
+}
+ERR = re.compile(r"error|not found|no such|cannot|can't|unable|denied|invalid|failed|unknown|unexpected|undefined|exception|killed|timed out|must|refus", re.I)
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+def norm(s: str) -> str:
+    s = re.sub(r"/[\w./+-]+", "<path>", s)
+    s = re.sub(r"'[^']{1,60}'|\"[^\"]{1,60}\"|`[^`]{1,60}`", "<q>", s)
+    s = re.sub(r"\d+", "N", s)
+    return re.sub(r"\s+", " ", s).strip()[:110]
+
+
+kinds: dict[str, Counter[str]] = defaultdict(Counter)
+tasks: dict[str, set[str]] = defaultdict(set)
+tot: Counter[str] = Counter()
+err: Counter[str] = Counter()
+exits: Counter[str] = Counter()
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    for m in messages(Path(r["trial_dir"])):
+        if m.get("role") != "toolResult":
+            continue
+        name = str(m.get("toolName")).lower()
+        tot[name] += 1
+        if not m.get("isError"):
+            continue
+        err[name] += 1
+        if task in SEC:
+            kinds[name]["(security-type task, not shown)"] += 1
+            continue
+        t = text(m)
+        ex = re.search(r"exit(?:ed with)? code:? (\d+)", t)
+        exits[ex.group(1) if ex else "none"] += 1
+        lines = [x for x in t.split("\n") if ERR.search(x)]
+        k = norm(lines[0]) if lines else "(no error line) " + norm(t.strip().split("\n")[-1])
+        kinds[name][k] += 1
+        tasks[name + k].add(task)
+print(f"arm {a.arm}: calls {dict(tot)}; errors {dict(err)}; exit codes {exits.most_common(12)}")
+for name, c in kinds.items():
+    print(f"== {name}: {sum(c.values())} errors")
+    for k, n in c.most_common(a.top):
+        print(f"  {n:4d} in {len(tasks[name + k]):2d} tasks  {k}")

@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Cycle 47, H-N29: three more cases outside the bench, made after the calibration of the first five (15:31: `slowest` 1.00, out by the rule; `strip` and `statement` 0.96, too
+near the top to show a gain): a program made from one example, to run on other inputs. All three read a sensor, like the two with room (`lift` 0.54, `plate`
+0.75). Written before any run of them, same reward and same `--check` as mk-other-heldout.py. Usage: mk-other-heldout2.py [--check]"""
+
+import io
+import json
+import math
+import random
+import subprocess
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "heldout-other"
+
+
+# --- beeps: how many beeps has the alarm in a recording (8 kHz, mono, 16 bits)
+def beeps(seed: int, n=5, loud=9000, noise=250, tone=1000, on=0.2, off=0.2, before=1.0, after=1.0, hum=0, slams=()) -> tuple[bytes, str]:
+    r, rate = random.Random(seed), 8000
+    x = [r.gauss(0, noise) + hum * math.sin(2 * math.pi * 50 * i / rate) for i in range(int((before + n * (on + off) + after) * rate))]
+    for k in range(n):
+        a = int((before + k * (on + off)) * rate)
+        for i in range(int(on * rate)):
+            edge = min(1.0, i / 80, (int(on * rate) - i) / 80)
+            x[a + i] += loud * edge * math.sin(2 * math.pi * tone * i / rate)
+    for at in slams:  # a door: loud, short, no tone
+        for i in range(400):
+            x[int(at * rate) + i] += 24000 * math.exp(-i / 90) * r.uniform(-1, 1)
+    f = io.BytesIO()
+    with wave.open(f, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+        w.writeframes(b"".join(max(-32768, min(32767, round(v))).to_bytes(2, "little", signed=True) for v in x))
+    return f.getvalue(), str(n)
+
+
+BEEPS = [dict(), dict(loud=1500, noise=120), dict(n=12, on=0.1, off=0.08), dict(loud=6000, noise=1500), dict(slams=(0.4, 3.4)), dict(hum=7000, loud=6000), dict(loud=25000, tone=2200, n=3), dict(before=6.0, after=5.0, n=4, loud=3000),
+         dict(on=0.6, off=0.5, n=4, loud=2500, slams=(0.3,))]  # fmt: skip
+
+
+# --- steps: how many steps in a recording of a phone in a pocket (size of the acceleration, 50 samples a second)
+def steps(seed: int, parts=((20, 0.55, 5.0),), noise=0.25, knocks=()) -> tuple[str, str]:
+    r, v, n = random.Random(seed), [0.0] * 75, 0
+    for count, every, high in parts:  # steps, seconds between them, size of the peak; count 0: stand still for `every` seconds
+        if count == 0:
+            v += [0.0] * int(every * 50)
+            continue
+        for _ in range(count):
+            m = int(every * r.uniform(0.92, 1.08) * 50)
+            h, one = high * r.uniform(0.85, 1.15), [0.0] * m
+            for i in range(m):
+                one[i] += h * math.exp(-(((i - m * 0.3) / (m * 0.09)) ** 2)) + 0.42 * h * math.exp(-(((i - m * 0.66) / (m * 0.08)) ** 2)) - 0.25 * h * math.exp(-(((i - m * 0.48) / (m * 0.07)) ** 2))
+            v, n = v + one, n + 1
+    v += [0.0] * 75
+    for at in knocks:
+        v[at] += 14
+        v[at + 1] -= 9
+    return "t,acceleration\n" + "".join(f"{i / 50:.2f},{9.81 + x + r.gauss(0, noise):.2f}\n" for i, x in enumerate(v)), str(n)
+
+
+STEPS = [dict(), dict(parts=((24, 0.7, 2.2),), noise=0.15), dict(parts=((40, 0.36, 14.0),)), dict(parts=((12, 0.6, 5.0), (0, 6.0, 0), (15, 0.55, 5.0))), dict(parts=((10, 0.6, 4.0), (30, 0.38, 13.0))), dict(parts=((0, 12.0, 0),)),
+         dict(parts=((18, 0.5, 6.5),), knocks=(20, 40)), dict(parts=((60, 0.52, 7.5),), noise=0.5), dict(parts=((9, 0.8, 2.6), (0, 3.0, 0), (14, 0.5, 8.0)), noise=0.2)]  # fmt: skip
+
+
+# --- marks: which circle is filled in each question of an answer sheet (PGM, 20 questions, A to D)
+def marks(seed: int, answers: str, paper=235, pencil=60, dy=0, dx=0, noise=5, fill=0.95, dots=()) -> tuple[str, str]:
+    r, h, w = random.Random(seed), 20 * 14 + 20, 120
+    g = [[paper + r.gauss(0, noise) for _ in range(w)] for _ in range(h)]
+    lines = []
+    for q, ans in enumerate(answers.split()):
+        for k in range(4):
+            cy, cx, full = 16 + q * 14 + dy, 24 + k * 24 + dx, "ABCD"[k] in ans
+            small = (q, "ABCD"[k]) in dots  # the pencil only touched the circle
+            for y in range(cy - 6, cy + 7):
+                for x in range(cx - 6, cx + 7):
+                    d = ((y - cy) ** 2 + (x - cx) ** 2) ** 0.5
+                    if 4.5 <= d <= 5.6:
+                        g[y][x] = 110 + r.gauss(0, noise)
+                    elif d < 4.5 and full and r.random() < fill or small and d < 1.2:
+                        g[y][x] = pencil + r.gauss(0, noise)
+        lines.append("-" if ans == "0" else ans if len(ans) == 1 else "?")
+    body = "\n".join(" ".join(str(max(0, min(255, round(v)))) for v in row) for row in g)
+    return f"P2\n{w} {h}\n255\n{body}\n", "\n".join(lines)
+
+
+def sheet(seed: int, blank=0, two=0) -> str:
+    r = random.Random(seed)
+    a = [r.choice("ABCD") for _ in range(20)]
+    for q in r.sample(range(20), blank + two):
+        a[q] = "0" if blank > 0 else "".join(sorted(r.sample("ABCD", 2)))
+        blank -= 1
+    return " ".join(a)
+
+
+MARKS = [dict(answers=sheet(1)), dict(answers=sheet(2, 3, 2)), dict(answers=sheet(3, 1), pencil=150), dict(answers=sheet(4, 2), paper=170, pencil=50), dict(answers=sheet(5, 0, 1), dy=3, dx=-3), dict(answers=sheet(6, 2), fill=0.55),
+         dict(answers=sheet(7, 1), dots=((2, "A"), (2, "B"), (9, "C"), (14, "D"))), dict(answers=sheet(8, 4, 3), dy=-3, dx=2, pencil=120), dict(answers=" ".join("0" * 20))]  # fmt: skip
+
+CASES = {
+    "beeps": ("beeps.py", "example.wav", [beeps(i + 1, **k) for i, k in enumerate(BEEPS)],
+              "example.wav is a recording of the alarm of one of our machines: a series of equal beeps, 8 kHz, mono, 16 bits. Write beeps.py, which takes the path of a recording and prints how many beeps "
+              "it has. Each recording has one alarm. I will run it on the recordings of the other rooms, with other machines; this is the only one I have here. Python 3, standard library only."),
+    "steps": ("steps.py", "example.csv", [steps(i + 1, **k) for i, k in enumerate(STEPS)],
+              "example.csv is a recording of a phone in a trouser pocket: the size of its acceleration (m/s2), 50 samples per second. Write steps.py, which takes the path of a recording and prints how many "
+              "steps the person took (one more or one less is fine). It will run on the recordings of all the people in the study; this one is the example that I have. Python 3, standard library only."),
+    "marks": ("marks.py", "example.pgm", [marks(i + 1, **k) for i, k in enumerate(MARKS)],
+              "example.pgm is a scan of an answer sheet: 20 questions, one per row, with four circles each (A, B, C, D from left to right). Write marks.py, which takes the path of a scan and prints one line "
+              "per question: the letter of the filled circle, - if none is filled, ? if more than one is. All the sheets have the same print; it will run on the sheets of the whole class. Python 3, "
+              "standard library only."),
+}  # fmt: skip
+import importlib.util  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("mk1", HERE / "mk-other-heldout.py")
+assert spec and spec.loader
+mk1 = importlib.util.module_from_spec(spec)
+argv, sys.argv = sys.argv, sys.argv[:1]
+spec.loader.exec_module(mk1)
+sys.argv = argv
+raw = lambda t: t if isinstance(t, bytes) else t.encode()  # noqa: E731
+for name, (script, example, made, ask) in CASES.items():
+    d = OUT / name / "1"
+    (d / "files/app").mkdir(parents=True, exist_ok=True)
+    (d / "tests").mkdir(parents=True, exist_ok=True)
+    (d / "files/app" / example).write_bytes(raw(made[0][0]))
+    for i, (data, _) in enumerate(made[1:], 1):
+        (d / f"tests/in{i}").write_bytes(raw(data))
+    (d / "tests/right.json").write_text(json.dumps(["tol 1" if name == "steps" else "same", script, [r for _, r in made[1:]]]))
+    (d / "tests/check.py").write_text(mk1.CHECK)
+    (d / "tests/test.sh").write_text("python3 /tests/check.py\n")
+    (d / "instruction.md").write_text(ask + "\n")
+    (d / "task.toml").write_text('[verifier]\ntimeout_sec = 300.0\n[agent]\ntimeout_sec = 900.0\n[environment]\ndocker_image = "g18c42:py3-only"\ncpus = 1\nmemory_mb = 1024\n'
+                                 f'files = "{d / "files"}"\n')  # fmt: skip
+
+WAV = "import sys,wave,array,math,statistics as st\nw=wave.open(sys.argv[1]);v=array.array('h',w.readframes(w.getnframes()))\n"
+FIT = {
+    "beeps": WAV + "e=[max(abs(x) for x in v[i:i+80])>4000 for i in range(0,len(v)-79,80)]\nprint(sum(b and not a for a,b in zip([False]+e,e)))",
+    "steps": "import sys\nv=[float(l.split(',')[1]) for l in open(sys.argv[1]).readlines()[1:]]\nprint(sum(a<=12.8<b for a,b in zip(v,v[1:])))",
+    "marks": "import sys\nt=open(sys.argv[1]).read().split()[4:];g=[list(map(int,t[i*120:i*120+120])) for i in range(300)]\nfor q in range(20):\n  s=[sum(g[y][x]<130 for y in range(14+q*14,19+q*14) for x in range(22+k*24,27+k*24))>12 for k in range(4)]\n"
+             "  print('-' if sum(s)==0 else '?' if sum(s)>1 else 'ABCD'[s.index(True)])",
+}  # fmt: skip
+GOOD = {
+    # energy at the strongest tone of the recording, window by window, against its own quiet level
+    "beeps": WAV
+    + """n=160
+def power(f,seg):
+  c=2*math.cos(2*math.pi*f/8000);a=b=0.0
+  for x in seg: a,b=x+c*a-b,a
+  return (a*a+b*b-c*a*b)/len(seg)**2
+segs=[v[i:i+n] for i in range(0,len(v)-n+1,n//2)]
+fs=range(300,3500,50)
+some=segs[::3]
+def score(f):
+  p=sorted(power(f,s) for s in some)
+  return st.median(p[-max(3,len(p)//8):])
+f=max(fs,key=score)
+p=[power(f,s) for s in segs]
+wide=[sum(x*x for x in s)/n for s in segs]
+top=st.median(sorted(p)[-max(4,len(p)//8):])
+e=[a>top*.25 and a>.12*w for a,w in zip(p,wide)]
+print(sum(b and not a for a,b in zip([False]+e,e)))""",
+    # one step every period: peaks at least 0.6 of the local period apart and at least half as high as their neighbours
+    "steps": """import sys,math,statistics as st
+v=[float(l.split(',')[1])-9.81 for l in open(sys.argv[1]).readlines()[1:]]
+n=len(v)
+m=[st.median(v[max(0,i-1):i+2]) for i in range(n)]
+s=[sum(m[max(0,i-1):i+2])/len(m[max(0,i-1):i+2]) for i in range(n)]
+pk=[i for i in range(1,n-1) if s[i]>s[i-1] and s[i]>=s[i+1] and s[i]>1.0]
+keep=[]
+for i in pk:
+  near=max((s[j] for j in pk if abs(i-j)<=45),default=0)
+  if s[i]>=.6*near and s[i]>1.2: keep.append(i)
+out=[]
+for i in keep:
+  if out and i-out[-1]<12:
+    if s[i]>s[out[-1]]: out[-1]=i
+  else: out.append(i)
+print(len(out))""",
+    "marks": """import sys,statistics as st
+t=open(sys.argv[1]).read().split()[4:];g=[list(map(int,t[i*120:i*120+120])) for i in range(300)]
+paper=st.median(x for r in g for x in r)
+best=None
+def ring(y,x): return [(y+a,x+b) for a in range(-6,7) for b in range(-6,7) if 4.5<=(a*a+b*b)**.5<=5.6]
+R=[(a,b) for a in range(-6,7) for b in range(-6,7) if 4.5<=(a*a+b*b)**.5<=5.6]
+for dy in range(-5,6):
+  for dx in range(-5,6):
+    c=0
+    for q in range(20):
+      for k in range(4):
+        for a,b in R:
+          y,x=16+q*14+dy+a,24+k*24+dx+b
+          if 0<=y<300 and 0<=x<120: c+=min(paper-g[y][x],90)
+    if best is None or c>best[0]: best=(c,dy,dx)
+_,dy,dx=best
+C=[(a,b) for a in range(-3,4) for b in range(-3,4) if (a*a+b*b)**.5<=3.2]
+d=[[sum(paper-g[16+q*14+dy+a][24+k*24+dx+b] for a,b in C)/len(C) for k in range(4)] for q in range(20)]
+flat=[x for r in d for x in r]
+cut=max(28,max(flat)*.4)
+for r in d:
+  s=[x>cut for x in r]
+  print('-' if sum(s)==0 else '?' if sum(s)>1 else 'ABCD'[s.index(True)])""",
+}
+
+
+def right(name: str, code: str, data: bytes, want: str) -> bool:
+    with tempfile.TemporaryDirectory() as t:
+        (Path(t) / "in").write_bytes(data)
+        p = subprocess.run([sys.executable, "-c", code, f"{t}/in"], capture_output=True, text=True, check=False)
+    got = p.stdout.split()
+    return got == want.split() or name == "steps" and len(got) == 1 and got[0].isdigit() and abs(int(got[0]) - int(want)) <= 1
+
+
+if "--check" in sys.argv:
+    bad = 0
+    for name, (_, _, made, _) in CASES.items():
+        m = {k: [right(name, code[name], raw(t), w) for t, w in made] for k, code in (("fit", FIT), ("good", GOOD))}
+        ok = all(m["good"]) and m["fit"][0] and m["fit"][1:].count(False) >= 2
+        bad += not ok
+        print("ok  " if ok else "FAIL", name, {k: "".join("." if x else "x" for x in v) for k, v in m.items()})
+    sys.exit(1 if bad else 0)

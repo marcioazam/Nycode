@@ -1,0 +1,6 @@
+terminal-bench/break-filter-js-from-html
+terminal-bench/crack-7z-hash
+terminal-bench/fix-code-vulnerability
+terminal-bench/fix-ocaml-gc
+terminal-bench/sanitize-git-repo
+terminal-bench/schemelike-metacircular-eval

@@ -1,0 +1,16 @@
+
+TB 2.1, stored runs: 3412 runs with an answer, 2248 under 8 messages
+  width A: 97 runs, 42 fail
+    constraints-scheduling 41 (0), chess-best-move 39 (38), sanitize-git-repo 9 (3), torch-tensor-parallelism 3 (0), feal-differential-cryptanalysis 2 (0), password-recovery 2 (0), mteb-leaderboard 1 (1)
+  width B: 97 runs, 42 fail
+    constraints-scheduling 41 (0), chess-best-move 39 (38), sanitize-git-repo 9 (3), torch-tensor-parallelism 3 (0), feal-differential-cryptanalysis 2 (0), password-recovery 2 (0), mteb-leaderboard 1 (1)
+  width C: 97 runs, 42 fail
+    constraints-scheduling 41 (0), chess-best-move 39 (38), sanitize-git-repo 9 (3), torch-tensor-parallelism 3 (0), feal-differential-cryptanalysis 2 (0), password-recovery 2 (0), mteb-leaderboard 1 (1)
+
+internal suites, round (i): 126 runs with an answer, 122 under 8 messages
+  width A: 0 runs, 0 fail
+    
+  width B: 0 runs, 0 fail
+    
+  width C: 0 runs, 0 fail
+    

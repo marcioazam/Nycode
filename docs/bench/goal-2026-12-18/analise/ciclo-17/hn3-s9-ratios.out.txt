@@ -1,0 +1,24 @@
+== v1 (hn3-s9-54e547d8fe6b)
+  beh-coupled-modules          turns x1.00 cost x1.10 pass 3/3 vs 3/3
+  beh-effort-mix               turns x1.00 cost x1.20 pass 3/3 vs 3/3
+  beh-long-checklist           turns x1.50 cost x1.50 pass 3/3 vs 3/3
+  beh-long-context             turns x1.00 cost x1.11 pass 3/3 vs 3/3
+  beh-review-subtle            turns x1.00 cost x1.24 pass 3/3 vs 3/3
+  beh-short-contract           turns x1.00 cost x0.71 pass 1/3 vs 0/3
+  median over tasks: turns x1.00 cost x1.16
+== v2 (hn3-s9-d01ba51dafe2)
+  beh-coupled-modules          turns x1.00 cost x1.12 pass 3/3 vs 3/3
+  beh-effort-mix               turns x1.00 cost x1.23 pass 3/3 vs 3/3
+  beh-long-checklist           turns x1.50 cost x1.50 pass 3/3 vs 3/3
+  beh-long-context             turns x0.80 cost x1.02 pass 3/3 vs 3/3
+  beh-review-subtle            turns x1.00 cost x1.17 pass 3/3 vs 3/3
+  beh-short-contract           turns x1.00 cost x1.23 pass 3/3 vs 0/3
+  median over tasks: turns x1.00 cost x1.20
+== v3 (hn3-s9-ec6a6754569b)
+  beh-coupled-modules          turns x1.25 cost x1.28 pass 3/3 vs 3/3
+  beh-effort-mix               turns x1.00 cost x1.24 pass 3/3 vs 3/3
+  beh-long-checklist           turns x1.50 cost x1.41 pass 3/3 vs 3/3
+  beh-long-context             turns x1.25 cost x1.17 pass 3/3 vs 3/3
+  beh-review-subtle            turns x1.00 cost x1.23 pass 3/3 vs 3/3
+  beh-short-contract           turns x1.00 cost x1.30 pass 3/3 vs 0/3
+  median over tasks: turns x1.12 cost x1.26

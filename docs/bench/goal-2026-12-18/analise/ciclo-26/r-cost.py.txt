@@ -1,0 +1,16 @@
+"""custom-memory-heap-crash and candidate guards: cost and wall per run in round (i), every arm."""
+import json, statistics, sys
+from collections import defaultdict
+from pathlib import Path
+base = Path.home() / "source/nycode-bench-g18/docs/bench/goal-2026-12-18/round-i/tb21/arms"
+if not base.exists():
+    base = Path.home() / "source/nycode/docs/bench/goal-2026-12-18/round-i/tb21/arms"
+for arm in sorted(p.name for p in base.iterdir()):
+    rows = defaultdict(list)
+    for x in open(base / arm / "runs.jsonl"):
+        r = json.loads(x); rows[r["task_id"].split("/")[-1]].append(r)
+    for t in ("custom-memory-heap-crash", "gpt2-codegolf", "write-compressor", "vulnerable-secret"):
+        rs = rows[t]
+        print(arm, t, "pass", sum(r.get("passed") is True and not r.get("error") for r in rs), "/", len(rs),
+              "cost", " ".join(f"{float(r.get('cost_usd') or 0):.3f}" for r in rs),
+              "wall", " ".join(f"{float(r['wall_s']):.0f}" for r in rs))

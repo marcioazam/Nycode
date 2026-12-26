@@ -1,0 +1,46 @@
+1 g18-round-i-tb21-7423f7fe2fa2/nycode apt+opam opam j ['-']   opam s 456
+1 g18-round-i-tb21-7423f7fe2fa2/nycode apt+opam opam j ['$(nproc)']   opam s 263
+1 g18-round-i-tb21-7423f7fe2fa2/nycode apt+opam opam j ['-', '-']   opam s 580
+1 g18-round-i-tb21-7423f7fe2fa2/nycode apt+opam opam j ['-']   opam s 478
+1 goal11-final-tb21-5b6cf9751c8a/nycode apt+opam opam j ['-']   opam s 412
+1 goal11-final-tb21-5b6cf9751c8a/nycode apt+opam opam j ['-', '-']   opam s 383
+1 goal11-final-tb21-98d8b53cc188/nycode apt+opam opam j ['-']   opam s 602
+0 goal11-final-tb21-98d8b53cc188/nycode apt+opam opam j ['-', '-']   opam s 545
+0 goal11-tb21-h7-20261211/nycode apt+opam opam j ['-', '-']   opam s 341
+0 goal11-tb21-h7-20261211/nycode apt+opam opam j ['-', '-']   opam s 601
+1 goal11-tb21-h7-20261211/nycode apt+opam opam j ['-', '-', '-']   opam s 977
+1 goal11-tb21-h7-20261211/nycode apt+opam opam j ['-', '-']   opam s 946
+1 goal11-tb21-h7-20261211/nycode-bashbg opam opam j ['-', '-', '-']   opam s 1144
+0 goal11-tb21-h7-20261211/nycode-bashbg apt+opam opam j ['-', '-', '-', '-']  killed opam s 1047
+1 goal11-tb21-h7-20261211/nycode-parity-bashbg apt+opam opam j ['-']   opam s 593
+0 goal11-tb21-h7-20261211/nycode-parity-bashbg apt+opam opam j ['-', '-', '-', '-', '-', '-'] OPAMJOBS killed opam s 1862
+0 goal11-tb21-h7-20261211/nycode-verify apt+opam opam j ['-', '-', '-', '-']  killed opam s 1749
+0 goal11-tb21-h7-20261211/nycode-verify apt+opam opam j ['-', '-', '-', '-', '2']  killed opam s 609
+0 goal11-tb21-h7-20261211/nycode-verify apt+opam opam j ['-', '-']  killed opam s 484
+1 goal11-tb21-h7-20261211/nycode-verify opam opam j ['2', '2']   opam s 1172
+0 goal11-tb21-h7-20261211/nycode-verify-bashbg opam opam j ['-', '-', '1']  killed opam s 1038
+0 goal11-tb21-h7-20261211/nycode-verify-bashbg apt+opam opam j ['-', '-', '-', '-']  killed opam s 926
+1 goal11-tb21-r3-20261212/nycode apt+opam opam j ['-']   opam s 612
+1 goal11-tb21-r3-20261212/nycode apt+opam opam j ['-', '-']   opam s 634
+1 goal11-tb21-r3-20261212/nycode apt+opam opam j ['-', '-', '-', '-', '-']   opam s 746
+0 goal11-tb21-r3-20261212/nycode apt+opam opam j ['-']   opam s 1296
+1 goal11-tb21-r3-20261212/nycode-h11-h16-h23 opam opam j ['-', '-']   opam s 1814
+1 goal11-tb21-r3-20261212/nycode-h11-h16-h23 apt+opam opam j ['$(nproc)', '$(nproc)']   opam s 530
+1 goal11-tb21-r3-20261212/nycode-h17 apt+opam opam j ['$(nproc)', '$(nproc)']   opam s 607
+1 goal11-tb21-r3-20261212/nycode-h17 apt+opam opam j ['-', '-']   opam s 978
+0 goal11-tb21-r3-20261212/nycode-h17 apt+opam opam j ['-', '-', '-', '-']  killed opam s 976
+1 goal11-tb21-r3-20261212/nycode-h17 apt+opam opam j ['-', '-']   opam s 1520
+1 goal11-tb21-r3-20261212/nycode-h17-placebo apt+opam opam j ['-']   opam s 627
+1 goal11-tb21-r3-20261212/nycode-h17-placebo apt+opam opam j ['-']   opam s 488
+0 goal11-tb21-r3-20261212/nycode-h17-placebo apt+opam opam j ['-']   opam s 29
+1 goal11-tb21-r3-20261212/nycode-h17-placebo apt+opam opam j ['-', '-']   opam s 647
+1 goal11-tb21-r3-20261212/nycode-h20 apt+opam opam j ['-', '-']   opam s 65
+1 goal11-tb21-r3-20261212/nycode-h20 apt+opam opam j ['-']   opam s 443
+0 goal11-tb21-r3-20261212/nycode-h20 apt+opam opam j ['-', '-', '-', '-', '-', '-'] OPAMJOBS killed opam s 1172
+0 goal11-tb21-r3-20261212/nycode-h20 apt+opam opam j ['-']   opam s 165
+1 goal11-tb21-r3-20261212/nycode-h22 apt+opam opam j ['-', '-']   opam s 1007
+1 goal11-tb21-r3-20261212/nycode-h22 apt+opam opam j ['-', '-', '-', '-', '-']   opam s 851
+('apt+opam', 'jobs set') 3/6
+('apt+opam', 'no jobs') 21/32
+('opam', 'jobs set') 1/2
+('opam', 'no jobs') 2/2

@@ -1,0 +1,18 @@
+== H-N6 A/B: treatment nycode vs control nycode-abs-paths-off (same round)
+cobol-modernization: nycode 2707 nycode-abs-paths-off 2660 diff +47
+financial-document-processor: nycode 2602 nycode-abs-paths-off 2555 diff +47
+fix-code-vulnerability: nycode 3688 nycode-abs-paths-off 3641 diff +47
+install-windows-3.11: nycode 2592 nycode-abs-paths-off 2545 diff +47
+openssl-selfsigned-cert: nycode 2733 nycode-abs-paths-off 2686 diff +47
+overfull-hbox: nycode 2364 nycode-abs-paths-off 2317 diff +47
+path-tracing: nycode 2502 nycode-abs-paths-off 2455 diff +47
+tasks 7; mean diff +47.0; distinct [(47, 7)]
+== H-N6 A/B control vs round (i) nycode (main since round (i))
+cobol-modernization: nycode-abs-paths-off 2660 nycode 2660 diff +0
+financial-document-processor: nycode-abs-paths-off 2555 nycode 2555 diff +0
+fix-code-vulnerability: nycode-abs-paths-off 3641 nycode 3641 diff +0
+install-windows-3.11: nycode-abs-paths-off 2545 nycode 2545 diff +0
+openssl-selfsigned-cert: nycode-abs-paths-off 2686 nycode 2686 diff +0
+overfull-hbox: nycode-abs-paths-off 2317 nycode 2317 diff +0
+path-tracing: nycode-abs-paths-off 2455 nycode 2455 diff +0
+tasks 7; mean diff +0.0; distinct [(0.0, 7)]

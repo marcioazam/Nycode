@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Findings of the bench review of 2026-12-23 (lanes/review-hn1c-tools.md) in the unfilled tools of the H-N1' A/B: the report separates the two R
+tasks that were chosen after emulator results, shows harm in the guard task by task, and the mechanism guard wants the held turn to have acted.
+No deciding rule changes. Counted replacements; the files as they were are in before-review-hn1c/. Usage: hn1b-review-fix.py"""
+
+import os
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+
+
+def edit(name: str, *pairs: tuple[str, str, int]) -> None:
+    p = T18 / name
+    t = p.read_text()
+    for a, b, n in pairs:
+        assert t.count(a) == n, f"{name}: {t.count(a)} matches of {a[:90]!r}, want {n}"
+        t = t.replace(a, b)
+    q = p.with_name(p.name + ".new")
+    q.write_text(t)
+    q.chmod(p.stat().st_mode)
+    os.replace(q, p)
+
+
+edit(
+    "hn1b-suite.py",
+    (
+        'SUITES = {"ab_hn1b_r": R_TASKS, "ab_hn1b_guard": GUARD_TASKS}\n',
+        '''# the two R tasks chosen after emulator results that favored the treatment: every report shows them apart from the other four
+PICKED = ("terminal-bench/make-doom-for-mips", "terminal-bench/train-fasttext")
+# where the turn that comes back after 120 s would act most (research/cycle39/held-calls.out)
+EXPOSED = tuple(f"terminal-bench/{t}" for t in ("make-doom-for-mips", "mteb-leaderboard", "schemelike-metacircular-eval", "make-mips-interpreter"))
+SUITES = {"ab_hn1b_r": R_TASKS, "ab_hn1b_guard": GUARD_TASKS}
+''',
+        1,
+    ),
+)
+edit(
+    "hn1b-ab-analyze.py",
+    (
+        "    draws = {p: [] for p in parts}\n",
+        """    halves = {h: [i for i, t in enumerate(runs["R"][TRT]) if (t in suite_mod.PICKED) == (h == "picked")] for h in ("picked", "others")}
+    draws, split = {p: [] for p in parts}, {h: [] for h in halves}
+""",
+        1,
+    ),
+    (
+        """        boot_tb.append(
+            cps_ratio(b["R"][TRT] + b["G"][TRT]""",
+        """        for h, at in halves.items():
+            split[h].append(statistics.mean(b["R"][TRT][i][0] - b["R"][CTRL][i][0] for i in at))
+        boot_tb.append(
+            cps_ratio(b["R"][TRT] + b["G"][TRT]""",
+        1,
+    ),
+    (
+        """    relato = {  # the first block of the report; the same fields, for the JSON reader
+""",
+        """    gap = {p: [x[0] - y[0] for x, y in zip(pt[p][TRT], pt[p][CTRL], strict=True)] for p in ("R", "G")}
+    names = {p: list(runs[p][TRT]) for p in ("R", "G")}
+    relato = {  # the first block of the report; the same fields, for the JSON reader
+        "r_split": {h: {"tasks": [names["R"][i] for i in at], "delta": statistics.mean(gap["R"][i] for i in at), "ic90": ic90(sorted(split[h])),
+                        "net_tasks": sum(gap["R"][i] for i in at)} for h, at in halves.items()},
+        "guard_gaps": {t: [pt["G"][TRT][i][0], pt["G"][CTRL][i][0]] for i, t in enumerate(names["G"]) if gap["G"][i]},
+""",
+        1,
+    ),
+)
+edit(
+    "hn1b-ab-report.py",
+    (
+        """    r_tasks: list[str]
+""",
+        """    r_tasks: list[str]
+    picked: tuple[str, ...]
+""",
+        1,
+    ),
+    (
+        """    md = [f"# A/B da H-N1' (lembrete de verificação com limite de turnos): {res['verdict']}", "", "## Relato", "",
+""",
+        """    short = lambda t: f"`{t.split('/')[-1]}`"
+    half = lambda h: f"Δ {fmt(rl['r_split'][h]['delta'])} {ci(rl['r_split'][h]['ic90'])}, {rl['r_split'][h]['net_tasks']:+.2f} tarefas no saldo"
+    gaps = {sign: [(t, x, y) for t, (x, y) in rl["guard_gaps"].items() if (x > y) == (sign == "acima")] for sign in ("abaixo", "acima")}
+    side = lambda sign: (f"{len(gaps[sign])} tarefas {sign} do controle, {sum(x - y for _, x, y in gaps[sign]):+.2f} no saldo"
+                         + (": " + "; ".join(f"{short(t)} {fmt(x, 2)}/{fmt(y, 2)}" for t, x, y in gaps[sign]) if gaps[sign] else ""))  # fmt: skip
+    md = [f"# A/B da H-N1' (lembrete de verificação com limite de turnos): {res['verdict']}", "", "## Relato", "",
+""",
+        1,
+    ),
+    (
+        """          (f"- Guarda (parte C): tratamento""",
+        """          f"- Das tarefas de R, as {len(c.picked)} escolhidas depois de resultado do emulador ({', '.join(map(short, c.picked))}): {half('picked')}.",
+          f"- As outras {n_r - len(c.picked)} de R: {half('others')}.",
+          (f"- Guarda (parte C): tratamento""",
+        1,
+    ),
+    (
+        """aprovações; Δ de taxa (média por tarefa) {fmt(g['delta_rate'])} {ci(g['ic90_rate'])}."),
+          (f"- Saldo""",
+        """aprovações; Δ de taxa (média por tarefa) {fmt(g['delta_rate'])} {ci(g['ic90_rate'])}."),
+          f"- Guarda, tarefa a tarefa (tratamento/controle): {side('abaixo')}. {side('acima')}.",
+          (f"- Saldo""",
+        1,
+    ),
+    (
+        """f"- ADOTA é decisão de gate sobre \\"{n_r} tarefas escolhidas pelo mecanismo mais guardas\\", não ganho no TB inteiro.", "",
+""",
+        """(f"- ADOTA é decisão de gate sobre {n_r} tarefas, {len(c.picked)} delas escolhidas depois de resultado do emulador, mais guardas; não é ganho "
+           f"no TB inteiro. Um ganho só nessas {len(c.picked)} basta para adotar, e o A/B não separa as peças do tratamento."), "",
+""",
+        1,
+    ),
+)
+edit("hn1b-ab-analyze.py", ("K_INT, list(TASKS[\"R\"])\n", "K_INT, list(TASKS[\"R\"]), suite_mod.PICKED\n", 1))
+edit(
+    "hn1b-ab-guards.py",
+    (
+        '"hn1b-manip-diff.py", "hn1b-arm-asserts.py", "ab-hn1b-checkout.sh", "hn1b-leak-scan.py")} | {\n',
+        '"hn1b-manip-diff.py", "hn1b-arm-asserts.py", "ab-hn1b-checkout.sh", "hn1b-leak-scan.py", "wait-bench.sh", "wait-host.sh", "wait-own.sh",\n'
+        '    "own-work/pgrep")} | {\n',
+        1,
+    ),
+    ('HELD = "[bash-timeout] Still running after 120 s"\n', 'HELD = re.compile(r"\\[bash-timeout\\] Still running after \\d+ s: left running in the background")\n', 1),
+    ('SAME_INT = (-5, 5)  # tokens\n', 'SAME_INT = (-5, 5)  # tokens\nEXPOSED = _suite.EXPOSED\n', 1),
+    (
+        "_spec.loader.exec_module(g3)\n",
+        "_spec.loader.exec_module(g3)\n"
+        '_spec = importlib.util.spec_from_file_location("hn1b_suite_g", HERE / "hn1b-suite.py")\n'
+        "assert _spec and _spec.loader\n"
+        "_suite = importlib.util.module_from_spec(_spec)\n"
+        "_spec.loader.exec_module(_suite)\n",
+        1,
+    ),
+    (
+        '''def end_of_run(label: str, pdir: Path, valid: dict, arms: tuple[str, str]) -> dict[str, int]:
+    """Runs whose turn came back after 120 s, and treatment runs whose reminder lists files; a control run with the first is refused."""
+    seen = {"held": 0, "listed": 0}
+    for arm in arms:
+        for t, rows in sorted(valid[arm].items()):
+            for r in rows:
+                entries = entries_of(g3.trial_path(pdir, arm, r)) or []
+                held = any(HELD in text_of(e["message"]) for e in entries if (e.get("message") or {}).get("role") == "toolResult")
+                if held and arm == arms[1]:
+                    raise NaoMedido(f"mechanism ({label}): {arm} {t}#{r['rep']} got its turn back after 120 s")
+                seen["held"] += held
+                seen["listed"] += arm == arms[0] and any(
+                    e.get("customType") == "verify-reminder" and LISTED in str(e.get("content")) for e in entries
+                )
+    return seen
+''',
+        '''def end_of_run(label: str, pdir: Path, valid: dict, arms: tuple[str, str]) -> dict:
+    """Runs whose turn came back before their command ended, and treatment runs whose reminder lists files. Refuses a control run with the first
+    and a control with too many sessions that cannot be read (none of them could show it)."""
+    held_by_task: dict[str, int] = {}
+    listed, blind, runs = [], [], 0
+    for arm in arms:
+        for t, rows in sorted(valid[arm].items()):
+            for r in rows:
+                entries = entries_of(g3.trial_path(pdir, arm, r))
+                runs += arm == arms[1]
+                if entries is None:
+                    blind += [f"{t}#{r['rep']}"] if arm == arms[1] else []
+                    continue
+                held = any(HELD.search(text_of(e["message"])) for e in entries if (e.get("message") or {}).get("role") == "toolResult")
+                if held and arm == arms[1]:
+                    raise NaoMedido(f"mechanism ({label}): {arm} {t}#{r['rep']} got its turn back before its command ended")
+                if held:
+                    held_by_task[t] = held_by_task.get(t, 0) + 1
+                if arm == arms[0] and any(e.get("customType") == "verify-reminder" and LISTED in str(e.get("content")) for e in entries):
+                    listed.append((t, bool(r["passed"])))
+    if len(blind) > MISS_MAX * runs:
+        raise NaoMedido(f"mechanism ({label}): {len(blind)} of {runs} {arms[1]} runs without a session to read: {blind[:4]}")
+    same = [bool(r["passed"]) for t in {t for t, _ in listed} for r in valid[arms[1]][t]]
+    rate = {t: [sum(bool(r["passed"]) for r in valid[a][t]) / len(valid[a][t]) for a in arms] for t in EXPOSED if t in valid[arms[0]]}
+    return {"held": sum(held_by_task.values()), "held_by_task": held_by_task, "listed": len(listed), "listed_passed": sum(ok for _, ok in listed),
+            "control_on_them": [sum(same), len(same)], "exposed_rates": rate}  # fmt: skip
+''',
+        1,
+    ),
+    (
+        """        end[d] = end_of_run(d, ab / d, valid[p], arms)
+""",
+        """        end[d] = end_of_run(d, ab / d, valid[p], arms)
+        if p == "R" and not end[d]["held"]:
+            raise NaoMedido(f"mechanism ({d}): no {arms[0]} run got its turn back: one piece of the treatment never acted")
+""",
+        1,
+    ),
+    (
+        """    md += ["", "Tratamento (TB): execuções em que a vez voltou em 120 s, e em que o lembrete listou arquivos:"]
+    md += [f"- {d}: {x['held']} e {x['listed']}" for d, x in res["end_of_run"].items()]
+""",
+        """    md += ["", "Tratamento (TB): execuções em que a vez voltou antes do fim do comando, e em que o lembrete listou arquivos (aprovadas; controle nas mesmas tarefas):"]
+    md += [f"- {d}: {x['held']} e {x['listed']} ({x['listed_passed']}; {x['control_on_them'][0]} de {x['control_on_them'][1]})" for d, x in res["end_of_run"].items()]
+    md += ["", "Onde a volta da vez mais age: taxa do tratamento/controle e execuções tratadas em que ela agiu:"]
+    md += [
+        f"- `{t.split('/')[-1]}`: {a:.2f}/{b:.2f}, {x['held_by_task'].get(t, 0)}"
+        for x in res["end_of_run"].values()
+        for t, (a, b) in x["exposed_rates"].items()
+    ]
+""",
+        1,
+    ),
+    (
+        "- mechanism 3: no control run got its turn back after 120 s (HELD in a tool result). Descriptive: the treatment runs that did, and the ones\n"
+        "  whose reminder lists files (LISTED).\n",
+        "- mechanism 3: no control run got its turn back before its command ended (HELD in a tool result; at most MISS_MAX of its sessions unreadable),\n"
+        "  and at least one treatment run of part B did. Descriptive: those runs by task, and the ones whose reminder lists files (LISTED).\n",
+        1,
+    ),
+)
+print("ok")

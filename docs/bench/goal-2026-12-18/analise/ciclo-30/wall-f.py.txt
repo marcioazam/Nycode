@@ -1,0 +1,20 @@
+"""P(the wall rule of (b) passes) by factor f on every Nycode wall, registered rule (all tasks) and without the 3 refusals; k 12. Uses cycle 15's loader."""
+import importlib.util, sys, math
+from pathlib import Path
+import numpy as np
+C = Path.home() / ".local/state/bench/goal18-tools/research/cycle15"
+spec = importlib.util.spec_from_file_location("wp", C / "wall-power.py"); m = importlib.util.module_from_spec(spec)
+tb = Path(sys.argv[1]); sys.argv = ["x", str(tb), "200"]; spec.loader.exec_module(m)
+data = m.load(tb); ny = data["nycode"]
+for ref in ("cc-vanilla", "pi-vanilla"):
+    rd = data[ref]
+    for scope in ("all", "no refusal"):
+        ts = sorted(t for t in ny if t in rd and (scope == "all" or t not in m.REFUSAL))
+        lr0 = np.array([math.log(np.mean(ny[t]) / np.mean(rd[t])) for t in ts])
+        cells = []
+        for f in (1.0, 0.98, 0.96, 0.94, 0.92, 0.90, 0.86, 0.80):
+            rng = np.random.default_rng(20261230); hits = 0
+            for _ in range(200):
+                lr = np.array([math.log(rng.choice(ny[t], 12).mean() * f / rng.choice(rd[t], 12).mean()) for t in ts]); hits += m.p_rule(lr, rng) >= 0.80
+            cells.append(f"{f:.2f}: {hits / 200:.2f} (P {m.p_rule(lr0 + math.log(f), np.random.default_rng(1)):.2f})")
+        print(f"{ref:11} {scope:10} ratio {math.exp(lr0.mean()):.3f} | " + "  ".join(cells))

@@ -1,0 +1,122 @@
+suite: 6 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (80 tasks): S_RATE 69.000, S_COST 6.961 (prereg 69.000 / 6.961: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn10 prep 2026-12-22T15:44:50-03:00 sha=55ea36abc086 out=/home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086
+
+added 362 packages in 21s
+Fetching models.dev catalog...
+Fetching models.dev decision models...
+Fetching NVIDIA NIM models...
+Fetching OpenRouter models...
+Fetching Vercel AI Gateway models...
+Generated provider catalogs and src/models.generated.ts
+Generated JSON model values under src/providers/data/
+
+Model Statistics:
+  Total tool-capable models: 1707
+  Reasoning-capable models: 1509
+  amazon-bedrock: 208 chat models, 0 image models, 0 classifier models
+  ant-ling: 5 chat models, 0 image models, 0 classifier models
+  anthropic: 18 chat models, 0 image models, 0 classifier models
+  azure: 40 chat models, 0 image models, 0 classifier models
+  baseten: 17 chat models, 0 image models, 5 classifier models
+  cerebras: 3 chat models, 0 image models, 0 classifier models
+  cloudflare-ai-gateway: 52 chat models, 0 image models, 0 classifier models
+  cloudflare-workers-ai: 14 chat models, 0 image models, 5 classifier models
+  deepseek: 2 chat models, 0 image models, 0 classifier models
+  fireworks: 73 chat models, 0 image models, 0 classifier models
+  github-copilot: 32 chat models, 0 image models, 2 classifier models
+  google-vertex: 14 chat models, 0 image models, 0 classifier models
+  google: 25 chat models, 0 image models, 0 classifier models
+  groq: 4 chat models, 0 image models, 0 classifier models
+  huggingface: 95 chat models, 0 image models, 0 classifier models
+  kimi-coding: 7 chat models, 0 image models, 0 classifier models
+  meta: 6 chat models, 0 image models, 0 classifier models
+  minimax-cn: 7 chat models, 0 image models, 0 classifier models
+  minimax: 7 chat models, 0 image models, 0 classifier models
+  mistral: 24 chat models, 0 image models, 0 classifier models
+  moonshotai-cn: 6 chat models, 0 image models, 0 classifier models
+  moonshotai: 6 chat models, 0 image models, 0 classifier models
+  nvidia: 13 chat models, 0 image models, 0 classifier models
+  openai-codex: 10 chat models, 0 image models, 0 classifier models
+  openai: 39 chat models, 0 image models, 1 classifier models
+  opencode-go: 33 chat models, 0 image models, 5 classifier models
+  opencode: 94 chat models, 0 image models, 7 classifier models
+  openrouter: 431 chat models, 80 image models, 58 classifier models
+  qwen-token-plan-cn: 21 chat models, 0 image models, 0 classifier models
+  qwen-token-plan-individual: 13 chat models, 0 image models, 0 classifier models
+  qwen-token-plan-individual-cn: 13 chat models, 0 image models, 0 classifier models
+  qwen-token-plan: 21 chat models, 0 image models, 0 classifier models
+  together: 22 chat models, 0 image models, 0 classifier models
+  typesafe: 0 chat models, 0 image models, 1 classifier models
+  vercel-ai-gateway: 310 chat models, 0 image models, 30 classifier models
+  xai: 4 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-ams: 3 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-cn: 3 chat models, 0 image models, 0 classifier models
+  xiaomi-token-plan-sgp: 3 chat models, 0 image models, 0 classifier models
+  xiaomi: 3 chat models, 0 image models, 0 classifier models
+  zai-coding-cn: 3 chat models, 0 image models, 0 classifier models
+  zai: 3 chat models, 0 image models, 0 classifier models
+Generated model data is valid.
+Built packages/coding-agent/dist/bundle (113 files, 15.3 MiB)
+2.1.0
+bundle ok: /home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086/nycode-bundle.tgz.part 8.7M, 619 entries; no forbidden paths
+- Pré-registro SHA-256: `5329c083839be4c2`
+- Tarefas: n=6 / N_official=6, k=20, lotes=20 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 240 | Custo estimado: US$ 50.40 / 67.20 / 90.72 (teto US$ 300.00) | Tempo est.: ~140 min
+suite: 6 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (80 tasks): S_RATE 69.000, S_COST 6.961 (prereg 69.000 / 6.961: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn10 prep 2026-12-22T16:18:04-03:00 sha=55ea36abc086 out=/home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086
+2.1.0
+- Pré-registro SHA-256: `5329c083839be4c2`
+- Tarefas: n=6 / N_official=6, k=20, lotes=20 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 240 | Custo estimado: US$ 50.40 / 67.20 / 90.72 (teto US$ 300.00) | Tempo est.: ~140 min
+suite: 6 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (80 tasks): S_RATE 69.000, S_COST 6.961 (prereg 69.000 / 6.961: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn10 prep 2026-12-22T16:21:31-03:00 sha=55ea36abc086 out=/home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086
+2.1.0
+- Pré-registro SHA-256: `5329c083839be4c2`
+- Tarefas: n=6 / N_official=6, k=20, lotes=20 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 240 | Custo estimado: US$ 50.40 / 67.20 / 90.72 (teto US$ 300.00) | Tempo est.: ~140 min
+suite: 6 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (80 tasks): S_RATE 69.000, S_COST 6.961 (prereg 69.000 / 6.961: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn10 prep 2026-12-22T23:49:43-03:00 sha=55ea36abc086 out=/home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086
+2.1.0
+- Pré-registro SHA-256: `5329c083839be4c2`
+- Tarefas: n=6 / N_official=6, k=20, lotes=20 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 240 | Custo estimado: US$ 50.40 / 67.20 / 90.72 (teto US$ 300.00) | Tempo est.: ~140 min
+suite: 6 tasks
+BASE OK: round (i) 81 tasks x 4 reps, no infra row; outside R (80 tasks): S_RATE 69.000, S_COST 6.961 (prereg 69.000 / 6.961: match)
+arm asserts ok
+arm-switch check ok (9 keys)
+allowed names present: BENCH_CC_CREDENTIALS BENCH_JOBS BENCH_MIN_FREE_GB BENCH_OVERLAY_DIR BENCH_PR_BUDGET BENCH_REPO NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION NYCODE_AGY_CLIENT NYCODE_NO_LOCAL_LLM
+== ab-hn10 prep 2026-12-23T00:26:19-03:00 sha=55ea36abc086 out=/home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086
+2.1.0
+- Pré-registro SHA-256: `5329c083839be4c2`
+- Tarefas: n=6 / N_official=6, k=20, lotes=20 (batch_size=100), jobs=6
+- Execuções pagas pendentes: 240 | Custo estimado: US$ 50.40 / 67.20 / 90.72 (teto US$ 300.00) | Tempo est.: ~140 min
+ready: user on CPUs 6-11,18-23, CPU probes 2.609 1.003 2.527 1.008, load 81.37 71.68 57.28 at 2026-12-23T00:32:04-03:00
+== ab-hn10: 1.20 h left do not fit the token life; waiting for a refresh 2026-12-23T00:32:04-03:00
+fresh-token: refreshed at 2026-12-23T00:32:04-03:00 (long-lived token, no wait)
+ready: user on CPUs 6-11,18-23, CPU probes 2.556 1.003 2.568 1.000, load 79.20 72.06 57.87 at 2026-12-23T00:32:34-03:00
+== ab-hn10 attempt 1 start 2026-12-23T00:32:34-03:00 sha=55ea36abc086 need=1.20h refresh=2026-12-23T00:29:05-03:00 load=79.20 72.06 57.87
+sota round: /home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086 spent=US$14.8669 not_verified=False
+== ab-hn10 attempt 1 exit=0 2026-12-23T02:41:42-03:00
+strip 20261223T054143Z: moved nothing; rate-limit rows 0
+== ab-hn10 complete 2026-12-23T02:41:51-03:00
+SCORE_INTEGRITY: PASS
+  - nycode: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 0, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 120}
+  - nycode-pipe-crash-off: {"digest_mismatches": 0, "egress_failures": 0, "missing_provenance": 0, "missing_transcript": 0, "missing_verifier": 0, "passed_with_git_peek": 0, "passed_with_skip_added": 0, "rescore_mismatches": 0, "unlocked_runs": 0, "valid_runs": 120}
+archive: /home/marcio/bench-archive/g18-ab-hn10-55ea36abc086-20261223T002621.tar.zst (12998559 bytes) sha256 9fd2a6ed11db130326e7f57cd2739a6a3ee8077bdc515aad6854f593926b831e
+== ab-hn10 done 2026-12-23T02:42:18-03:00 out=/home/marcio/.local/state/bench/g18-ab-hn10-55ea36abc086

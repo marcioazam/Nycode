@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Finding 6 of lanes/review-hn1c-tools.md: wait-bench.sh took a memory check that said nothing (a missing or broken wait-own.sh) as a pass. Now
+only its `quiet` and `my work` lines are. Counted replacements, atomic. The live file changes only while no A/B that uses it runs.
+Usage: wait-bench-closed.py <dir with wait-bench.sh and test_wait_bench.py>"""
+
+import os
+import sys
+from pathlib import Path
+
+D = Path(sys.argv[1])
+
+
+def edit(name: str, *pairs: tuple[str, str]) -> None:
+    p = D / name
+    t = p.read_text()
+    for a, b in pairs:
+        assert t.count(a) == 1, f"{name}: {t.count(a)} matches of {a[:90]!r}"
+        t = t.replace(a, b)
+    q = p.with_name(p.name + ".new")
+    q.write_text(t)
+    q.chmod(p.stat().st_mode)
+    os.replace(q, p)
+
+
+edit(
+    "wait-bench.sh",
+    (
+        """memory() { # wait-quiet.sh prints `busy: memory ...` when memory or swap is out of its limits, whatever the load
+  local line
+  line=$(MAX_LOAD15=100000 bash "$QUIET" check)
+  [[ $line != "busy: memory"* ]] || {
+    echo "$line"
+    return 1
+  }
+}
+""",
+        """memory() { # with the load limit out of the way, wait-quiet.sh prints `quiet:` or `busy: my work` only when memory and swap are fine
+  local line
+  line=$(MAX_LOAD15=100000 bash "$QUIET" check)
+  [[ $line == "quiet:"* || $line == "busy: my work"* ]] || {
+    echo "${line:-busy: the memory check said nothing}"
+    return 1
+  }
+}
+""",
+    ),
+)
+edit(
+    "test_wait_bench.py",
+    (
+        """    assert run("check", FAIL="1")[:2] == (1, "busy: the CPU probe failed")
+""",
+        """    for said, want in (("", "busy: the memory check said nothing"), ("wait-own.sh: broken", "wait-own.sh: broken"), ("busy: other", "busy: other")):
+        assert run("check", line=said, rc=1) == (1, want, ["called: check load=100000"], [])  # only its own two lines are a pass
+    assert run("check", FAIL="1")[:2] == (1, "busy: the CPU probe failed")
+""",
+    ),
+    ('line="busy: load15 60 >= 20", TURN_ON="1")', 'line="busy: my work running (load15 60)", TURN_ON="1")'),
+)
+print("ok")

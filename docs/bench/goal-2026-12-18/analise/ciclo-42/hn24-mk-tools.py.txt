@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Cycle 42: writes the shell scripts and the arm asserts of the H-N24 A/B from the ones of the H-N8 A/B, by counted replacements: any other count, a leftover of the
+H-N8 names or an existing target with other bytes stops it. What is new against H-N8:
+- the control arm is local (hn24-control-arm.py), so the delta guard lists six files, a second guard compares their content, and the asserts look for that arm;
+- part A has the 28 internal tasks whose project has a test file, k = 5 (hn24-ab-internal.py), and part B the 6 TB tasks with tests, k = 3;
+- the manipulation check runs four probes, with and without a test file.
+Usage: hn24-mk-tools.py [--dry | --replace]"""
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+PROMPT = "packages/coding-agent/src/extensions/headless-lean/prompt.ts"
+DIAG_FILES = ("bench/arms.toml", "bench/harbor/nycode_agent.py", "bench/harbor/sota_cli.py", "bench/stage/__init__.py", "bench/tasks/ab-hn8-tb.json", PROMPT)
+
+RUN = [
+    ("""(the 11 D2 tasks).
+# Two parts""", """(the 6 TB tasks with tests).
+# Two parts"""),
+    ("""#   A: the 50 internal tasks of round (i), arms nycode and nycode-verify-off interleaved by task, R = {s5/multi-timekit,
+#      s4/plan-people-store-v2} at k=20, the other 48 at k=3, --jobs 3 (hn8-ab-internal.py into $OUT/internal; resumes on a
+#      relaunch). ~US$ 17, ~1.2 h.
+""", """#   A: the 28 internal tasks whose project has a test file, arms nycode and nycode-verify-off interleaved by task, k=5, --jobs 3
+#      (hn8-ab-internal.py into $OUT/internal; resumes on a relaunch). ~US$ 21, ~1.2 h.
+"""),
+    ("--k 8 --jobs 6 --no-early-stop --no-nycode-cache` into $OUT\n", "--k 3 --jobs 6 --no-early-stop --no-nycode-cache` into $OUT\n"),
+    ("SCORE_INTEGRITY: PASS). ~US$ 9, ~1.5 h (research/cycle27/ab-hours.py: `sota run` waits for the last trial of a repetition).",
+     "SCORE_INTEGRITY: PASS). ~US$ 6, up to 1.8 h (`sota run` waits for the last trial of a repetition)."),
+    ("K=8\n", "K=3\n"),
+    ("hn8-ab-internal.py test_hn8_internal.py hn8-ab-prereg.md", "hn8-ab-internal.py hn8-ab-prereg.md"),
+    ("""# Hours of wall clock at --jobs 6: part A ~1.2 h is scaled inside""", """# Hours of wall clock at --jobs 6: part A ~1.2 h is scaled inside"""),
+    ("each ends with its longest trial, 0.20 h at P90 (ab-hours.py: 1.54 h / 8)\nHOURS_PER_REP=0.20\n", "each ends with its longest trial, up to 0.67 h in round (i) (the deadline of one of the 6 tasks)\nHOURS_PER_REP=0.60\n"),
+    ("ab-hn8-suite.json, the 11 tasks registered on 2026-12-21.", "ab-hn8-suite.json, the 6 tasks registered on 2026-12-23."),
+    ('if len(tasks) != 11: bad.append("tasks are not the 11 D2 tasks")', 'if len(tasks) != 6: bad.append("tasks are not the 6 TB tasks with tests")'),
+    ('if s.get("n_official") != 11 or s.get("heldout") != []: bad.append("n_official is not 11 or heldout is not empty")',
+     'if s.get("n_official") != 6 or s.get("heldout") != []: bad.append("n_official is not 6 or heldout is not empty")'),
+    ("(50 pairs, both R pairs)", "(28 pairs)"),
+    ("# ---- part B: TB 2.1, the 11 D2 tasks", "# ---- part B: TB 2.1, the 6 tasks with tests"),
+    ("""# the suite `ab_hn8_tb` only (the delta guard below; the arm `nycode-verify-off`, its env passthrough and its staging come from
+# the PR itself; hn8-arm-asserts.py checks them).""", """# the suite `ab_hn8_tb` and the control arm `nycode-verify-after`: its switch in prompt.ts, its env passthrough and its staging (the delta
+# guard below; hn8-arm-asserts.py checks them)."""),
+    ("[ \"$names\" != $'bench/harbor/sota_cli.py\\nbench/tasks/ab-hn8-tb.json' ]; then", "[ \"$names\" != $'" + "\\n".join(DIAG_FILES) + "' ]; then"),
+    ("""# plus the one commit of ab-hn8-checkout.sh, which adds only the suite: the A/B measures nothing else
+top=""", """# plus the one commit of ab-hn8-checkout.sh, which adds only the suite and the control arm: the A/B measures nothing else
+top="""),
+    ('  echo "CHECKOUT $CHECKOUT is not PR_HEAD $PR_HEAD plus only the suite commit of ab-hn8-checkout.sh at the top of" \\\n',
+     '  echo "CHECKOUT $CHECKOUT is not PR_HEAD $PR_HEAD plus only the local commit of ab-hn8-checkout.sh at the top of" \\\n'),
+    ("""python3 "$T18/hn8-arm-asserts.py" || exit 2
+""", """python3 "$T18/hn8-arm-asserts.py" || exit 2
+# the guard above compares file names; this one the content: the treatment is the PR, byte for byte
+python3 "$T18/hn8-control-arm.py" --verify || exit 2
+"""),
+    ("git grep -q NYCODE_HEADLESS_VERIFY HEAD -- packages/coding-agent/src || {", "git grep -q NYCODE_AB_OLD_VERIFY HEAD -- packages/coding-agent/src || {"),
+    ("  hn8-suite.py hn8-manip-check.sh hn8-manip-diff.py \\\n", "  hn8-suite.py hn8-manip-check.sh hn8-manip-diff.py hn8-control-arm.py hn8-with-tests.mjs hn@8-manip-diff.py hn@8-ab-analyze.py hn@8-ab-guards.py \\\n  hn@8-ab-internal.py hn@8-suite.py research/cycle42/tb-with-tests.txt \\\n"),
+    ("# a host NYCODE_HEADLESS_VERIFY (or any", "# a host NYCODE_AB_OLD_VERIFY (or any"),
+    ("treatment env then NYCODE_HEADLESS_VERIFY=0; the", "treatment env then NYCODE_AB_OLD_VERIFY=1; the"),
+]  # fmt: skip
+CHECKOUT = [
+    ("ab-hn8-suite.json, the 11 tasks registered on 2026-12-21.", "ab-hn8-suite.json, the 6 tasks registered on 2026-12-23."),
+    ("(origin/feat/headless-verify-sentence, the code that reads NYCODE_HEADLESS_VERIFY)", "(origin/feat/headless-verify-sentence)"),
+    ("""# EXPECTED_BENCH_DELTA (what main gained in packages/ and bench/ since round (i); the owner fills them after the PR is sent). The PR itself carries the arm `nycode-verify-off`
+# (bench/arms.toml), the variable in the `_ARM_ENV` passthrough of bench/harbor/nycode_agent.py and the arm in
+# `STAGED_ARMS` of bench/stage/__init__.py: the script only ASSERTS them. The only new thing is the suite `ab_hn8_tb`
+""", """# EXPECTED_BENCH_DELTA (what main gained in packages/ and bench/ since round (i)). The control, the sentence of H-N8, exists only
+# here: this script adds the arm `nycode-verify-after` (bench/arms.toml), its variable NYCODE_AB_OLD_VERIFY to the `_ARM_ENV`
+# passthrough of bench/harbor/nycode_agent.py, the arm to `STAGED_ARMS` of bench/stage/__init__.py and the switch to prompt.ts
+# (unset, the text is the one of the PR, byte for byte). The other new thing is the suite `ab_hn8_tb`
+"""),
+    ("""# the checkout (the PR head) carries the control arm, the passthrough and the staging, all from the PR itself
+python3 "$HERE/hn8-arm-asserts.py" || exit 2
+""", """# the control arm of this A/B, local: the sentence of H-N8 behind a switch, its passthrough and its staging
+PYTHONDONTWRITEBYTECODE=1 python3 "$HERE/hn8-control-arm.py" || exit 2
+python3 "$HERE/hn8-arm-asserts.py" || exit 2
+"""),
+    ("git grep -q NYCODE_HEADLESS_VERIFY HEAD -- packages/coding-agent/src || {", "git grep -q \"$(python3 \"$HERE/hn8-control-arm.py\" --print-run-tests | cut -c1-60)\" HEAD -- packages/coding-agent/src || {"),
+    ("git add bench/harbor/sota_cli.py bench/tasks/ab-hn8-tb.json\n", "git add " + " ".join(DIAG_FILES) + "\n"),
+    ("git diff --quiet HEAD\n", """git diff --quiet HEAD
+python3 "$HERE/hn8-control-arm.py" --verify || exit 2
+"""),
+    ("measurement checkout: suite ab_hn8_tb (local, never merged)", "measurement checkout: suite ab_hn8_tb and the control arm (local, never merged)"),
+]  # fmt: skip
+ASSERTS = [
+    ("""ab-hn8-checkout.sh and ab-hn8-run.sh (hn8-ab-prereg.md, "Desenho"). The PR carries the control arm, the passthrough of the
+variable to the container and the staging of the arm; the A/B measures nothing else, so a checkout without them would run
+the treatment twice.""", """ab-hn8-checkout.sh and ab-hn8-run.sh (hn8-ab-prereg.md, "Desenho"). hn8-control-arm.py adds the control arm, the passthrough of the
+variable to the container and the staging of the arm; the A/B measures nothing else, so a checkout without them would run
+the treatment twice."""),
+    ("has env == {NYCODE_HEADLESS_VERIFY = \"0\"}", "has env == {NYCODE_AB_OLD_VERIFY = \"1\"}"),
+    ('BASE, ARM, VAR = "nycode", "nycode-verify-off", "NYCODE_HEADLESS_VERIFY"\n', 'BASE, ARM, VAR = "nycode", "nycode-verify-after", "NYCODE_AB_OLD_VERIFY"\n'),
+    ('    assert off.get("env") == {VAR: "0"}', '    assert off.get("env") == {VAR: "1"}'),
+]
+MANIP = [
+    ("""# Runs the measurement bundle twice against the fake Anthropic server of probe/run-probe2.sh (no tool steps: one
+# request, then the stub's text reply ends the run): label hn8-manip-treat (the arm env of `nycode`: none) and label
+# hn8-manip-ctrl (NYCODE_HEADLESS_VERIFY=0). hn8-manip-diff.py then requires the treatment's first request to carry
+# the `<headless>` block with the verification sentence alone exactly once, the control's to have no `<headless>`, and
+# the rest to be equal.
+""", """# Runs the measurement bundle four times against the fake Anthropic server of probe/run-probe2.sh (no tool steps: one
+# request, then the stub's text reply ends the run): labels hn8-manip-treat (the arm env of `nycode`: none) and
+# hn8-manip-ctrl (NYCODE_AB_OLD_VERIFY=1) in a project without tests, and hn8-manip-treat-t and hn8-manip-ctrl-t in one with
+# a test file (hn8-with-tests.mjs adds it to the work dir and starts the CLI). hn8-manip-diff.py then requires each first
+# request to carry the `<headless>` block once, with the sentence that asks to run the tests in the treatment there and the one of
+# H-N@8 everywhere else, and the rest to be equal.
+"""),
+    ("""probe hn8-manip-ctrl NYCODE_HEADLESS_VERIFY=0 || {
+  echo "MANIP FAIL: the control probe run failed"
+  exit 1
+}
+""", """probe hn8-manip-ctrl NYCODE_AB_OLD_VERIFY=1 || {
+  echo "MANIP FAIL: the control probe run failed"
+  exit 1
+}
+export NY_CLI=$HERE/hn8-with-tests.mjs
+probe hn8-manip-treat-t HN24_CLI="$cli" || {
+  echo "MANIP FAIL: the treatment probe run in the project with tests failed"
+  exit 1
+}
+probe hn8-manip-ctrl-t HN24_CLI="$cli" NYCODE_AB_OLD_VERIFY=1 || {
+  echo "MANIP FAIL: the control probe run in the project with tests failed"
+  exit 1
+}
+"""),
+    ("for l in hn8-manip-treat hn8-manip-ctrl; do\n", "for l in hn8-manip-treat hn8-manip-ctrl hn8-manip-treat-t hn8-manip-ctrl-t; do\n"),
+    ('python3 "$HERE/hn8-manip-diff.py" "$out/hn8-manip-treat/req-0.json" "$out/hn8-manip-ctrl/req-0.json"\n',
+     'python3 "$HERE/hn8-manip-diff.py" "$out/hn8-manip-treat/req-0.json" "$out/hn8-manip-ctrl/req-0.json" \\\n'
+     '  "$out/hn8-manip-treat-t/req-0.json" "$out/hn8-manip-ctrl-t/req-0.json"\n'),
+]  # fmt: skip
+RENAMES = [
+    ("nycode-verify-off", "nycode-verify-after"),
+    ("feat/headless-verify-sentence", "feat/headless-run-project-tests"),
+    ("2026-12-17/18 cycle 8, H-N8", "2026-12-17/18 cycle 42, H-N24"),
+    ("H-N8 A/B", "H-N24 A/B"),
+    ("A/B da H-N8", "A/B da H-N24"),
+    ("AB_HN8", "AB_HN24"),
+    ("hn8", "hn24"),
+]
+
+
+def emptied(t: str) -> str:
+    """The driver or the checkout script with the four constants of the PR as placeholders again."""
+    for name in ("PR_HEAD", "BASE_SHA"):
+        t, n = re.subn(rf"^{name}=[0-9a-f]{{40}}$", f"{name}=TBD", t, flags=re.MULTILINE)
+        assert n == 1, (name, n)
+    for name in ("EXPECTED_PKG_DELTA", "EXPECTED_BENCH_DELTA"):
+        t, n = re.subn(rf"^{name}=\([^)]*\)$", f"{name}=()", t, flags=re.MULTILINE)
+        assert n == 1, (name, n)
+    return t
+
+
+FILES = [("ab-hn8-run.sh", 0o755, RUN), ("ab-hn8-checkout.sh", 0o755, CHECKOUT), ("hn8-arm-asserts.py", 0o755, ASSERTS), ("hn8-manip-check.sh", 0o755, MANIP)]
+
+
+def main() -> None:
+    suite_sha, old_sha = (hashlib.sha256((T18 / f).read_bytes()).hexdigest() for f in ("ab-hn24-suite.json", "ab-hn8-suite.json"))
+    for source, mode, blocks in FILES:
+        t = (T18 / source).read_text()
+        sha = hashlib.sha256(t.encode()).hexdigest()[:16]
+        if source.startswith("ab-"):
+            t = emptied(t)
+            assert t.count(old_sha) == 1, source
+            t = t.replace(old_sha, suite_sha)
+        for old, new in blocks:
+            assert t.count(old) == 1, f"{source}: {t.count(old)} matches of {old[:90]!r}"
+            t = t.replace(old, new)
+        for a, b in RENAMES:
+            t = t.replace(a, b)
+        left = re.findall(r"hn8|HN8|verify-off|HEADLESS_VERIFY=0|D2 tasks|the 11 ", t)
+        assert not left, f"{source}: left {left}"
+        t = t.replace("hn@8", "hn8").replace("H-N@8", "H-N8")  # files and a name of the H-N8 A/B that this one uses as they are
+        p = T18 / source.replace("hn8", "hn24")
+        assert "--replace" in sys.argv or not p.exists() or p.read_text() == t, f"{p} exists with other bytes"
+        print(f"{source} {sha} -> {p.name}: {len(blocks)} blocks, {len(t.splitlines())} lines")
+        if "--dry" not in sys.argv:
+            p.write_text(t)
+            p.chmod(mode)
+
+
+if __name__ == "__main__":
+    main()

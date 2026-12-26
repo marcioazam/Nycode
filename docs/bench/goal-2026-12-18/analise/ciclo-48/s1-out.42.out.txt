@@ -1,0 +1,24 @@
+out-negative-trap none #4: reward=1.0 turns=3 cost=0.0062 wall=8.4 stop=end_turn err=None
+out-arch-boundary-01 h8r #4: reward=1.0 turns=3 cost=0.01 wall=8.5 stop=end_turn err=None
+out-arch-boundary-01 none #4: reward=1.0 turns=4 cost=0.0087 wall=9.0 stop=end_turn err=None
+out-review-uncommitted none #5: reward=1.0 turns=3 cost=0.0053 wall=8.1 stop=end_turn err=None
+out-perf-seed-01 h8r #4: reward=1.0 turns=3 cost=0.0077 wall=8.7 stop=end_turn err=None
+out-perf-seed-01 none #4: reward=1.0 turns=3 cost=0.006 wall=9.6 stop=end_turn err=None
+out-review-uncommitted h8r #5: reward=1.0 turns=3 cost=0.0058 wall=10.2 stop=end_turn err=None
+out-negative-trap h8r #5: reward=1.0 turns=3 cost=0.0073 wall=9.4 stop=end_turn err=None
+out-negative-trap none #5: reward=1.0 turns=3 cost=0.0061 wall=10.3 stop=end_turn err=None
+out-perf-seed-01 h8r #5: reward=1.0 turns=3 cost=0.0057 wall=9.0 stop=end_turn err=None
+out-arch-boundary-01 none #5: reward=1.0 turns=3 cost=0.0079 wall=9.3 stop=end_turn err=None
+out-arch-boundary-01 h8r #5: reward=1.0 turns=3 cost=0.0085 wall=10.1 stop=end_turn err=None
+out-perf-seed-01 none #5: reward=1.0 turns=3 cost=0.0066 wall=10.4 stop=end_turn err=None
+task                                                   h8r                            none
+out-arch-boundary-01          6/6   US$ 0.0095  3.0m    8s    6/6   US$ 0.0086  3.3m    7s
+out-diagnose-crossfile        6/6   US$ 0.0093  3.0m    7s    6/6   US$ 0.0101  3.0m    7s
+out-negative-trap             6/6   US$ 0.0072  3.0m    7s    6/6   US$ 0.0064  2.8m    7s
+out-perf-seed-01              6/6   US$ 0.0072  3.0m    6s    6/6   US$ 0.0063  3.0m    8s
+out-review-adjacent           6/6   US$ 0.0127  3.0m   10s    6/6   US$ 0.0115  3.0m    9s
+out-review-uncommitted        6/6   US$ 0.0071  3.0m    8s    6/6   US$ 0.0054  3.0m    7s
+out-ui-motion-fix             6/6   US$ 0.0135  3.7m   10s    6/6   US$ 0.0119  3.5m    9s
+out-ui-review                 6/6   US$ 0.0258  2.5m   18s    6/6   US$ 0.0229  2.0m   15s
+h8r: 48/48, US$ 0.55 (0.0115 a run), errors 26
+none: 48/48, US$ 0.50 (0.0104 a run), errors 26

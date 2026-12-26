@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""Cycle 42: in how many runs a command ran the project's tests (pytest, unittest or the test file), by kind of request. Usage: ran-tests.py <label> ..."""
+import collections, json, re, sys
+from pathlib import Path
+OUT = Path(__file__).resolve().parent / "out"
+ASK = {"explain", "which-function", "largest"}
+RUN = re.compile(r"(?:^|[\s;&|(])(?:python3?\s+-m\s+(?:pytest|unittest)|pytest\b|python3?\s+\S*test\S*\.py)", re.M)
+c = collections.defaultdict(lambda: [0, 0])
+for label in sys.argv[1:]:
+    for f in sorted((OUT / label / "transcripts").glob("*.json")):
+        m = re.fullmatch(r"(.+)-(ft5-n|ft5|ft4-n|ft4|c1-n|c2-n|none|h8-n|w1-n|rt2-n|h8|ft2|rt2|rt)-(\d+)", f.stem)
+        msgs = json.loads(f.read_text()); msgs = msgs if isinstance(msgs, list) else msgs["messages"]
+        cmds = [str((b.get("input") or {}).get("command") or "") for x in msgs if x["role"] == "assistant" for b in x["content"] if b.get("type") == "tool_use"]
+        k = c[label, m[2], "question" if m[1] in ASK else "change"]
+        k[0] += any(RUN.search(x) for x in cmds); k[1] += 1
+for (l, a, k), (n, d) in sorted(c.items()): print(f"{l:12} {a:6} {k:9} ran the tests in {n}/{d}")

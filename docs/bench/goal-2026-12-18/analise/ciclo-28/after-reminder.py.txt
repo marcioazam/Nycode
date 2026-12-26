@@ -1,0 +1,51 @@
+"""Cycle 28 (read-only): what the reminded runs of the D2 screen did after the reminder: did the first answer call a tool, how many
+calls, did any file change, how long is the second final answer against the first one, and what each piece cost. Numbers only.
+Usage: after-reminder.py <D2 dir> [arm]"""
+
+import json
+import statistics as st
+import sys
+from pathlib import Path
+
+root, arm = Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "nycode-verify-reminder"
+PRICE = {"input": 2e-6, "output": 10e-6, "cacheRead": 0.1e-6, "cacheWrite": 2.5e-6}
+
+
+def text_of(m: dict) -> str:
+    return "\n".join(b.get("text") or "" for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "text")
+
+
+def usd(m: dict) -> float:
+    u = m.get("usage") or {}
+    return sum(u.get(k, 0) * p for k, p in PRICE.items())
+
+
+rows = []
+for line in (root / "arms" / arm / "runs.jsonl").open():
+    r = json.loads(line)
+    files = sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl"))
+    if not files:
+        continue
+    entries = [json.loads(x) for f in files for x in f.read_text(encoding="utf-8").split("\n") if x.strip()]
+    at = next((i for i, e in enumerate(entries) if e.get("customType") == "verify-reminder" and e.get("type") == "custom_message"), None)
+    msgs = [(i, e["message"]) for i, e in enumerate(entries) if e.get("type") == "message" and e["message"].get("role") == "assistant"]
+    if at is None:
+        rows.append({"task": r["task_id"], "ok": r["passed"], "fired": False})
+        continue
+    before, after = [m for i, m in msgs if i < at], [m for i, m in msgs if i > at]
+    calls = [[b for b in m["content"] if b.get("type") == "toolCall"] for m in after]
+    last = after[-1] if after else None
+    ended = bool(last) and not calls[-1]
+    rows.append({"task": r["task_id"], "ok": r["passed"], "fired": True, "calls": sum(map(len, calls)), "msgs": len(after),
+                 "first_tool": bool(calls and calls[0]), "ended": ended, "len1": len(text_of(before[-1])), "len2": len(text_of(last)) if ended else None,
+                 "usd_all": sum(map(usd, before + after)), "usd_after": sum(map(usd, after)), "usd_last": usd(last) if ended else 0.0,
+                 "out_last": (last.get("usage") or {}).get("output", 0) if ended else 0, "out1": (before[-1].get("usage") or {}).get("output", 0)})  # fmt: skip
+f = [r for r in rows if r["fired"]]
+print(f"{arm}: {len(rows)} runs, reminded {len(f)}; ended with an answer after it {sum(r['ended'] for r in f)}")
+print(f"first answer after the reminder calls a tool: {sum(r['first_tool'] for r in f)} of {len(f)}; tool calls after it: median "
+      f"{st.median(r['calls'] for r in f)}, 0 in {sum(r['calls'] == 0 for r in f)}")  # fmt: skip
+e = [r for r in f if r["ended"]]
+print(f"length of the final answer, characters: before {st.median(r['len1'] for r in e):.0f}, after {st.median(r['len2'] for r in e):.0f}; "
+      f"output tokens of the last message: before {st.median(r['out1'] for r in e):.0f}, after {st.median(r['out_last'] for r in e):.0f}")  # fmt: skip
+a, b, c = sum(r["usd_after"] for r in f), sum(r["usd_last"] for r in f), sum(r["usd_all"] for r in f)
+print(f"US$ after the reminder {a:.3f} = {a / (c - a):.3f} of what came before; its last message {b:.3f} = {b / a:.3f} of it")

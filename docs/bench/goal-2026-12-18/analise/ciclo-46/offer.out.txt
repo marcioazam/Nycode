@@ -1,0 +1,19 @@
+3578 runs; short failures with a doubt, points: 1.08 without the tasks that have a change of their own
+mteb-retrieve                        runs  42  short failures  42, with a doubt  18 (0.53 points)  short passes   0, with a doubt   0  has a change of its own
+raman-fitting                        runs  46  short failures  37, with a doubt  18 (0.48 points)  short passes   9, with a doubt   1
+configure-git-webserver              runs  46  short failures  11, with a doubt   4 (0.11 points)  short passes  35, with a doubt  18
+train-fasttext                       runs  42  short failures  38, with a doubt   2 (0.06 points)  short passes   4, with a doubt   0
+(security or biology)                runs  42  short failures  40, with a doubt   2 (0.06 points)  short passes   2, with a doubt   0
+sparql-university                    runs  42  short failures   2, with a doubt   2 (0.06 points)  short passes  40, with a doubt  20
+overfull-hbox                        runs  46  short failures   6, with a doubt   2 (0.05 points)  short passes  40, with a doubt   7
+custom-memory-heap-crash             runs  46  short failures  25, with a doubt   2 (0.05 points)  short passes  21, with a doubt   0  has a change of its own
+make-mips-interpreter                runs  42  short failures   5, with a doubt   1 (0.03 points)  short passes  37, with a doubt   6
+winning-avg-corewars                 runs  42  short failures   1, with a doubt   1 (0.03 points)  short passes  41, with a doubt   1
+install-windows-3.11                 runs  42  short failures  33, with a doubt   1 (0.03 points)  short passes   9, with a doubt   0
+compile-compcert                     runs  42  short failures  14, with a doubt   1 (0.03 points)  short passes  27, with a doubt   0
+gpt2-codegolf                        runs  42  short failures   5, with a doubt   1 (0.03 points)  short passes  37, with a doubt  14
+merge-diff-arc-agi-task              runs  42  short failures   1, with a doubt   1 (0.03 points)  short passes  41, with a doubt   0
+make-doom-for-mips                   runs  42  short failures  35, with a doubt   1 (0.03 points)  short passes   5, with a doubt   0
+db-wal-recovery                      runs  42  short failures   3, with a doubt   1 (0.03 points)  short passes  39, with a doubt   0
+(security or biology)                runs  46  short failures  44, with a doubt   1 (0.03 points)  short passes   2, with a doubt   0
+short passes 2908, with a doubt 177 (6%)

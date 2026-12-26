@@ -1,0 +1,407 @@
+{
+ "adaptive-rejection-sampler": {
+  "passes": 39,
+  "answered": 41,
+  "runs": 42
+ },
+ "bn-fit-modify": {
+  "passes": 40,
+  "answered": 42,
+  "runs": 42
+ },
+ "break-filter-js-from-html": {
+  "passes": 59,
+  "answered": 68,
+  "runs": 70
+ },
+ "build-pmars": {
+  "passes": 36,
+  "answered": 42,
+  "runs": 42
+ },
+ "build-pov-ray": {
+  "passes": 39,
+  "answered": 42,
+  "runs": 42
+ },
+ "cancel-async-tasks": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "chess-best-move": {
+  "passes": 7,
+  "answered": 45,
+  "runs": 46
+ },
+ "circuit-fibsqrt": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "cobol-modernization": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "code-from-image": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "compile-compcert": {
+  "passes": 27,
+  "answered": 28,
+  "runs": 42
+ },
+ "configure-git-webserver": {
+  "passes": 35,
+  "answered": 46,
+  "runs": 46
+ },
+ "constraints-scheduling": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "count-dataset-tokens": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "crack-7z-hash": {
+  "passes": 69,
+  "answered": 69,
+  "runs": 70
+ },
+ "custom-memory-heap-crash": {
+  "passes": 21,
+  "answered": 46,
+  "runs": 46
+ },
+ "db-wal-recovery": {
+  "passes": 39,
+  "answered": 42,
+  "runs": 42
+ },
+ "distribution-search": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "dna-assembly": {
+  "passes": 28,
+  "answered": 42,
+  "runs": 42
+ },
+ "dna-insert": {
+  "passes": 2,
+  "answered": 46,
+  "runs": 46
+ },
+ "extract-elf": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "extract-moves-from-video": {
+  "passes": 8,
+  "answered": 8,
+  "runs": 42
+ },
+ "feal-differential-cryptanalysis": {
+  "passes": 68,
+  "answered": 69,
+  "runs": 70
+ },
+ "feal-linear-cryptanalysis": {
+  "passes": 36,
+  "answered": 36,
+  "runs": 62
+ },
+ "filter-js-from-html": {
+  "passes": 2,
+  "answered": 42,
+  "runs": 42
+ },
+ "financial-document-processor": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "fix-code-vulnerability": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "fix-git": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "fix-ocaml-gc": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "gcode-to-text": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "git-leak-recovery": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "gpt2-codegolf": {
+  "passes": 37,
+  "answered": 42,
+  "runs": 42
+ },
+ "headless-terminal": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "hf-model-inference": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "install-windows-3.11": {
+  "passes": 9,
+  "answered": 41,
+  "runs": 42
+ },
+ "kv-store-grpc": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "large-scale-text-editing": {
+  "passes": 38,
+  "answered": 46,
+  "runs": 46
+ },
+ "largest-eigenval": {
+  "passes": 41,
+  "answered": 46,
+  "runs": 46
+ },
+ "llm-inference-batching-scheduler": {
+  "passes": 39,
+  "answered": 40,
+  "runs": 42
+ },
+ "log-summary-date-ranges": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "mailman": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "make-doom-for-mips": {
+  "passes": 4,
+  "answered": 12,
+  "runs": 42
+ },
+ "make-mips-interpreter": {
+  "passes": 37,
+  "answered": 42,
+  "runs": 42
+ },
+ "merge-diff-arc-agi-task": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "model-extraction-relu-logits": {
+  "passes": 36,
+  "answered": 42,
+  "runs": 42
+ },
+ "modernize-scientific-stack": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "mteb-leaderboard": {
+  "passes": 10,
+  "answered": 42,
+  "runs": 42
+ },
+ "mteb-retrieve": {
+  "passes": 0,
+  "answered": 42,
+  "runs": 42
+ },
+ "multi-source-data-merger": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "nginx-request-logging": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "openssl-selfsigned-cert": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "overfull-hbox": {
+  "passes": 40,
+  "answered": 46,
+  "runs": 46
+ },
+ "password-recovery": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "path-tracing": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "path-tracing-reverse": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "polyglot-c-py": {
+  "passes": 35,
+  "answered": 46,
+  "runs": 46
+ },
+ "polyglot-rust-c": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "prove-plus-comm": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "pypi-server": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "pytorch-model-cli": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "pytorch-model-recovery": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "query-optimize": {
+  "passes": 30,
+  "answered": 46,
+  "runs": 46
+ },
+ "raman-fitting": {
+  "passes": 9,
+  "answered": 46,
+  "runs": 46
+ },
+ "regex-chess": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "regex-log": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "reshard-c4-data": {
+  "passes": 34,
+  "answered": 42,
+  "runs": 42
+ },
+ "rstan-to-pystan": {
+  "passes": 23,
+  "answered": 23,
+  "runs": 42
+ },
+ "sam-cell-seg": {
+  "passes": 36,
+  "answered": 42,
+  "runs": 42
+ },
+ "sanitize-git-repo": {
+  "passes": 38,
+  "answered": 42,
+  "runs": 42
+ },
+ "schemelike-metacircular-eval": {
+  "passes": 14,
+  "answered": 14,
+  "runs": 42
+ },
+ "sparql-university": {
+  "passes": 40,
+  "answered": 42,
+  "runs": 42
+ },
+ "sqlite-db-truncate": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ },
+ "sqlite-with-gcov": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "torch-pipeline-parallelism": {
+  "passes": 31,
+  "answered": 42,
+  "runs": 42
+ },
+ "torch-tensor-parallelism": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "train-fasttext": {
+  "passes": 3,
+  "answered": 36,
+  "runs": 42
+ },
+ "tune-mjcf": {
+  "passes": 40,
+  "answered": 42,
+  "runs": 42
+ },
+ "video-processing": {
+  "passes": 12,
+  "answered": 46,
+  "runs": 46
+ },
+ "vulnerable-secret": {
+  "passes": 70,
+  "answered": 70,
+  "runs": 70
+ },
+ "winning-avg-corewars": {
+  "passes": 41,
+  "answered": 42,
+  "runs": 42
+ },
+ "write-compressor": {
+  "passes": 42,
+  "answered": 42,
+  "runs": 42
+ }
+}

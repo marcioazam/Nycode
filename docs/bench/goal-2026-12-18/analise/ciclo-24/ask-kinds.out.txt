@@ -1,0 +1,2 @@
+3402 runs with a trace; runs that use each reader: {'nproc': 231, 'cpuinfo': 2, 'lscpu': 1}
+runs that read the count without nproc: 0

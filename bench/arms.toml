@@ -159,6 +159,42 @@ profile = "arm nycode with NYCODE_COMPACT_AT=1000000 (no compaction limit inside
 stage_prefix = "bench-nycode"
 env = { NYCODE_COMPACT_AT = "1000000" }
 
+# Tool arm (2026-12-17 goal, cycle 26, H-N10: does reporting a crash that a pipe hides help?): same stage and build as
+# `nycode`, without the `bash` pipeline crash note; `nycode` is the treatment.
+
+[nycode-pipe-crash-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_BASH_PIPE_CRASH=0 (no crash note for a bash pipeline; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_BASH_PIPE_CRASH = "0" }
+
+# Tool arm (2026-12-17 goal, cycle 31, H-N13: does a note on a call refused for a missing required argument help?): same
+# stage and build as `nycode`, without that note on the `bash` result; `nycode` is the treatment.
+
+[nycode-arg-note-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_BASH_ARG_NOTE=0 (no note for a missing Python argument; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_BASH_ARG_NOTE = "0" }
+
+# Headless arm (2026-12-17 goal, cycles 33 and 34, H-N15: does a reminder to start a lasting process with the path of the
+# request help?): same stage and build as `nycode`, without that reminder; `nycode` is the treatment.
+
+[nycode-left-running-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_LEFT_RUNNING=0 (no reminder for a process left with a relative path; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_LEFT_RUNNING = "0" }
+
 # Prompt arm (2026-12-09 goal, hypothesis 6: does the headless ponytail section make runs stop before verifying?):
 # same stage and build as `nycode`, compared with the control `nycode` on Terminal-Bench 2.1 (`bench/run.py sota run`).
 
@@ -182,3 +218,55 @@ effort = "medium"
 profile = "arm nycode with NYCODE_HEADLESS_MISSING_TOOL=0 (no missing-tool notice in runs without UI; control for nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_HEADLESS_MISSING_TOOL = "0" }
+
+# Prompt arm (2026-12-21, goal 2026-12-17 cycle 8, H-N8: does the verification sentence kept under parity raise
+# accuracy on the tasks that fail on a stated rule or a value outside a list?): same stage and build as `nycode`, with
+# the `<headless>` section dropped as `main` sent it before item 13; `nycode` is the treatment.
+
+[nycode-verify-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_VERIFY=0 (no headless verification sentence under parity; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_VERIFY = "0" }
+
+# Headless arm (goal 2026-12-17/18, H-N1' with H-N16 and H-N18, cycles 12, 38 and 39): does the end of a long top-level headless
+# run (the turn back after 120 s of a bounded wait, then a check before the final answer that also lists the files the run
+# created) raise accuracy at <= 1.25x US$/solved (ADR-0060)? Same stage and build as `nycode`, without the two;
+# `nycode` is the treatment.
+
+[nycode-verify-reminder-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_VERIFY_REMINDER=0 and NYCODE_HEADLESS_LONG_RUN=0 (no check before the final answer, and a bounded wait holds the turn, in runs without UI; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_VERIFY_REMINDER = "0", NYCODE_HEADLESS_LONG_RUN = "0" }
+
+# Headless arm (goal 2026-12-17/18, H-N19, cycle 41): does asking a top-level headless run that typed its result and ran no
+# program to work it out again with one raise accuracy at <= 1.25x US$/solved (ADR-0060)? Same stage and build as `nycode`,
+# without the request; `nycode` is the treatment.
+
+[nycode-typed-result-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_TYPED_RESULT_CHECK=0 (a headless run that typed its result ends without being asked to check it with a program; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_TYPED_RESULT_CHECK = "0" }
+
+# Prompt arm (2026-12-21, goal 2026-12-17 cycle 17, H-N3r: does the regression-test rule, on by default, make a bug fix
+# add a test that fails without it?): same stage and build as `nycode`, without the rule; `nycode` is the treatment.
+
+[nycode-regression-off]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "medium"
+profile = "arm nycode with NYCODE_HEADLESS_REGRESSION_TEST=0 (no regression-test rule in the headless working contract; control for nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_HEADLESS_REGRESSION_TEST = "0" }

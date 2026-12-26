@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Cycle 29 (read-only, exploratory): model time per message in the round (i) Terminal-Bench sessions of the three arms, measured the same way:
+from the entry that gave the model its input (user text or the last tool result) to the end of the assistant message (CC writes one entry per
+content block: the last entry of the same message id). Fits latency = a + b * output tokens per arm (Theil-Sen on task-balanced samples is
+overkill: least absolute deviations by iteration), and compares per task the median residual at a common slope. Numbers only.
+Usage: turn-latency.py <round (i) TB dir>"""
+
+import json
+import statistics as st
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+ROUND = Path(sys.argv[1])
+REFUSED = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+
+
+def ts(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def nycode_like(files):
+    """(latency, output, context, tools in the message) per assistant message of a Nycode or Pi session"""
+    for f in files:
+        prev = None
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            if not x.strip():
+                continue
+            e = json.loads(x)
+            m = e.get("message") or {}
+            if e.get("type") != "message":
+                continue
+            t = ts(e["timestamp"])
+            if m.get("role") == "assistant":
+                u = m.get("usage") or {}
+                if prev is not None and u.get("output") and m.get("stopReason") not in ("error", "aborted"):
+                    yield t - prev, u["output"], u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0), u.get("cacheWrite", 0), m.get("model")
+                prev = None
+            else:
+                prev = t
+
+
+def cc(files):
+    for f in files:
+        prev, cur, last, usage, model = None, None, None, None, None
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            if not x.strip():
+                continue
+            e = json.loads(x)
+            if e.get("isSidechain") or e.get("type") not in ("user", "assistant"):
+                continue
+            t = ts(e["timestamp"])
+            m = e.get("message") or {}
+            if e["type"] == "assistant":
+                if m.get("id") != cur:
+                    if cur is not None and prev is not None and usage.get("output_tokens"):
+                        yield last - prev, usage["output_tokens"], usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0) + usage.get("cache_creation_input_tokens", 0), usage.get("cache_creation_input_tokens", 0), model
+                    if cur is not None:
+                        prev = pending
+                    cur = m.get("id")
+                last, usage, model = t, m.get("usage") or {}, m.get("model")
+            else:
+                pending = t
+                if cur is not None and prev is not None and usage.get("output_tokens"):
+                    yield last - prev, usage["output_tokens"], usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0) + usage.get("cache_creation_input_tokens", 0), usage.get("cache_creation_input_tokens", 0), model
+                cur, prev = None, t
+        if cur is not None and prev is not None and usage and usage.get("output_tokens"):
+            yield last - prev, usage["output_tokens"], usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0) + usage.get("cache_creation_input_tokens", 0), usage.get("cache_creation_input_tokens", 0), model
+
+
+data = {}
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    rows = []
+    for line in (ROUND / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line)
+        task = r["task_id"].split("/")[-1]
+        if task in REFUSED:
+            continue
+        agent = Path(r["trial_dir"]) / "agent"
+        if arm == "cc-vanilla":
+            it = cc([f for f in sorted(agent.glob("sessions/projects/*/*.jsonl")) if not f.name.startswith("agent-")])
+        else:
+            it = nycode_like(sorted(agent.glob("**/sessions/**/*.jsonl")))
+        rows += [(task, *v) for v in it if 0 < v[0] < 900 and v[4] == "claude-sonnet-5-5"]
+    data[arm] = rows
+
+
+def lad(x, y, n=60):  # least absolute deviations, iteratively reweighted
+    A = np.c_[np.ones(len(x)), x]
+    w = np.ones(len(x))
+    for _ in range(n):
+        beta = np.linalg.lstsq(A * w[:, None] ** 0.5, y * w**0.5, rcond=None)[0]
+        w = 1 / np.maximum(np.abs(y - A @ beta), 1e-3)
+    return beta
+
+
+for arm, rows in data.items():
+    lat, out, ctx = (np.array([r[i] for r in rows], float) for i in (1, 2, 3))
+    a, b = lad(out, lat)
+    print(f"{arm:11} messages {len(rows):5}  latency median {np.median(lat):.2f} s  output median {np.median(out):.0f}  latency = {a:.2f} s + {1000 * b:.2f} ms per output token; context median {np.median(ctx):.0f}")
+    for lo, hi in ((1, 100), (100, 200), (200, 400), (400, 800), (800, 2000), (2000, 9999)):
+        k = (out >= lo) & (out < hi)
+        print(f"     output {lo:4}-{hi:4}: n {k.sum():5}  latency median {np.median(lat[k]) if k.any() else float('nan'):6.2f} s  output median {np.median(out[k]) if k.any() else float('nan'):6.0f}")
+slope = np.mean([lad(np.array([r[2] for r in rows], float), np.array([r[1] for r in rows], float))[1] for rows in data.values()])
+per = {arm: defaultdict(list) for arm in data}
+for arm, rows in data.items():
+    for r in rows:
+        per[arm][r[0]].append(r[1] - slope * r[2])
+print(f"common slope {1000 * slope:.2f} ms per token")
+for ref in ("cc-vanilla", "pi-vanilla"):
+    ds = [st.median(per["nycode"][t]) - st.median(per[ref][t]) for t in per["nycode"] if t in per[ref]]
+    rng = np.random.default_rng(20261229)
+    bs = [np.median(rng.choice(ds, len(ds))) for _ in range(4000)]
+    print(f"nycode - {ref}: median over {len(ds)} tasks of the residual {np.median(ds):+.3f} s per message, IC90 [{np.quantile(bs, 0.05):+.3f}; {np.quantile(bs, 0.95):+.3f}]; slower in {sum(d > 0 for d in ds)}")

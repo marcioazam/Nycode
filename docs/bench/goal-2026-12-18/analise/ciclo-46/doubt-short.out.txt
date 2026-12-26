@@ -1,0 +1,25 @@
+3578 runs; short failures with a doubt, points: 4.45 without the tasks that have a change of their own
+mteb-retrieve                        runs  42  short failures  42, with a doubt  42 (1.23 points)  short passes   0, with a doubt   0  has a change of its own
+(security or biology)                runs  42  short failures  40, with a doubt  35 (1.03 points)  short passes   2, with a doubt   2
+(security or biology)                runs  46  short failures  27, with a doubt  25 (0.67 points)  short passes   0, with a doubt   0
+chess-best-move                      runs  46  short failures  38, with a doubt  25 (0.67 points)  short passes   7, with a doubt   2  has a change of its own
+video-processing                     runs  46  short failures  27, with a doubt  22 (0.59 points)  short passes   6, with a doubt   5
+custom-memory-heap-crash             runs  46  short failures  24, with a doubt  17 (0.46 points)  short passes   9, with a doubt   3  has a change of its own
+torch-pipeline-parallelism           runs  42  short failures  11, with a doubt  11 (0.32 points)  short passes  31, with a doubt  31
+polyglot-c-py                        runs  46  short failures  11, with a doubt  10 (0.27 points)  short passes  35, with a doubt  30
+query-optimize                       runs  46  short failures  16, with a doubt   8 (0.21 points)  short passes  30, with a doubt  19
+(security or biology)                runs  42  short failures   9, with a doubt   7 (0.21 points)  short passes  16, with a doubt  13
+sam-cell-seg                         runs  42  short failures   6, with a doubt   6 (0.18 points)  short passes  36, with a doubt  36
+mteb-leaderboard                     runs  42  short failures   7, with a doubt   6 (0.18 points)  short passes   0, with a doubt   0
+configure-git-webserver              runs  46  short failures   8, with a doubt   6 (0.16 points)  short passes  35, with a doubt  31
+reshard-c4-data                      runs  42  short failures   8, with a doubt   5 (0.15 points)  short passes  34, with a doubt  17
+large-scale-text-editing             runs  46  short failures   8, with a doubt   4 (0.11 points)  short passes  38, with a doubt  17
+gpt2-codegolf                        runs  42  short failures   3, with a doubt   3 (0.09 points)  short passes  13, with a doubt  11
+sparql-university                    runs  42  short failures   2, with a doubt   2 (0.06 points)  short passes  40, with a doubt  40
+bn-fit-modify                        runs  42  short failures   2, with a doubt   2 (0.06 points)  short passes  38, with a doubt  37
+db-wal-recovery                      runs  42  short failures   3, with a doubt   2 (0.06 points)  short passes  39, with a doubt  22
+torch-tensor-parallelism             runs  42  short failures   1, with a doubt   1 (0.03 points)  short passes  39, with a doubt  39
+merge-diff-arc-agi-task              runs  42  short failures   1, with a doubt   1 (0.03 points)  short passes  14, with a doubt   9
+overfull-hbox                        runs  46  short failures   1, with a doubt   1 (0.03 points)  short passes   6, with a doubt   5
+largest-eigenval                     runs  46  short failures   4, with a doubt   1 (0.03 points)  short passes  21, with a doubt  11
+short passes 1929, with a doubt 1262 (65%)

@@ -1,0 +1,11 @@
+# as in cycle 44, without the H-N3r rule (it no longer enters the request outside projects with tests) and with H-N19
+hn10: 6 tasks, geometric mean of the wall ratio 1.017: custom-memory-heap-crash 0.98, extract-elf 0.97, gpt2-codegolf 1.03, pypi-server 1.03, vulnerable-secret 1.05, write-compressor 1.05
+hn13: 1 tasks, geometric mean of the wall ratio 1.302: mteb-retrieve 1.30
+hn8: 11 tasks, geometric mean of the wall ratio 1.027: chess-best-move 0.97, configure-git-webserver 1.07, custom-memory-heap-crash 1.01, dna-insert 1.02, large-scale-text-editing 0.90, largest-eigenval 0.96, overfull-hbox 1.32, polyglot-c-py 1.20, query-optimize 1.02, raman-fitting 0.82, video-processing 1.09
+hn19: 3 tasks, geometric mean of the wall ratio 2.003: chess-best-move 1.58, constraints-scheduling 1.49, torch-tensor-parallelism 3.42
+registered cc-vanilla  n 81 ratio 1.121 P 0.400 não passa
+registered pi-vanilla  n 81 ratio 1.215 P 0.158 não passa
+B1+B3b     cc-vanilla  n 77 ratio 1.076 P 0.602 não passa
+B1+B3b     pi-vanilla  n 77 ratio 1.076 P 0.608 não passa
+B1+B3b+C1  cc-vanilla  n 77 ratio 1.076 P 0.915 passa
+B1+B3b+C1  pi-vanilla  n 77 ratio 1.076 P 0.924 passa

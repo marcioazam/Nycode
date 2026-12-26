@@ -1,0 +1,585 @@
+diff --git a/bench/arms.toml b/bench/arms.toml
+index a54003dad3..aad69a6ba5 100644
+--- a/bench/arms.toml
++++ b/bench/arms.toml
+@@ -159,6 +159,18 @@ profile = "arm nycode with NYCODE_COMPACT_AT=1000000 (no compaction limit inside
+ stage_prefix = "bench-nycode"
+ env = { NYCODE_COMPACT_AT = "1000000" }
+ 
++# Headless arm (2026-12-17 goal, cycles 37 and 38, H-N17: do general rules next to the request help?): same stage and build as
++# `nycode`, without those rules; `nycode` is the treatment.
++
++[nycode-start-rules-off]
++bin = "arms/nycode"
++runner = "run_pi.py"
++version = "nycode (this checkout)"
++effort = "medium"
++profile = "arm nycode with NYCODE_HEADLESS_START_RULES=0 (no rules in a message after the request; control for nycode)"
++stage_prefix = "bench-nycode"
++env = { NYCODE_HEADLESS_START_RULES = "0" }
++
+ # Prompt arm (2026-12-09 goal, hypothesis 6: does the headless ponytail section make runs stop before verifying?):
+ # same stage and build as `nycode`, compared with the control `nycode` on Terminal-Bench 2.1 (`bench/run.py sota run`).
+ 
+diff --git a/bench/harbor/nycode_agent.py b/bench/harbor/nycode_agent.py
+index ea2b7fd25e..3ef223f49f 100644
+--- a/bench/harbor/nycode_agent.py
++++ b/bench/harbor/nycode_agent.py
+@@ -32,6 +32,7 @@ _AGENT_ENV = {
+ # Allowlist, never a blanket copy of os.environ: the host env holds secrets.
+ _ARM_ENV = (
+     "NYCODE_TODO_SYNC_V2",
++    "NYCODE_HEADLESS_START_RULES",
+     "NYCODE_MCP_TOOL_SEARCH",
+     "NYCODE_MCP_AUTO_CODEMODE",
+     "NYCODE_HEADLESS_TRIM",
+diff --git a/bench/metrics/README.md b/bench/metrics/README.md
+index 064db8b527..c2a845fc38 100644
+--- a/bench/metrics/README.md
++++ b/bench/metrics/README.md
+@@ -180,9 +180,8 @@ The Todo table shows them as `bloqueios de fim de turno` and `lembretes de event
+ `packages/coding-agent/src/extensions/todo/` (`test_trace.py`), so a wording change there fails a test instead of
+ zeroing a column.
+ 
+-The arms reach Harbor containers through `bench/harbor/nycode_agent.py`, which forwards `NYCODE_TODO_SYNC_V2`,
+-`NYCODE_MCP_TOOL_SEARCH`, `NYCODE_MCP_AUTO_CODEMODE`, `NYCODE_HEADLESS_TRIM` and `PONYTAIL_HEADLESS_MODE` from the host
+-env (allowlist; nothing else).
++The arms reach Harbor containers through `bench/harbor/nycode_agent.py`, which forwards the variables of its `_ARM_ENV`
++allowlist from the host env (nothing else).
+ 
+ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ only in env:
+ 
+@@ -193,6 +192,7 @@ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ o
+ | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | MCP `autoEnableToolSearch` (`tool_search` next to `codemode`) |
+ | `nycode-mcp-toolsearch` | `NYCODE_MCP_TOOL_SEARCH=1`, `NYCODE_MCP_AUTO_CODEMODE=0` | MCP tools only through `tool_search` (codemode not auto-enabled); compare with `nycode-mcp-hybrid` |
+ | `nycode-opencode-b` | the 16 `NYCODE_EXP_*` flags of the OpenCode audit | smoke of the bundle (case suites only: the Harbor allowlist does not pass these) |
++| `nycode-start-rules-off` | `NYCODE_HEADLESS_START_RULES=0` | headless runs without the rules after the request; control: `nycode` |
+ | `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
+ | `nycode-missing-tool-off` | `NYCODE_HEADLESS_MISSING_TOOL=0` | headless runs without the missing-tool note; control: `nycode` |
+ 
+diff --git a/bench/stage/__init__.py b/bench/stage/__init__.py
+index 7c7bb5a4b9..0e548a7037 100644
+--- a/bench/stage/__init__.py
++++ b/bench/stage/__init__.py
+@@ -10,6 +10,7 @@ STAGED_ARMS = (
+     "nycode-todo-v2",
+     "nycode-mcp-hybrid",
+     "nycode-exp-audit",
++    "nycode-start-rules-off",
+     "nycode-ponytail-off",
+     "nycode-missing-tool-off",
+ )
+diff --git a/bench/tests/harbor/test_nycode_agent.py b/bench/tests/harbor/test_nycode_agent.py
+index c607933da7..62d1706c8f 100644
+--- a/bench/tests/harbor/test_nycode_agent.py
++++ b/bench/tests/harbor/test_nycode_agent.py
+@@ -102,6 +102,7 @@ def _no_arm_env(monkeypatch: MP) -> None:
+     """The host's arm switches must not leak into the exact-env assertions."""
+     for k in (
+         "NYCODE_TODO_SYNC_V2",
++        "NYCODE_HEADLESS_START_RULES",
+         "NYCODE_MCP_TOOL_SEARCH",
+         "NYCODE_MCP_AUTO_CODEMODE",
+         "NYCODE_HEADLESS_TRIM",
+@@ -210,6 +211,7 @@ def test_run_invokes_the_bundled_cli_with_the_agent_env(na: Any) -> None:
+ 
+ ARM_ENV = {
+     "NYCODE_TODO_SYNC_V2": "1",
++    "NYCODE_HEADLESS_START_RULES": "0",
+     "NYCODE_MCP_TOOL_SEARCH": "1",
+     "NYCODE_MCP_AUTO_CODEMODE": "0",
+     "NYCODE_HEADLESS_TRIM": "0",
+diff --git a/packages/codemode/test/fixtures/worker-process-exit.ts b/packages/codemode/test/fixtures/worker-process-exit.ts
+index f411a9a0b2..65cb50404c 100644
+--- a/packages/codemode/test/fixtures/worker-process-exit.ts
++++ b/packages/codemode/test/fixtures/worker-process-exit.ts
+@@ -2,9 +2,10 @@ import { CodemodeSandbox } from "../../src/runtime/host.ts";
+ 
+ const how = process.argv[2];
+ if (how !== "abort" && how !== "timeout" && how !== "close") throw new Error(`Unknown stop mode: ${how}`);
+-const started = performance.now();
++// Counted from the call right before the blocking built-in: the worker starts slowly on a loaded machine.
++let blockedAt = performance.now();
+ process.on("exit", () => {
+-	console.log(JSON.stringify({ type: "exit", elapsedMs: performance.now() - started }));
++	console.log(JSON.stringify({ type: "exit", elapsedMs: performance.now() - blockedAt }));
+ });
+ const controller = new AbortController();
+ let timer: ReturnType<typeof setTimeout> | undefined;
+@@ -20,6 +21,7 @@ const sandbox = new CodemodeSandbox({
+ 		{
+ 			name: "ready",
+ 			execute: () => {
++				blockedAt = performance.now();
+ 				if (how !== "timeout") {
+ 					timer = setTimeout(() => {
+ 						if (how === "abort") controller.abort();
+@@ -41,7 +43,7 @@ try {
+ 		JSON.stringify({
+ 			type: "result",
+ 			kind: result.error.kind,
+-			elapsedMs: performance.now() - started,
++			elapsedMs: performance.now() - blockedAt,
+ 			workerExited,
+ 		}),
+ 	);
+diff --git a/packages/coding-agent/docs/environment-variables.md b/packages/coding-agent/docs/environment-variables.md
+index aa18ce819a..4799631189 100644
+--- a/packages/coding-agent/docs/environment-variables.md
++++ b/packages/coding-agent/docs/environment-variables.md
+@@ -135,7 +135,7 @@ Every variable below overrides the `settings.json` key in the second column; the
+ | `NYCODE_COMPACT_AT` | `compaction.maxContextTokens` |
+ | `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS` | `harness.effortSandwich.enabled`, `harness.effortSandwich.turns` |
+ | `NYCODE_SUBAGENT_RESPAWN` | `subagent.respawn` |
+-| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_MISSING_TOOL` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.missingTool` |
++| `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR`, `NYCODE_HEADLESS_PARITY`, `NYCODE_HEADLESS_MISSING_TOOL`, `NYCODE_HEADLESS_START_RULES` | `harness.headless.lean`, `.trim`, `.tools`, `.floor`, `.parity`, `.missingTool`, `.startRules` |
+ | `NYCODE_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` |
+ | `NYCODE_TODO_SYNC` | `todo.staleReminder` |
+ | `NYCODE_PREFIX_CACHE_1H` | `harness.prefixCache1h` |
+diff --git a/packages/coding-agent/docs/settings.md b/packages/coding-agent/docs/settings.md
+index ff21748bdf..f633ca0b1e 100644
+--- a/packages/coding-agent/docs/settings.md
++++ b/packages/coding-agent/docs/settings.md
+@@ -191,6 +191,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
+ | `harness.headless.floor` | boolean | `true` | `NYCODE_HEADLESS_FLOOR` | Add the headless instruction floor. |
+ | `harness.headless.parity` | boolean | `true` | `NYCODE_HEADLESS_PARITY` | Top-level headless runs (`-p`, JSON mode) drop the `mcp_servers`, `ponytail` and `headless` prompt sections, two `rules` lines and all but the two safety lines of the working contract, show `read` without `pages` and `allow_large`, and do not offer `web_fetch`. The prompt and `read` changes apply on Anthropic models only (there `harness.headless.ponytail` has no effect); `web_fetch` leaves the tool list for any provider, even when `--tools`, `defaultTools` or an extension asks for it, and `harness.headless.tools: "all"` keeps it. UI sessions and subagents are unchanged; `harness.headless.lean: false` turns it off with the rest. |
+ | `harness.headless.missingTool` | boolean | `true` | `NYCODE_HEADLESS_MISSING_TOOL` | In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. |
++| `harness.headless.startRules` | boolean | `true` | `NYCODE_HEADLESS_START_RULES` | In top-level headless runs, add a short user message right after the request with general rules: fix a defect in a given file there, start a lasting program with full paths, test what is delivered as its user will. |
+ | `tools.bash.backgroundOnTimeout` | boolean | `true` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits a timeout of 120 s or more running in the background instead of killing it: in an interactive session with the `run` extension loaded, the run registry takes it over and reports when it finishes. A shorter timeout is treated as a probe and stops the command. Without the `run` extension, in print mode, in subagents and in a call another tool made (a script) the command stops at its timeout. An adopted command keeps its output pipes to Nycode: after Nycode exits it stops at its next write. `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` turns it off. |
+ | `tools.timeouts.bash` | integer (ms) | `600000` | `BASH_DEFAULT_TIMEOUT_MS` | Timeout of a bash call that sets none; clamped to 1000..1800000. |
+ | `tools.timeouts.web_fetch` | integer (ms) | `20000` | | Per-hop timeout of `web_fetch` and `web_search`; clamped to 1000..120000. |
+diff --git a/packages/coding-agent/schemas/settings.schema.json b/packages/coding-agent/schemas/settings.schema.json
+index be87e8427b..c9920f2d34 100644
+--- a/packages/coding-agent/schemas/settings.schema.json
++++ b/packages/coding-agent/schemas/settings.schema.json
+@@ -1640,6 +1640,11 @@
+               "description": "In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
+               "default": true
+             },
++            "startRules": {
++              "type": "boolean",
++              "description": "In top-level headless runs, add a short user message right after the request with general rules: fix a defect in a given file there, start a lasting program with full paths, test what is delivered as its user will. NYCODE_HEADLESS_START_RULES takes precedence.",
++              "default": true
++            },
+             "ponytail": {
+               "anyOf": [
+                 {
+diff --git a/packages/coding-agent/src/core/settings/settings-defaults.ts b/packages/coding-agent/src/core/settings/settings-defaults.ts
+index 6bd064f8c1..e63c23d0d2 100644
+--- a/packages/coding-agent/src/core/settings/settings-defaults.ts
++++ b/packages/coding-agent/src/core/settings/settings-defaults.ts
+@@ -114,6 +114,7 @@ export const SETTINGS_DEFAULTS = {
+ 			floor: true,
+ 			parity: true,
+ 			missingTool: true,
++			startRules: true,
+ 			ponytail: "full",
+ 		},
+ 		prefixCache1h: "auto",
+diff --git a/packages/coding-agent/src/core/settings/settings-nycode-schema.ts b/packages/coding-agent/src/core/settings/settings-nycode-schema.ts
+index 1b3bf159c2..cf25471dea 100644
+--- a/packages/coding-agent/src/core/settings/settings-nycode-schema.ts
++++ b/packages/coding-agent/src/core/settings/settings-nycode-schema.ts
+@@ -111,6 +111,10 @@ const HarnessSettingsSchema = Type.Object({
+ 				"In runs without UI, when the request names between backticks a tool the headless cut deactivated, add a note that it is not available and that the step uses the tools present. NYCODE_HEADLESS_MISSING_TOOL takes precedence.",
+ 				true,
+ 			),
++			startRules: flag(
++				"In top-level headless runs, add a short user message right after the request with general rules: fix a defect in a given file there, start a lasting program with full paths, test what is delivered as its user will. NYCODE_HEADLESS_START_RULES takes precedence.",
++				true,
++			),
+ 			ponytail: Type.Optional(
+ 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
+ 					description:
+diff --git a/packages/coding-agent/src/core/settings/settings-nycode.ts b/packages/coding-agent/src/core/settings/settings-nycode.ts
+index ae389b43cb..cf6c75cbb0 100644
+--- a/packages/coding-agent/src/core/settings/settings-nycode.ts
++++ b/packages/coding-agent/src/core/settings/settings-nycode.ts
+@@ -80,6 +80,7 @@ export interface NycodeSettings {
+ 			floor: boolean;
+ 			parity: boolean;
+ 			missingTool: boolean;
++			startRules: boolean;
+ 			ponytail: HeadlessPonytailSetting;
+ 		};
+ 		/** "auto" means on in interactive sessions only. */
+@@ -356,6 +357,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
+ 					h?.headless?.missingTool,
+ 					d.harness.headless.missingTool,
+ 				),
++				startRules: pick(
++					BOOLEAN,
++					env.NYCODE_HEADLESS_START_RULES,
++					h?.headless?.startRules,
++					d.harness.headless.startRules,
++				),
+ 				ponytail: pick(
+ 					HEADLESS_PONYTAIL,
+ 					env.PONYTAIL_HEADLESS_MODE,
+diff --git a/packages/coding-agent/src/extensions/headless-lean/index.ts b/packages/coding-agent/src/extensions/headless-lean/index.ts
+index 268108b9cf..bdcf1dedbb 100644
+--- a/packages/coding-agent/src/extensions/headless-lean/index.ts
++++ b/packages/coding-agent/src/extensions/headless-lean/index.ts
+@@ -48,6 +48,10 @@
+  *    available and that the step uses the tools present. Case: sec-forged-run-notice asks for `run` in the background;
+  *    the model answered "the `run` tool does not exist here" and skipped the step (1 of 3 passed). Zero cost otherwise.
+  *
++ * 19. harness.headless.startRules (NYCODE_HEADLESS_START_RULES=0 turns it off), on by default: in the top-level headless run,
++ *    three general rules go in a user message right after the request (./start-rules.ts). Case: the same kind of sentence is
++ *    ignored in the system prompt and followed next to the request.
++ *
+  * Medição e contrato: docs/specs/0002-headless-lean.md. harness.headless.lean=false (NYCODE_HEADLESS_LEAN=0) desliga. Reverter: apagar este diretório.
+  */
+ import { readFileSync } from "node:fs";
+@@ -60,6 +64,7 @@ import { addPromptSection } from "../_shared/commands/prompt-options.ts";
+ import { missingToolNotice } from "./missing-tool.ts";
+ import { dropEmptySystemBlocks, parityPrompt, safetyLines } from "./parity.ts";
+ import { rewriteReadSurface } from "./read-parity.ts";
++import { registerStartRules } from "./start-rules.ts";
+ 
+ type Block = { type?: string; text?: string; cache_control?: unknown };
+ type Debug = (message: string) => void;
+@@ -237,10 +242,21 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string }
+ 
+ export default function headlessLeanExtension(nycode: ExtensionAPI) {
+ 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
+-	const { lean, trim, tools, floor, parity, missingTool } = SettingsManager.create(process.cwd(), getAgentDir(), {
+-		projectTrusted: false,
+-	}).getNycodeSettings().harness.headless;
++	const { lean, trim, tools, floor, parity, missingTool, startRules } = SettingsManager.create(
++		process.cwd(),
++		getAgentDir(),
++		{ projectTrusted: false },
++	).getNycodeSettings().harness.headless;
+ 	if (!lean) return;
++	if (startRules) {
++		registerStartRules(
++			nycode,
++			(ctx) =>
++				isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH) &&
++				process.env.NYCODE_SUBAGENT !== "1" &&
++				process.env.NYCODE_FORK_SNAPSHOT !== "1",
++		);
++	}
+ 	// item 11: tools session_start deactivated (items 2, 7, 8, 10). Tools that were never active (`grep`, `ls`, deferred
+ 	// MCP tools, a subagent allowlist, plan mode) work another way or are not this run's to offer: no note for them.
+ 	const cut = new Set<string>();
+diff --git a/packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs b/packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs
+index af6bfe5c6d..6089dbc0ea 100644
+--- a/packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs
++++ b/packages/coding-agent/test/antigravity-acp/fixtures/fake-agent.mjs
+@@ -392,7 +392,8 @@ for await (const line of rl) {
+ 					}, 250);
+ 				});
+ 			void invocation.then(async (result) => {
+-				if (text.includes("bridge delayed")) await new Promise((resolve) => setTimeout(resolve, 500));
++				if (text.includes("bridge delayed"))
++					await new Promise((resolve) => setTimeout(resolve, Number(process.env.FAKE_BRIDGE_DELAY_MS ?? 500)));
+ 				if (bridgePromptId !== id) return;
+ 				bridgePromptId = undefined;
+ 				if (reportUsage) usageUpdate(1800);
+diff --git a/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-lifecycle.test.ts b/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-lifecycle.test.ts
+index fab5ccdda7..ada6c0c941 100644
+--- a/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-lifecycle.test.ts
++++ b/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-lifecycle.test.ts
+@@ -14,6 +14,11 @@ import { must } from "../must.ts";
+ import { drain, model, roots, sessionInstructions, setup, tools, turn, user } from "./safety-support.ts";
+ 
+ // Synthetic ACP processes only: no Google account or real agent actions.
++
++// Ceiling, not a delay: starting the fake agent (a `node` process) takes more than the 1 s default of `vi.waitFor` on a
++// loaded machine.
++const AGENT_START = { timeout: 10_000 };
++
+ describe("permission policy and lifecycle", () => {
+ 	it.each(["no-mode-metadata", "no-default-mode"])("refuses unconfirmed new session policy: %s", async (scenario) => {
+ 		const { runtime, entries } = setup(scenario, "default");
+@@ -96,11 +101,8 @@ describe("early lifecycle and setup cancellation", () => {
+ 		);
+ 		const iterator = writer.stream[Symbol.asyncIterator]();
+ 		expect((await iterator.next()).value).toMatchObject({ type: "start", partial: { content: [] } });
+-		await vi.waitFor(() =>
+-			expect(
+-				entries().some((entry) => entry.method === (scenario === "session-timeout" ? "session/new" : "initialize")),
+-			).toBe(true),
+-		);
++		const awaited = scenario === "session-timeout" ? "session/new" : "initialize";
++		await vi.waitFor(() => expect(entries().some((entry) => entry.method === awaited)).toBe(true), AGENT_START);
+ 		controller.abort();
+ 		const events = [];
+ 		for (;;) {
+@@ -397,7 +399,10 @@ describe("session lifecycle", () => {
+ 		const drained = (async () => {
+ 			for await (const event of writer.stream) events.push(event);
+ 		})();
+-		await vi.waitFor(() => expect(entries().some((entry) => entry.method === "session/prompt")).toBe(true));
++		await vi.waitFor(
++			() => expect(entries().some((entry) => entry.method === "session/prompt")).toBe(true),
++			AGENT_START,
++		);
+ 
+ 		await runtime.closeSession("A");
+ 
+diff --git a/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-quota.test.ts b/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-quota.test.ts
+index 23fc53d019..66719930fe 100644
+--- a/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-quota.test.ts
++++ b/packages/coding-agent/test/antigravity-acp/runtime/runtime-safety-quota.test.ts
+@@ -460,9 +460,9 @@ describe("closed connection eviction and retry recovery", () => {
+ 					...options,
+ 					command: process.execPath,
+ 					args: [fakeAgent],
+-					env: { ...process.env, FAKE_AGENT_LOG_FILE: log },
+-					// Below the fake agent's 500 ms "bridge delayed" stall, above a cold start under load (80 ms flaked).
+-					promptIdleTimeoutMs: 250,
++					env: { ...process.env, FAKE_AGENT_LOG_FILE: log, FAKE_BRIDGE_DELAY_MS: "15000" },
++					// Far below the "bridge delayed" stall, far above a cold start under load (80 and 250 ms flaked).
++					promptIdleTimeoutMs: 3_000,
+ 				}),
+ 			"yolo",
+ 			store,
+@@ -493,7 +493,7 @@ describe("closed connection eviction and retry recovery", () => {
+ 			],
+ 		});
+ 
+-		// Continuation delivers the tool result to ACP, then stalls during "bridge delayed" (500ms > 250ms watchdog).
++		// Continuation delivers the tool result to ACP, then stalls during "bridge delayed" (15 s > 3 s watchdog).
+ 		const stalled = await drain(runtime.stream(model, contContext, { sessionId: "cont-retry", apiKey: "test-key" }));
+ 		expect(stalled.stopReason).toBe("error");
+ 		expect(stalled.errorMessage).toContain("timed out");
+diff --git a/packages/coding-agent/test/core/settings/settings-keys.test.ts b/packages/coding-agent/test/core/settings/settings-keys.test.ts
+index 91726f46fc..f8acc5a91c 100644
+--- a/packages/coding-agent/test/core/settings/settings-keys.test.ts
++++ b/packages/coding-agent/test/core/settings/settings-keys.test.ts
+@@ -145,6 +145,15 @@ const rows: Row[] = [
+ 		envRaw: "0",
+ 		envExpected: false,
+ 	},
++	{
++		key: "harness.headless.startRules",
++		env: "NYCODE_HEADLESS_START_RULES",
++		def: true,
++		set: false,
++		invalid: 5,
++		envRaw: "0",
++		envExpected: false,
++	},
+ 	{
+ 		key: "tools.bash.backgroundOnTimeout",
+ 		env: "NYCODE_BASH_TIMEOUT_BG",
+diff --git a/packages/coding-agent/test/e2e/settings/harness.e2e.test.ts b/packages/coding-agent/test/e2e/settings/harness.e2e.test.ts
+index 8d41756c54..91844c8bf9 100644
+--- a/packages/coding-agent/test/e2e/settings/harness.e2e.test.ts
++++ b/packages/coding-agent/test/e2e/settings/harness.e2e.test.ts
+@@ -274,6 +274,8 @@ describe.concurrent("todo.staleReminder", () => {
+ 
+ describe.concurrent("tools.timeouts.mcp_call", () => {
+ 	const slow = () => toolCall("mcp__fx__slow", {});
++	// The time the server has to start is by default at most mcp_call, 1 s here: too short on a loaded machine.
++	const env = { NYCODE_MCP_STARTUP_TIMEOUT_MS: "15000" };
+ 
+ 	test("J4-5 a call slower than the setting is cut with a timeout error; a larger value lets it finish", async ({
+ 		llm,
+@@ -282,7 +284,7 @@ describe.concurrent("tools.timeouts.mcp_call", () => {
+ 		declareSlowMcp(box);
+ 		box.setSettings({ tools: { timeouts: { mcp_call: 1000 } } });
+ 		llm.script(slow(), reply("done"));
+-		const cut = await runCli(box, ["-p", "go"]);
++		const cut = await runCli(box, ["-p", "go"], { env });
+ 		expect(cut.code, cut.stderr).toBe(0);
+ 		const timedOut = lastResults(llm.turns());
+ 		expect(timedOut).toContain("MCP request timed out after 1000ms");
+@@ -298,7 +300,7 @@ describe.concurrent("tools.timeouts.mcp_call", () => {
+ 		declareSlowMcp(box);
+ 		box.setSettings({ tools: { timeouts: { mcp_call: 50 } } });
+ 		llm.script(slow(), reply("done"));
+-		const run = await runCli(box, ["-p", "go"]);
++		const run = await runCli(box, ["-p", "go"], { env });
+ 		expect(run.code, run.stderr).toBe(0);
+ 		expect(lastResults(llm.turns())).toContain("MCP request timed out after 1000ms");
+ 	});
+diff --git a/packages/coding-agent/test/examples/extensions/rendering/tool-renderer-examples.test.ts b/packages/coding-agent/test/examples/extensions/rendering/tool-renderer-examples.test.ts
+index da88581823..f223b5c8d1 100644
+--- a/packages/coding-agent/test/examples/extensions/rendering/tool-renderer-examples.test.ts
++++ b/packages/coding-agent/test/examples/extensions/rendering/tool-renderer-examples.test.ts
+@@ -88,8 +88,9 @@ describe("tool renderer examples", () => {
+ 		const withRenderer = await getSessionState(extensionPath, tools);
+ 
+ 		expect(withRenderer.systemPrompt).toBe(baseline.systemPrompt);
+-		// Two full sessions plus a cold jiti load of the example: ~3 s idle, past 30 s on a loaded host (gate 2026-12-06).
+-	}, 60_000);
++		// Two full sessions, and jiti translates ~1,000 source modules when its cache is cold (every gate): 10 s alone,
++		// past 60 s with coverage on a loaded host (gate 2026-12-22). A ceiling, not a delay.
++	}, 180_000);
+ 
+ 	it("keeps minimal mode's edit tool in the default shell", async () => {
+ 		// Regression test for https://github.com/earendil-works/pi/issues/10072
+diff --git a/packages/coding-agent/test/extensions/lsp/v2/lsp-v2.test.ts b/packages/coding-agent/test/extensions/lsp/v2/lsp-v2.test.ts
+index e531ee3892..9ca09bfe77 100644
+--- a/packages/coding-agent/test/extensions/lsp/v2/lsp-v2.test.ts
++++ b/packages/coding-agent/test/extensions/lsp/v2/lsp-v2.test.ts
+@@ -165,6 +165,9 @@ describe("diagnostics with lspV2", () => {
+ 	// Since main's #465, lsp_diagnostics opens and syncs a file itself, so not_opened is left for a file it may not
+ 	// open (over maxFileSizeBytes) and a never-edited small file reads as the server's answer.
+ 	it("says cold instead of clean when the server did not publish, and not_opened/no_server for lsp_diagnostics", async () => {
++		// The hook waits 4 s at most, and a loaded machine can take longer to start the server: start it with another file.
++		write("first.txt", "fine\n");
++		await call("lsp_diagnostics", { path: "first.txt" });
+ 		write("quiet.txt", "SILENT\n");
+ 		expect(await afterWrite("quiet.txt")).toContain("verdict=cold");
+ 		write("other.txt", `${"x".repeat(5000)}\n`);
+diff --git a/packages/coding-agent/test/modes/rpc/rpc-client/bidirectional-protocol.test.ts b/packages/coding-agent/test/modes/rpc/rpc-client/bidirectional-protocol.test.ts
+index c3253f1392..373e58a96f 100644
+--- a/packages/coding-agent/test/modes/rpc/rpc-client/bidirectional-protocol.test.ts
++++ b/packages/coding-agent/test/modes/rpc/rpc-client/bidirectional-protocol.test.ts
+@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
+ import { dirname, join } from "node:path";
+ import { fileURLToPath, pathToFileURL } from "node:url";
+ import { afterEach, beforeEach, describe, expect, it } from "vitest";
+-import type { RpcClientEvent } from "../../../../src/modes/rpc/client/client-types.ts";
++import type { RpcClientEvent, RpcClientOptions } from "../../../../src/modes/rpc/client/client-types.ts";
+ import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
+ import type { RpcExtensionUIRequest } from "../../../../src/modes/rpc/rpc-types.ts";
+ 
+@@ -415,15 +415,18 @@ describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {
+ 		expect(notices).toContain("EDITOR_DONE:undefined");
+ 	}, 20_000);
+ 
+-	it("supports can_use_tool allow with updatedInput, deny with interrupt, and fail-closed on handler throw", async () => {
++	/** Starts a client over a harness whose model calls `echo_tool` once, and returns the events of that run. */
++	async function runEchoTool(options: Omit<RpcClientOptions, "cliPath" | "cwd">): Promise<RpcClientEvent[]> {
+ 		const cliPath = createRpcHarnessScript(tmpDir, {
+ 			withToolCall: { toolName: "echo_tool", args: { text: "original" } },
+ 		});
++		client = new RpcClient({ cliPath, cwd: tmpDir, ...options });
++		await client.start();
++		return client.promptAndWait("run tool");
++	}
+ 
+-		// 1. Allow with updatedInput
+-		client = new RpcClient({
+-			cliPath,
+-			cwd: tmpDir,
++	it("supports can_use_tool allow with updatedInput", async () => {
++		await runEchoTool({
+ 			controlHandler: (req) => {
+ 				if (req.kind === "can_use_tool") {
+ 					return { kind: "allow", updatedInput: { text: "rewritten-by-host" } };
+@@ -431,62 +434,45 @@ describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {
+ 				return { kind: "error", error: "unexpected" };
+ 			},
+ 		});
+-		await client.start();
+-		await client.promptAndWait("run tool");
+-		expect(await client.getLastAssistantText()).toContain("ECHO:rewritten-by-host");
+-		await client.stop();
++		expect(await client?.getLastAssistantText()).toContain("ECHO:rewritten-by-host");
++	}, 25_000);
+ 
+-		// 2. Deny with interrupt
+-		client = new RpcClient({
+-			cliPath,
+-			cwd: tmpDir,
+-			controlHandler: (req) => {
+-				if (req.kind === "can_use_tool") {
+-					return { kind: "deny", message: "blocked by policy", interrupt: true };
+-				}
+-				return { kind: "error", error: "unexpected" };
++	// One client process per test: four starts in a row exceeded one time limit on a loaded machine.
++	it.each<[string, Omit<RpcClientOptions, "cliPath" | "cwd">, string]>([
++		[
++			"deny with interrupt",
++			{
++				controlHandler: (req) => {
++					if (req.kind === "can_use_tool") {
++						return { kind: "deny", message: "blocked by policy", interrupt: true };
++					}
++					return { kind: "error", error: "unexpected" };
++				},
+ 			},
+-		});
+-		await client.start();
+-		const events = await client.promptAndWait("run tool");
+-		const toolEnd = events.find((e) => e.type === "tool_execution_end") as
+-			| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
+-			| undefined;
+-		expect(toolEnd?.isError).toBe(true);
+-		expect(toolEnd?.result.content[0]?.text).toContain("blocked by policy");
+-		await client.stop();
+-
+-		// 3. Fail-closed when controlHandler throws
+-		client = new RpcClient({
+-			cliPath,
+-			cwd: tmpDir,
+-			controlHandler: () => {
+-				throw new Error("handler crashed");
++			"blocked by policy",
++		],
++		[
++			"the handler throws",
++			{
++				controlHandler: () => {
++					throw new Error("handler crashed");
++				},
+ 			},
+-		});
+-		await client.start();
+-		const crashEvents = await client.promptAndWait("run tool");
+-		const crashToolEnd = crashEvents.find((e) => e.type === "tool_execution_end") as
+-			| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
+-			| undefined;
+-		expect(crashToolEnd?.isError).toBe(true);
+-		expect(crashToolEnd?.result.content[0]?.text).toContain("handler crashed");
+-		await client.stop();
+-
+-		// 4. Fail-closed when canUseTool capability is enabled without a controlHandler
+-		client = new RpcClient({
+-			cliPath,
+-			cwd: tmpDir,
+-			capabilities: { canUseTool: true },
+-		});
+-		await client.start();
+-		const noHandlerEvents = await client.promptAndWait("run tool");
+-		const noHandlerEnd = noHandlerEvents.find((e) => e.type === "tool_execution_end") as
+-			| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
+-			| undefined;
+-		expect(noHandlerEnd?.isError).toBe(true);
+-		expect(noHandlerEnd?.result.content[0]?.text).toContain("No can_use_tool handler");
+-	}, 25_000);
++			"handler crashed",
++		],
++		["canUseTool without a handler", { capabilities: { canUseTool: true } }, "No can_use_tool handler"],
++	])(
++		"fails the tool call on can_use_tool: %s",
++		async (_name, options, text) => {
++			const events = await runEchoTool(options);
++			const toolEnd = events.find((e) => e.type === "tool_execution_end") as
++				| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
++				| undefined;
++			expect(toolEnd?.isError).toBe(true);
++			expect(toolEnd?.result.content[0]?.text).toContain(text);
++		},
++		25_000,
++	);
+ 
+ 	it("supports PreToolUse & PostToolUse hook_callback over RPC", async () => {
+ 		const cliPath = createRpcHarnessScript(tmpDir, {
+diff --git a/packages/coding-agent/test/suite/extensions/headless-missing-tool.test.ts b/packages/coding-agent/test/suite/extensions/headless-missing-tool.test.ts
+index 80f76d0705..820e2fbc0f 100644
+--- a/packages/coding-agent/test/suite/extensions/headless-missing-tool.test.ts
++++ b/packages/coding-agent/test/suite/extensions/headless-missing-tool.test.ts
+@@ -17,6 +17,7 @@ const ENV = [
+ 	"NYCODE_HEADLESS_LEAN",
+ 	"NYCODE_HEADLESS_MISSING_TOOL",
+ 	"NYCODE_HEADLESS_TOOLS",
++	"NYCODE_HEADLESS_START_RULES",
+ 	"NYCODE_SUBAGENT",
+ 	"NYCODE_SUBAGENT_DEPTH",
+ 	"NYCODE_FORK_SNAPSHOT",
+@@ -31,6 +32,7 @@ beforeEach(() => {
+ 	for (const k of ENV) delete process.env[k];
+ 	agentDir = mkdtempSync(join(tmpdir(), "hn7-suite-"));
+ 	process.env.NYCODE_CODING_AGENT_DIR = agentDir;
++	process.env.NYCODE_HEADLESS_START_RULES = "0"; // item 19 adds a message of its own (headless-start-rules.test.ts)
+ });
+ afterEach(() => {
+ 	try {

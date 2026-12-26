@@ -1,0 +1,170 @@
+[
+ {
+  "id": "coreutils-manual",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:26Z",
+  "sha256": "e8689302db0ac2e8c61e9a4d5e5e8fcf0da106a75a414e9464d64c9fc505772d"
+ },
+ {
+  "id": "coreutils-news-98",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:27Z",
+  "sha256": "6d7291adca13c4d690dad8bd1be3187dd84124c3d9bb55a34b5c4f7ec92f0f31"
+ },
+ {
+  "id": "tesseract-faq",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:28Z",
+  "sha256": "82cddfbe11897f2cc41e111a738d190c93cb98aa1e56e8da33eba0faaf9cef80"
+ },
+ {
+  "id": "libgomp-wait-policy",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:28Z",
+  "sha256": "4fa43916ae9ca08e2a17d29f80e1bd27f8f379a23c1a571eca4f2642ae070378"
+ },
+ {
+  "id": "libgomp-spincount",
+  "status": "verified",
+  "reason": "quote found (whitespace-insensitive)",
+  "fetched_at": "2026-12-22T02:10:29Z",
+  "sha256": "1db34b42789d009b1c2c4b8cd2120960ab709acf788924ab71a9b4b87d7c0e72"
+ },
+ {
+  "id": "nemo-gym",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:30Z",
+  "sha256": "8c101bbf0f667f1396e10c28b0d0bd452615fd5ecb25a1baac9299f9ec0f15cc"
+ },
+ {
+  "id": "nemo-gym-host-cores",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:30Z",
+  "sha256": "8c101bbf0f667f1396e10c28b0d0bd452615fd5ecb25a1baac9299f9ec0f15cc"
+ },
+ {
+  "id": "moyai-1459",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:31Z",
+  "sha256": "815e44e23b9201afca2bcaabf1eafa46b5c6b5e7e2d96d054e635f5c038275a5"
+ },
+ {
+  "id": "vals-60",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:33Z",
+  "sha256": "64a0ad65191faa6438eda693cec522c27c251c0917afc9391f7b8cc9f71aa962"
+ },
+ {
+  "id": "nemo-helix-3666",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:35Z",
+  "sha256": "7c5ffa2d31117a62ff0de5c55be42c8448f9f460cd8b6fb3f0948b3b77d7de7b"
+ },
+ {
+  "id": "nemo-gym-5016",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:37Z",
+  "sha256": "4ea11ab92410646b04084a8655c3bc1f16df36889dc2c541237c993a7d3cf5ee"
+ },
+ {
+  "id": "orbit-188",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:39Z",
+  "sha256": "17d153e3fb9e3140161932bb228b9345f93fafe1d6b54fc36ed8c7c77f9660ee"
+ },
+ {
+  "id": "bob-24-threads",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:40Z",
+  "sha256": "cf3c2225857b216b6e98fc2d05878c829be737acc3862cb82f1519e6d1107d8e"
+ },
+ {
+  "id": "data-table-3300",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:41Z",
+  "sha256": "29b11fc010116248cc5ada3c939ed1c20230363f65232551cf79a77c01a18aa4"
+ },
+ {
+  "id": "tensorflow-61328",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:43Z",
+  "sha256": "fab82862ac5a954d68aabd8564c8b0a8b457b384b30efa9d99ba0030a33b5931"
+ },
+ {
+  "id": "kraken2-1059",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:45Z",
+  "sha256": "61420e8807d34afe44bf0db51157712e67992c33f91d742940e627edfce45bf4"
+ },
+ {
+  "id": "go-125",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:46Z",
+  "sha256": "0345a53559c73b140788a4e1b10d1fbaead8baeeb44638468a8336656b85dfbb"
+ },
+ {
+  "id": "pytorch-204055",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:47Z",
+  "sha256": "683bc6ab3523c3598281356c9d1fb5e9609ab9b63fd8a89ebb6be8c9f6a8170c"
+ },
+ {
+  "id": "ipglasma-121",
+  "status": "verified",
+  "reason": "quote found (whitespace-insensitive)",
+  "fetched_at": "2026-12-22T02:10:49Z",
+  "sha256": "1d8ef0b10eb40bfece54f16ed54c89a179c55f97bbe8cc072f1583a150e5dbce"
+ },
+ {
+  "id": "node-available-parallelism",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:50Z",
+  "sha256": "bff91e2d0d297382297515e2a5a5b88130acf13c8e048fd3b6cecc28e10b7e36"
+ },
+ {
+  "id": "ray-omp",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:50Z",
+  "sha256": "ca02f08ff915debb44b7d6324b7fed1b4860a850e04bc3a0e513bc91886ed39c"
+ },
+ {
+  "id": "libuv-149",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:51Z",
+  "sha256": "bffea1dfe802c51b1d86a24c6143efa082eb1c414a3f46129a0a9d51205faa90"
+ },
+ {
+  "id": "libuv-152",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:51Z",
+  "sha256": "bffea1dfe802c51b1d86a24c6143efa082eb1c414a3f46129a0a9d51205faa90"
+ },
+ {
+  "id": "vals-60-before",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-22T02:10:33Z",
+  "sha256": "64a0ad65191faa6438eda693cec522c27c251c0917afc9391f7b8cc9f71aa962"
+ }
+]

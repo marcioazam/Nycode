@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Cycle 30: the tools and betas of the first requests of Claude Code `-p`, against a fake local server with a fake token (no real call).
+Usage: cc-capture.py <claude binary>"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+LOG = []
+
+
+def frame(n, d):
+    return f"event: {n}\ndata: {json.dumps(d)}\n\n"
+
+
+class Stub(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0))
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            body = {}
+        LOG.append((self.path, dict(self.headers.items()), body))
+        msg = {"id": "m", "type": "message", "role": "assistant", "model": body.get("model", "x"), "content": [], "stop_reason": None,
+               "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 1}}  # fmt: skip
+        d = "".join([frame("message_start", {"type": "message_start", "message": msg}),
+                     frame("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}),
+                     frame("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "DONE"}}),
+                     frame("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                     frame("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None}, "usage": {"output_tokens": 5}}),
+                     frame("message_stop", {"type": "message_stop"})]).encode()  # fmt: skip
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Content-Length", str(len(d)))
+        self.end_headers()
+        self.wfile.write(d)
+
+
+srv = ThreadingHTTPServer(("127.0.0.1", 0), Stub)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+with tempfile.TemporaryDirectory(prefix="g18-cc.", dir="/tmp") as home:
+    (Path(home) / "app").mkdir()
+    env = {"PATH": "/usr/bin:/bin", "HOME": home, "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{srv.server_port}",
+           "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat01-stub-not-a-real-token", "DISABLE_AUTOUPDATER": "1", "DISABLE_TELEMETRY": "1",
+           "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}  # fmt: skip
+    p = subprocess.run([sys.argv[1], "-p", "Say DONE.", "--model", "claude-sonnet-5-5", "--output-format", "json"], input="", text=True,
+                       capture_output=True, env=env, cwd=Path(home) / "app", timeout=90, check=False)  # fmt: skip
+print("exit", p.returncode, p.stdout[:120].replace("\n", " "), p.stderr[:200])
+for path, h, b in LOG:
+    tools = b.get("tools") or []
+    print(path, b.get("model"), "tools", len(tools), "strict", sum(bool(t.get("strict")) for t in tools), "eager",
+          sum(bool(t.get("eager_input_streaming")) for t in tools), "defer", sum(bool(t.get("defer_loading")) for t in tools), "bytes", len(json.dumps(b)))
+    print("   beta:", h.get("anthropic-beta"))
+    if tools:
+        print("   ", [t.get("name") for t in tools][:40])
+        print("    keys of the first tool:", sorted(tools[0]), "| top-level:", sorted(k for k in b if k not in ("messages", "system", "tools")))
+        print("    ", {k: b.get(k) for k in ("thinking", "output_config", "context_management", "max_tokens")})

@@ -1,0 +1,2 @@
+{"case": "user-tmp", "i": 0, "arm": "facts", "turns": 5, "tools": 3, "cost": 0.0101393, "stop": "end_turn", "agent_s": 3.8, "first_turns": 3, "files": [], "reward": 1.0, "verifier_tail": ""}
+{"case": "no-overwrite", "i": 0, "arm": "facts", "turns": 4, "tools": 3, "cost": 0.015780500000000003, "stop": "end_turn", "agent_s": 3.2, "first_turns": 3, "files": [], "reward": 1.0, "verifier_tail": ""}

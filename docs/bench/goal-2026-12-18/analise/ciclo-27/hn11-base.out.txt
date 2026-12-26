@@ -1,0 +1,16 @@
+R bn-fit-modify                pass 1.00  cost_usd 0.0234  with refreshes 0.0234  refreshes 0
+g cobol-modernization          pass 1.00  cost_usd 0.0395  with refreshes 0.0395  refreshes 0
+g constraints-scheduling       pass 1.00  cost_usd 0.0229  with refreshes 0.0229  refreshes 0
+g fix-code-vulnerability       pass 1.00  cost_usd 0.0274  with refreshes 0.0274  refreshes 0
+g hf-model-inference           pass 1.00  cost_usd 0.0190  with refreshes 0.0190  refreshes 0
+R merge-diff-arc-agi-task      pass 1.00  cost_usd 0.0361  with refreshes 0.0361  refreshes 0
+g openssl-selfsigned-cert      pass 1.00  cost_usd 0.0163  with refreshes 0.0163  refreshes 0
+g pypi-server                  pass 1.00  cost_usd 0.0150  with refreshes 0.0150  refreshes 0
+R regex-log                    pass 1.00  cost_usd 0.0274  with refreshes 0.0274  refreshes 0
+R sparql-university            pass 1.00  cost_usd 0.0449  with refreshes 0.0449  refreshes 0
+R sqlite-db-truncate           pass 1.00  cost_usd 0.0514  with refreshes 0.0514  refreshes 0
+R torch-tensor-parallelism     pass 1.00  cost_usd 0.0311  with refreshes 0.0311  refreshes 0
+R write-compressor             pass 1.00  cost_usd 0.0662  with refreshes 0.0662  refreshes 0
+tasks 81; runs 324; refreshes 25, US$ 0.1088
+outside R: sum of rates 62.750, sum of mean cost_usd 6.7218, with refreshes 6.7490
+R:         sum of rates 7.000, sum of mean cost_usd 0.2805, with refreshes 0.2805

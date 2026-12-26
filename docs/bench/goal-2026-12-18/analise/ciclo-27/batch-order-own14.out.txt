@@ -1,0 +1,20 @@
+180 files, 70542 tool turns, 11127 messages with 2+ calls, tool time 183.2 h, batch time now 15.25 h
+  drain     adds      53.1 s = 0.10% of the batch time, 0.008% of all tool time
+  lookwait  adds      21.0 s = 0.04% of the batch time, 0.003% of all tool time
+  lookwait2 adds      51.2 s = 0.09% of the batch time, 0.008% of all tool time
+pattern: messages | extra s drain / lookwait / lookwait2
+  eff                                          3022 |       0.0       0.0       0.0
+  look                                         1903 |       0.0       0.0       0.0
+  excl>eff                                     1710 |       0.0       0.0       0.0
+  look>eff                                     1144 |      27.5       0.0      27.5
+  eff>look                                      680 |      18.8      18.8      18.8
+  excl                                          638 |       0.0       0.0       0.0
+  pure                                          510 |       0.0       0.0       0.0
+  pure>eff                                      385 |       0.0       0.0       0.0
+  eff>pure                                      292 |       0.0       0.0       0.0
+  excl>pure                                     210 |       0.0       0.0       0.0
+  excl>look                                     118 |       0.0       0.0       0.0
+  pure>look                                      85 |       0.5       0.0       0.0
+  eff>excl                                       76 |       0.0       0.0       0.0
+  look>excl                                      60 |       0.0       0.0       0.0
+largest single extra waits under drain:

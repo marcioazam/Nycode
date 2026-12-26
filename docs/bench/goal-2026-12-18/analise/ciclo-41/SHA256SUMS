@@ -1,0 +1,17 @@
+5a1c07e00c89df47aa29e6c7384b81f299e33f9a58d2d0f875fdd5191b260968  ./admits.out.txt
+de76fc57b74a5d7f5e382b68e155277f093f178b46f75a02c29b959f67f32a0f  ./admits.py.txt
+fb1009804b644c94f5f64a82a187ce8108d8961a6022c7f62daeba51a9928995  ./hn19-mk-tools.py.txt
+1c3be0590fa3a0ff47f3f1e076913b2aea0a920988dcb0f48fb1dbfde7a2379e  ./hn19-power.out.txt
+ef3b361b509c3195537b06fbc0c63c95aae9a4fb4fb319c5c97e24211f088c3a  ./mk-heldout.py.txt
+16e79739ccb03acfb8acb32456a6eff3245643abf2829aa059c2aa5005014077  ./mk-heldout2.py.txt
+8a360f1f575be3589fb61f519bb0d344a2061cc7b87cb8f8fc85708e97eeba0d  ./nothing-ran.out.txt
+8e8dd197b143ca8a8e0e33389f868fd9e073bf1f77ec4c2e74a6bfdb1fbe436d  ./nothing-ran.py.txt
+b1b94dd52678f38f84482b97927464fb0a2bcacb7a6d35c2fe59cf7c2bcb4d06  ./out/chess-1/results.jsonl
+5f007a848bdd8ec1abf4a667b736987c27dc01766c4e64bb99edfb27dbc7ab4f  ./out/chess-2/results.jsonl
+a40d85c282ca0a7d413cf15221982edea1b7d31c23a4f9375394d5fa8c93c2c2  ./out/cons-1/results.jsonl
+d67913ff54aa1e6202752deda3c0c5090fd054e7aa0f24d2167103369395be47  ./out/held-1/results.jsonl
+81dbc8580ba11f848720359fc4022b5715804e5e988edbe39aadf14f4edd6612  ./out/held-2/results.jsonl
+edfb4dabf55d2deee52ee1cb498ff5bd41c8dac5b443b6df49b4084ad38bb2fd  ./reader-on-probe.py.txt
+2cb49ed94a76e2454f407c76f1fa0da062baf96d9dd9014e18d47f748e5dd4a5  ./typed-answer.out.txt
+51f2fe25b35800ea72ed5e863d5335fbfd16951722fa98f8eedb0902e08fe62c  ./typed-answer.py.txt
+de824fc951dfcf473e4e8b27a1bf91379719d6e38d7351c078341547f279e09a  ./typed-emu.py.txt

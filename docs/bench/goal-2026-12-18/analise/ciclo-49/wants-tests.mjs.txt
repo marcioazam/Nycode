@@ -1,0 +1,29 @@
+// Cycle 49, zero tokens: do the names of test programs added to MAY_WANT_TESTS after the code review of 2026-12-23 change which requests of the bench (or of the
+// cases outside it) count as naming tests? Both patterns are read from the source of the product (the first one from the A/B snapshot 797db5808d). Names only.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+const W = join(homedir(), "source/nycode-h-n25"), T18 = join(homedir(), ".local/state/bench/goal18-tools/research");
+const FILE = "packages/coding-agent/src/extensions/headless-lean/index.ts";
+const pattern = (source) => { const m = /const MAY_WANT_TESTS =\s*\/(.*)\/i;/.exec(source); return new RegExp(m[1], "i"); };
+const first = pattern(execFileSync("git", ["show", `797db5808d:${FILE}`], { cwd: W, encoding: "utf8" })), second = pattern(readFileSync(join(W, FILE), "utf8"));
+const sets = { "Terminal-Bench 2.1": join(homedir(), ".cache/harbor/tasks/packages/terminal-bench"), internal: join(T18, "cycle38/internal/tasks"), daily: join(T18, "cycle42/daily"),
+	ask: join(T18, "cycle43/ask"), "outside, fastest": join(T18, "cycle46/heldout"), "outside, date": join(T18, "cycle46/heldout-date"), "outside, cycle 42": join(T18, "cycle42/heldout"),
+	"outside, cycle 47": join(T18, "cycle47/heldout-other") };
+const manifest = new Set(JSON.parse(readFileSync(join(W, "bench/tasks/tb21.json"), "utf8")).tasks.map((t) => t.split("/").pop()));
+for (const [name, dir] of Object.entries(sets)) {
+	let n = 0, a = 0, b = 0;
+	const changed = [];
+	for (const task of existsSync(dir) ? readdirSync(dir) : []) {
+		if (name.startsWith("Terminal") && !manifest.has(task)) continue;
+		const sub = readdirSync(join(dir, task)).find((d) => existsSync(join(dir, task, d, "instruction.md")));
+		if (!sub) continue;
+		n++;
+		const request = readFileSync(join(dir, task, sub, "instruction.md"), "utf8");
+		a += first.test(request);
+		b += second.test(request);
+		if (first.test(request) !== second.test(request)) changed.push(task);
+	}
+	console.log(`${name}: ${n} requests; name tests by the first pattern ${a}, by the second ${b}; changed: ${changed.join(", ") || "none"}`);
+}

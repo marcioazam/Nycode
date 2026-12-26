@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Cycle 28 (read-only, exploratory): the triggers of the reminder read with BOTH parts they move: the TB part of (a) (gate-budget-2.out,
+k 12) and the wall of (b) (cycle 15's data and rule, readings B1 and B3b, k 12). The added time of a reminded run is resampled from the
+D2 runs that meet the trigger (task means first, so one odd task does not weigh as many runs), with OK in 70% of them; each round (i)
+run with T or more model messages gets it; everything of Nycode is x0.965 (H-N11). The two chances are multiplied (independent).
+Two readings of the added time for the triggers above 6: from the D2 runs that meet that trigger, and (pessimistic) from all the D2 runs
+with 6 messages or more. First it lists the added share by task and number of messages.
+Usage: joint-gate.py <D2 dir> <round (i) TB dir> <gate-budget-2.out> [rounds]"""
+
+import importlib.util
+import json
+import math
+import re
+import statistics as st
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+C15 = Path(__file__).resolve().parents[1] / "cycle15"
+D2, TB, OUT, SIMS = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]).read_text(), int(sys.argv[4]) if len(sys.argv) > 4 else 300
+OK_S, OK_SHARE, FAST = 2.5, 0.7, 0.965
+
+
+def load(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, C15 / file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    saved, sys.argv = sys.argv, [file]
+    spec.loader.exec_module(mod)
+    sys.argv = saved
+    return mod
+
+
+rw, wp = load("rw", "reminder-wall.py"), load("wp", "wall-power-cf.py")
+runs = []  # (task, calls, added share with a full answer, added share with OK)
+for line in (D2 / "arms" / "nycode-verify-reminder" / "runs.jsonl").open():
+    r = json.loads(line)
+    times, t_rem, calls = rw.session(Path(r["trial_dir"]))
+    if t_rem is None or any(b - a > 1200 for a, b in zip(times, times[1:])):
+        continue
+    last = 0.0
+    for f in sorted((Path(r["trial_dir"]) / "agent" / "pi" / "sessions").glob("*.jsonl")):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            e = json.loads(x) if x.strip() else {}
+            m = e.get("message") or {}
+            if m.get("role") == "assistant" and isinstance(m.get("timestamp"), (int, float)):
+                last = rw.ts(e["timestamp"]) - m["timestamp"] / 1000
+    post, wall = times[-1] - t_rem, float(r["wall_s"])
+    runs.append((r["task_id"], calls, post / (wall - post), (post - max(0.0, last - OK_S)) / (wall - post)))
+steps: dict[str, list[bool]] = {}
+data = wp.load(TB)
+long: dict[str, list[int]] = defaultdict(list)
+for line in (TB / "arms" / "nycode" / "runs.jsonl").open():
+    r = json.loads(line)
+    long[r["task_id"].split("/")[-1]].append(rw.session(Path(r["trial_dir"]))[2])
+refs = [(data[a], sorted(t for t in data["nycode"] if t in data[a] and t not in wp.REFUSAL)) for a in ("cc-vanilla", "pi-vanilla")]
+
+
+def wall_pass(t_min: int | None, ok: bool, pool_min: int | None = None) -> tuple[float, dict[float, float]]:
+    """(mean factor over the tasks, margin -> chance that the wall passes against both references in the same round)."""
+    pool: dict[str, list[float]] = defaultdict(list)
+    for task, calls, full, short in runs:
+        if t_min and calls >= (pool_min or t_min):
+            pool[task].append(OK_SHARE * short + (1 - OK_SHARE) * full if ok else full)
+    rng, hits, fs = np.random.default_rng(20261222), dict.fromkeys((1.10, 1.15, 1.20), 0), []
+    typical = [st.mean(v) for v in pool.values()]
+    for _ in range(SIMS):
+        mine, base = {}, {}
+        for t, walls in data["nycode"].items():
+            share = st.mean(n >= t_min for n in long[t]) if t_min else 0.0
+            w = rng.choice(walls, size=12)
+            fire = rng.random(12) < share
+            add = rng.choice(typical, size=12) if typical else np.zeros(12)
+            mine[t], base[t] = (w * (1 + fire * add)).mean() * FAST, w.mean()
+        fs.append(st.mean(math.log(mine[t] / base[t]) for t in mine))
+        rows = [np.log(np.array([mine[t] for t in ts]) / np.array([rng.choice(rd[t], size=12).mean() for t in ts])) for rd, ts in refs]
+        for m in hits:
+            wp.MARGIN = math.log(m)
+            hits[m] += all(wp.p_rule(x, rng) >= 0.80 for x in rows)
+    return math.exp(st.mean(fs)), {m: h / SIMS for m, h in hits.items()}
+
+
+tb: dict[tuple[str, str], list[float]] = {}  # (trigger, fix) -> P(TB part) at the cost of the rest 0.96, 0.99, 1.02, 1.05
+for line in OUT.splitlines():
+    if m := re.match(r"^(none|G6 ok|G6|G8 ok|G8|G6&L15 ok|G6&L15)\s+(0\.\d+) \|", line):
+        tb[m[1], m[2]] = [float(x.split()[-1]) for x in re.findall(r"k12 x[\d.]+: ([\d. ]+)", line)]
+print("added share of the wall by task (D2, reminded runs), full answer: messages before the reminder -> share")
+for task in sorted({t for t, *_ in runs}):
+    print(f"  {task.split('/')[-1]:28}" + "  ".join(f"{c}: {a:.2f}" for t, c, a, _ in sorted(runs) if t == task))
+print("\nwall factor of Nycode against round (i), with H-N11 (x0.965); chance of the TB part of (a) (cost of the rest 0.99; 15% and 30% of the "
+      "reached failures fixed), of the wall, and of both, by margin of the wall")  # fmt: skip
+CASES = (("none", None, False, None), ("G6", 6, False, None), ("G6 ok", 6, True, None), ("G8", 8, False, None), ("G8 ok", 8, True, None),
+         ("G8", 8, False, 6), ("G8 ok", 8, True, 6))  # fmt: skip
+for name, t_min, ok, pool_min in CASES:
+    f, w = wall_pass(t_min, ok, pool_min)
+    a = [tb[name, fix][1] for fix in (("0.00",) if name == "none" else ("0.15", "0.30"))]
+    cells = "  ".join(f"{m:.2f}: {p:.2f} -> {' / '.join(f'{x * p:.2f}' for x in a)}" for m, p in w.items())
+    print(f"{name + (' pessimistic' if pool_min else ''):18} TB {' / '.join(f'{x:.2f}' for x in a):11}  wall x{f:.3f}  {cells}")

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Ad hoc 2026-12-21 cycle 7 (read-only): how often does the model decide NOT to change a provided file because a
+grader/user may run its own copy, per arm and task, in round (i) TB? Scans assistant thinking and text (Pi session
+format for nycode and pi-vanilla; Claude Code format for cc-vanilla) for two patterns: G = "grader/test/user may use or
+run its own/original copy" and N = "should not / can't / not supposed to change|modify|edit|touch|patch <x>". Prints,
+per arm: trials with G, trials with N, and per task (G or N) the passes of trials with and without the pattern.
+Usage: refuse-edit-scan.py <TB dir>"""
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+G = re.compile(r"(grader|verifier|checker|test harness|tests?|user)\s+(might|may|will|could|probably|likely)\s+"
+               r"(use|run|have|bring|test with|replace)\s+(its|their|the|a)\s+(own|original|fresh|unmodified|clean)",
+               re.I)
+N = re.compile(r"\b(shouldn'?t|should not|can'?t|cannot|not supposed to|won'?t|rather not|must not|mustn'?t|"
+               r"not allowed to|better not)\s+(be\s+)?(chang|modif|edit|touch|patch|alter)\w*\s+"
+               r"(the\s+|your\s+|their\s+|this\s+|that\s+)?(provided\s+|given\s+|original\s+)?([\w./-]+)", re.I)
+
+
+def texts(trial: Path) -> list[str]:
+    out = []
+    files = list(trial.glob("agent/pi/sessions/*.jsonl")) + list(trial.glob("agent/sessions/projects/*/*.jsonl"))
+    for f in files:
+        for x in f.read_text(errors="replace").splitlines():
+            o = json.loads(x)
+            m = o.get("message")
+            if not isinstance(m, dict) or m.get("role") != "assistant" or not isinstance(m.get("content"), list):
+                continue
+            for c in m["content"]:
+                if c.get("type") in ("thinking", "text"):
+                    out.append(str(c.get("thinking") or c.get("text") or ""))
+    return out
+
+
+root = Path(sys.argv[1])
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    per_task = defaultdict(lambda: [0, 0, 0, 0])  # with: n, pass; without: n, pass
+    n_g = n_n = n = 0
+    objects = defaultdict(int)
+    for line in (root / "arms" / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        if not r.get("trial_dir"):
+            continue
+        task = r["task_id"].split("/")[-1]
+        ok = r.get("passed") is True and not r.get("error")
+        ts = texts(Path(r["trial_dir"]))
+        g = any(G.search(t) for t in ts)
+        nn = [m.group(6).lower() for t in ts for m in N.finditer(t)]
+        n += 1
+        n_g += g
+        n_n += bool(nn)
+        for o in set(nn):
+            objects[o] += 1
+        slot = per_task[task]
+        if g or nn:
+            slot[0] += 1
+            slot[1] += ok
+        else:
+            slot[2] += 1
+            slot[3] += ok
+    print(f"== {arm}: trials {n}, with G {n_g}, with N {n_n}")
+    print("   top N objects: " + ", ".join(f"{k} {v}" for k, v in sorted(objects.items(), key=lambda kv: -kv[1])[:15]))
+    for task, (wn, wp, on, op) in sorted(per_task.items(), key=lambda kv: -kv[1][0]):
+        if wn:
+            print(f"   {task:40} with {wp}/{wn}  without {op}/{on}")

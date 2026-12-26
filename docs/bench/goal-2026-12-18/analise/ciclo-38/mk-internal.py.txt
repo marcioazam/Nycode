@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Cycle 38: writes internal suite cases (bench/suites, checkout of round (i)) as emulator tasks: the prompt of case.json, its repo/ under a git
+repository with one commit, and a verifier that runs the case's own test_cmd on hidden/, copied after the agent ends, as bench/runners.py does.
+Image g18c38:py313-pytest (python:3.13-slim plus git, ripgrep and pytest 9.0.2). Usage: mk-internal.py <suite dir>/<case id> [...]"""
+
+import json
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SUITES = Path.home() / "source/nycode-bench-g18/bench/suites"
+for name in sys.argv[1:]:
+    src = SUITES / name
+    case = json.loads((src / "case.json").read_text())
+    assert case["kind"] == "outcome" and not case.get("session")
+    out = HERE / "internal/tasks" / case["id"] / "1"
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(src / "repo", out / "files/app")
+    shutil.copytree(src / "hidden", out / "tests/hidden")
+    (out / "instruction.md").write_text(case["prompt"])
+    (out / "task.toml").write_text(f'''[verifier]
+timeout_sec = 300.0
+[agent]
+timeout_sec = {float(case["timeout_s"])}
+[environment]
+docker_image = "g18c38:py313-pytest"
+cpus = 2
+memory_mb = 1024
+files = "{out / "files"}"
+''')
+    (out / "tests/test.sh").write_text(
+        f"cd /app && rm -rf hidden && cp -r /tests/hidden hidden && if timeout 240 {case['test_cmd']}; then echo 1 >/logs/verifier/reward.txt; "
+        "else echo 0 >/logs/verifier/reward.txt; fi\n"
+    )
+    print(case["id"], "oracle check: copy", src / "oracle")

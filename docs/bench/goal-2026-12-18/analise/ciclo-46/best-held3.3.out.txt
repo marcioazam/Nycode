@@ -1,0 +1,10 @@
+task                                                    h8                            best                           best2                             ft4                            ft4b
+close-pairs                   1/6   US$ 0.0109  3.0m    9s    2/6   US$ 0.0207  3.8m   18s    2/6   US$ 0.0220  4.2m   16s    2/6   US$ 0.0127  3.0m   10s    2/6   US$ 0.0188  3.8m   15s
+prime-list                    6/6   US$ 0.0156  3.3m   12s    6/6   US$ 0.0198  3.8m   16s    6/6   US$ 0.0218  4.2m   16s    4/6   US$ 0.0136  3.2m   10s    6/6   US$ 0.0235  4.3m   18s
+top-words                     3/6   US$ 0.0160  3.0m   13s    5/6   US$ 0.0284  4.2m   20s    4/6   US$ 0.0274  4.2m   21s    2/6   US$ 0.0201  3.2m   15s    6/6   US$ 0.0308  4.7m   27s
+window-max                    6/6   US$ 0.0170  3.0m   12s    6/6   US$ 0.0322  4.7m   44s    6/6   US$ 0.0332  4.5m   26s    5/6   US$ 0.0158  3.0m   12s    6/6   US$ 0.0318  4.5m   28s
+h8: 16/24, US$ 0.36 (0.0149 a run), errors 0
+best: 19/24, US$ 0.61 (0.0253 a run), errors 0
+best2: 18/24, US$ 0.63 (0.0261 a run), errors 0
+ft4: 13/24, US$ 0.37 (0.0155 a run), errors 0
+ft4b: 20/24, US$ 0.63 (0.0262 a run), errors 0

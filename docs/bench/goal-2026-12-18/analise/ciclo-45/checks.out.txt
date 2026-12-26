@@ -1,0 +1,14 @@
+daily-2   ft2 changes     ok 20/20  wrote a check 20  left in the project 0  copied a rule 5  US$ 0.0133
+daily-2   ft2 questions   ok 12/12  wrote a check 5  left in the project 0  copied a rule 0  US$ 0.0061
+daily-2   ft4 changes     ok 20/20  wrote a check 20  left in the project 0  copied a rule 0  US$ 0.0099
+daily-2   ft4 questions   ok 12/12  wrote a check 0  left in the project 0  copied a rule 0  US$ 0.0034
+daily-2   h8 changes      ok 20/20  wrote a check 3  left in the project 0  copied a rule 0  US$ 0.0081
+daily-2   h8 questions    ok 12/12  wrote a check 0  left in the project 0  copied a rule 0  US$ 0.0036
+pair-1    h8              ok 25/40  wrote a check 40  left in the project 20  copied a rule 0  US$ 0.0380
+pair-1    h8r             ok 30/40  wrote a check 40  left in the project 40  copied a rule 0  US$ 0.0400
+plan-3    ft2             ok 19/20  wrote a check 20  left in the project 0  copied a rule 4  US$ 0.0411
+plan-3    ft4             ok 20/20  wrote a check 20  left in the project 0  copied a rule 2  US$ 0.0412
+plan-4    ft2             ok 28/28  wrote a check 28  left in the project 0  copied a rule 13  US$ 0.0332
+plan-4    ft4             ok 28/28  wrote a check 28  left in the project 0  copied a rule 10  US$ 0.0296
+plan-4    h8              ok 28/28  wrote a check 26  left in the project 0  copied a rule 0  US$ 0.0302
+left: {'h8 multi-timekit: test_timekit.py': 20, 'h8r multi-timekit: test_timekit.py': 20, 'h8r plan-people-store-v2: test_people.py': 18, 'h8r plan-people-store-v2: test_store.py': 2}

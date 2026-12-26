@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory, decides nothing): the projected TB cost of the H-N1' reminder depends on
+how its extra scales from the 11 tasks of D2 to the other tasks. Cycle 22 used extra = r x cost of the last step. Here
+the same 44 reminders are fitted by log-linear models and each one is judged on tasks left out (error of the total extra
+of the held-out tasks), then projected to round (i) TB (runs that end with an answer, n >= 6, tasks bootstrapped).
+Models: prop (extra = r x last step), flat (the mean extra), log-last (log extra ~ log last step), log-ctx-out
+(log extra ~ log context + log output of the last step). Log models use the smearing factor (mean of exp residuals).
+Usage: extra-model.py <d2> <round (i) TB>"""
+
+import importlib.util
+import json
+import random
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def design(kind: str, v: np.ndarray) -> np.ndarray:
+    """v columns: last step cost, context tokens, output tokens of the last step"""
+    one = np.ones(len(v))
+    return np.column_stack({"log-last": [one, np.log(v[:, 0])],
+                            "log-ctx-out": [one, np.log(v[:, 1]), np.log(v[:, 2])]}[kind])  # fmt: skip
+
+
+def predict(kind: str, train: np.ndarray, y: np.ndarray, test: np.ndarray) -> np.ndarray:
+    if kind == "prop":
+        return y.sum() / train[:, 0].sum() * test[:, 0]
+    if kind == "flat":
+        return np.full(len(test), y.mean())
+    x = design(kind, train)
+    beta, *_ = np.linalg.lstsq(x, np.log(y), rcond=None)
+    smear = np.exp(np.log(y) - x @ beta).mean()
+    return np.exp(design(kind, test) @ beta) * smear
+
+
+def main() -> None:
+    d2, tb = Path(sys.argv[1]), Path(sys.argv[2])
+    egs, reach = load("egs", HERE.parent / "cycle22/evidence-gate-scan.py"), load("reach", HERE / "reach.py")
+    gc = load("gc", HERE.parent / "cycle22/gate-choice.py")
+
+    def state(msgs: list[dict], f: dict) -> list[float]:
+        u = next(m.get("usage") or {} for m in reversed(msgs) if m.get("role") == "assistant")
+        ctx = sum(int(u.get(k) or 0) for k in ("input", "cacheRead", "cacheWrite"))
+        return [f["last_cost"], ctx, max(int(u.get("output") or 0), 1)]
+
+    x, y, tasks = [], [], []
+    for line in (d2 / "arms/nycode-verify-reminder/runs.jsonl").open():
+        r = json.loads(line)
+        extra = gc.reminder_extra(egs, Path(r["trial_dir"]))
+        if extra:
+            msgs = egs.session_events(Path(r["trial_dir"]))
+            x.append(state(msgs, egs.features(msgs)))
+            y.append(extra)
+            tasks.append(str(r["task_id"]).split("/")[-1])
+    X, Y, T = np.array(x), np.array(y), np.array(tasks)
+    total, runs, rt = 0.0, [], []
+    for line in (tb / "arms/nycode/runs.jsonl").open():
+        r = json.loads(line)
+        total += r["cost_usd"]
+        msgs = egs.session_events(Path(r["trial_dir"]))
+        f = egs.features(msgs)
+        if f["n"] >= 6 and reach.ended(msgs) == "answer":
+            runs.append(state(msgs, f))
+            rt.append(str(r["task_id"]).split("/")[-1])
+    R = np.array(runs)
+    names = sorted(set(tasks))
+    rng = random.Random(20261222)
+    print(f"D2 {len(Y)} reminders in {len(names)} tasks; round (i) {len(R)} runs with n >= 6 and an answer, last step "
+          f"mean US$ {R[:, 0].mean():.4f} (D2 {X[:, 0].mean():.4f}), context mean {R[:, 1].mean():.0f} "
+          f"(D2 {X[:, 1].mean():.0f}), output mean {R[:, 2].mean():.0f} (D2 {X[:, 2].mean():.0f})")  # fmt: skip
+    print("model        | left-out tasks: mean |log(total predicted / total real)|, mean abs error per reminder US$ | "
+          "round (i): extra / total cost, 90% interval over D2 tasks")  # fmt: skip
+    for kind in ("prop", "flat", "log-last", "log-ctx-out"):
+        logs, errs = [], []
+        for t in names:
+            m = T == t
+            p = predict(kind, X[~m], Y[~m], X[m])
+            logs.append(abs(np.log(p.sum() / Y[m].sum())))
+            errs.extend(np.abs(p - Y[m]))
+        point = predict(kind, X, Y, R).sum() / total
+        boot = []
+        for _ in range(2000):
+            idx = np.concatenate([np.flatnonzero(T == t) for t in rng.choices(names, k=len(names))])
+            boot.append(predict(kind, X[idx], Y[idx], R).sum() / total)
+        lo, hi = np.percentile(boot, [5, 95])
+        print(f"{kind:12} | {np.mean(logs):.3f} {np.mean(errs):.4f} | {point:.3f} [{lo:.3f}; {hi:.3f}]")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Cycle 31 (read-only): in which stored Nycode runs of TB 2.1 would the note of the product appear (the regex and the exclusions of
+missing-argument-note.ts), per task, and for mteb-retrieve the agent time and the outcome. Numbers only.
+Usage: reach.py <calls.jsonl> <path of missing-argument-note.ts>"""
+
+import json
+import re
+import statistics as st
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+js = re.search(r"const MISSING_ARGUMENT =\s*/(.+)/gm;", Path(sys.argv[2]).read_text())
+assert js
+NOTE = re.compile(js[1], re.MULTILINE)  # the same syntax in both languages; groups: the call, the quoted names
+runs: dict[str, dict] = {}
+with open(sys.argv[1], encoding="utf-8") as f:
+    for line in f:
+        c = json.loads(line)
+        r = runs.setdefault(c["r"], {"task": c["task"], "ok": bool(c["ok"]), "trial": c["trial"], "end": c["end"], "note": False, "any": False})
+        out = c.get("out")
+        if str(c["name"]).lower() != "bash" or not isinstance(out, str) or "TypeError" not in out:
+            continue
+        r["any"] |= bool(re.search(r"missing \d+ required", out))
+        found = NOTE.findall(out)
+        r["note"] |= bool(found) and not found[-1][1].startswith("'self'") and not re.search(r"<(?:lambda|locals)>", found[-1][0])
+by = defaultdict(list)
+for r in runs.values():
+    by[r["task"]].append(r)
+print(f"{len(runs)} stored runs, {len(by)} tasks; runs in which the note would appear: {sum(r['note'] for r in runs.values())}")
+for t, rs in sorted(by.items()):
+    if any(r["any"] for r in rs):
+        print(f"  {t}: error in {sum(r['any'] for r in rs)} of {len(rs)} runs, note in {sum(r['note'] for r in rs)} "
+              f"(passes {sum(r['ok'] for r in rs if r['note'])})")  # fmt: skip
+ts = lambda x: datetime.fromisoformat(x.replace("Z", "+00:00"))  # noqa: E731
+secs = []
+for r in by["mteb-retrieve"]:
+    d = json.loads((Path(r["trial"]) / "result.json").read_text()) if (Path(r["trial"]) / "result.json").is_file() else {}
+    if a := d.get("agent_execution"):
+        secs.append((ts(a["finished_at"]) - ts(a["started_at"])).total_seconds())
+print(f"mteb-retrieve: agent time in {len(secs)} runs: median {st.median(secs):.0f} s, longest {max(secs):.0f} s; ends: "
+      f"{sorted({r['end'] for r in by['mteb-retrieve']})}")  # fmt: skip

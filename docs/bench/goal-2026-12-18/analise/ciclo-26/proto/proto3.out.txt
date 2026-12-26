@@ -1,0 +1,29 @@
+BAD 'cat /dev/null | ./crash' 
+   base (139, 'line 1\ndone\n', '/bin/bash: line 1: 2485933 Done                       cat /dev/null\n     PID Segmentation fault         (core dumped) | ./crash\n') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: 2486230 Done                       cat /dev/null\n     PID Segmentation fault         (core dumped) | ./crash\n') 
+   notes [] want False
+BAD './crash' 
+   base (-11, 'line 1\ndone\n', '') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n') 
+   notes [] want False
+BAD 'echo one two | cat; echo $_' 
+   base (0, 'one two\n/usr/bin/nice\n', '') 
+   new  (0, 'one two\nunset NYCODE_BASH_PIPE_CRASH __nycode_pipe() { local s i=0 n=$# [ -z "${__nycode_said-}" ] || return 0 while [ $((i += 1)) -lt $n ]; do s=$(kill -l "$1" 2>/dev/null) || s= case $1$s in 1[35]?ILL | 1[35]?TRAP | 1[35]?ABRT | 1[35]?BUS | 1[35]?FPE | 1[35]?KILL | 1[35]?SEGV | 1[35]?XCPU | 1[35]?XFSZ | 1[35]?SYS) __nycode_said=1 echo "[pipeline: command $i of $n was killed by SIG$s (status $1); reported once per call]" >&2 return 0 ;; esac shift done } trap \'case "${PIPESTATUS[*]-}" in *1[35][2-9]?*) __nycode_pipe "${PIPESTATUS[@]}";; esac\' DEBUG EXIT\n', '') 
+   notes [] want False
+BAD 'echo one two; ./crash | cat; echo "$_"' 
+   base (0, 'one two\nline 1\ndone\ntwo\n', '') 
+   new  (0, 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD 'set -euo pipefail; ./crash | cat; echo not reached' 
+   base (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n     2490758 Done                       | cat\n') 
+   new  (139, 'line 1\ndone\n', '/bin/bash: line 1: PID Segmentation fault         (core dumped) ./crash\n     2490960 Done                       | cat\n') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base (0, 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  (0, 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD 'timeout -s KILL 0.1 sleep 2 | cat; echo $?' 
+   base (0, '0\n', '') 
+   new  (0, '0\n', '') 
+   notes [] want True
+80 cases, 7 bad; GNU bash, version 5.3.9(1)-release (x86_64-pc-linux-gnu)

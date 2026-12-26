@@ -1,0 +1,57 @@
+Stacked on #662 (the headless verification sentence, whose A/B ended with an adoption): this branch has its commits, then `main`, then this change. Until #662
+merges, the diff against `main` shows both.
+
+## Problem
+
+In a top-level `-p` run the prompt asks the model to check its result against the request, with one assertion for each rule. The A/B of #662 showed two limits:
+
+1. **The check repeats the mistake.** The request says "a one-word name -> last ''". The model stores the word in `last`, and its assertion says the same:
+   `assert l[1] == Person("", "Cher", 7)`. Code and assertion are written in one command, both from memory. 7 of 20 runs of that task failed like this.
+2. **It costs where it cannot help.** 71% of the extra cost of the sentence was in the 18 tasks whose repository already has tests, and none of its gain.
+
+## Change
+
+Nycode looks once, before the first request, whether the project of the session has a test file, and sends one of two sentences:
+
+| The project | The sentence |
+|---|---|
+| has a test file | "Before the final reply, run the project's tests." |
+| has none | "Write the check before the work, in a temporary file, from the request alone: for each rule and example it states, a comment that copies it and one assertion under it, and for each list of accepted forms one input just outside the list, which must be rejected. Run it before the final reply." |
+
+- `projectHasTests` (`extensions/_shared/project/test-files.ts`): from the root of the repository, or the working directory outside one; at most 2,000 directory
+  entries, top levels first; no dependencies, build output or links; `/` and the home directory count as "no tests". 0.1 to 8 ms in the projects measured.
+- The answer holds for the session, because the cached prompt prefix must not change when the run itself adds a test.
+- `isTestFilePath` moved from `completion-gate/test-skips.ts` to that module, unchanged.
+- `harness.headless.verify: false` or `NYCODE_HEADLESS_VERIFY=0` still removes the sentence. ADR-0071 (proposed), spec 0002 item 13, note
+  `docs/research/2026-12-23-conferencia-citada.md`.
+
+Why Nycode decides and not the model: with "if the project has no tests for the change" in the sentence, the model copied the rule in 30% of the runs instead of
+65% to 90%, and the task fell from 20 of 20 to 14 of 20.
+
+## Evidence
+
+- Screens in an emulator (real API, container, the hidden tests of the suites), prediction and rule written before each:
+
+  | | sentence of #662 | this change |
+  |---|---|---|
+  | `plan-people-store-v2` | 17 of 30 | 20 of 20 |
+  | `multi-timekit` | 10 of 10 | 10 of 10 |
+  | 36 internal tasks, 2 runs each | 70 of 72 | 70 of 72 |
+  | cost of those 36 tasks | 1 | 0.901 (0.854 with tests, 1.062 without) |
+  | runs that left a test file in the project | 21 of 72 | 0 of 72 |
+
+- Over all the wordings tried, 69 of 70 runs that copied the rule above the assertion passed that task, and 93 of 160 that did not.
+- Unit tests, red first: `test/extensions/_shared/project/test-files.test.ts`, `test/extensions/headless-lean/{index,parity}.test.ts`. End to end: J4-25.
+- A pre-registered A/B against the sentence of #662 decides (50 internal tasks and 11 of Terminal-Bench). Its result comes in a comment here.
+
+## Limits
+
+- Eight wordings were read on the same task. In six cases made outside the suites both sentences were right in 36 of 36, so a gain in accuracy was seen in one task.
+- "Has a test" is a fact of the project, not of the change. A project with tests for another part gets the short sentence.
+- Nearly every Terminal-Bench task has no test file and gets the long sentence.
+
+## Not part of the feature
+
+- The merge of `main` into the branch of #662.
+
+This PR description was written by an AI agent (Nycode) on behalf of the repository owner.

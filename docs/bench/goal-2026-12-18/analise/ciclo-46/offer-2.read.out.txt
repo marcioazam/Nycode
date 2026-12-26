@@ -1,0 +1,12 @@
+configure-git-webserver: 8 runs, 0 pass as they end (0 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 0/4, US$ 0.0352, 6.2 messages, 127 s
+  current  pass 2/4, US$ 0.0367, 6.0 messages, 26 s (after the first answer)
+  quote    pass 1/4, US$ 0.0199, 3.5 messages, 15 s (after the first answer)
+raman-fitting: 21 runs, 8 pass as they end (7 of 19 without an offer); an offer in 2; 2 of them with 8 messages or more
+  none     pass 1/2, US$ 0.0946, 14.5 messages, 74 s
+  current  pass 1/2, US$ 0.0068, 2.0 messages, 3 s (after the first answer)
+  quote    pass 1/2, US$ 0.0268, 2.0 messages, 19 s (after the first answer)
+sparql-university: 8 runs, 8 pass as they end (4 of 4 without an offer); an offer in 4; 0 of them with 8 messages or more
+  none     pass 4/4, US$ 0.0514, 5.0 messages, 20 s
+  current  pass 4/4, US$ 0.0118, 2.5 messages, 11 s (after the first answer)
+  quote    pass 4/4, US$ 0.0074, 1.0 messages, 4 s (after the first answer)

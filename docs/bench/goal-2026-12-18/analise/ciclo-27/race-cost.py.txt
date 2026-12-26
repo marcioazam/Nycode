@@ -1,0 +1,98 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): cost and time of the turns that the race between a `bash` and a later `read` of
+the same message makes necessary. Avoidable turn: the message right after a raced read (missing file, or the bash writes the
+file and the read ran first) that only reads the same file(s) again. Bounds, per arm of round (i) TB: turns, US$, seconds; and
+the change of US$ and wall summed over all runs and as per-task geometric mean.
+Usage: race-cost.py <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+import math
+import os
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+
+
+def path_of(b: dict) -> str:
+    return str((b.get("arguments") or {}).get("path") or "")
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    return c if isinstance(c, str) else "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+tot = Counter()
+usd_all = usd_av = s_all = s_av = 0.0
+cost, wall = defaultdict(list), defaultdict(list)
+by_task: dict[str, Counter[str]] = defaultdict(Counter)
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    ms = messages(Path(r["trial_dir"]))
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    asst = [m for m in ms if m.get("role") == "assistant" and m.get("usage")]
+    c_run = c_av = t_av = 0.0
+    raced: set[str] = set()
+    raced_kind = ""
+    prev = None
+    for m in asst:
+        u = m["usage"]
+        usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+        c_run += usd
+        tot["turns"] += 1
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        names = [str(b.get("name")).lower() for b in calls]
+        if raced and calls and all(n == "read" for n in names) and all(path_of(b) in raced for b in calls):
+            tot["avoidable: " + raced_kind] += 1
+            by_task[task][raced_kind] += 1
+            # the image itself is paid once in both worlds: leave out the cache write of the next turn, count this turn's own cost
+            c_av += usd
+            t_av += 1.0 + 0.0077 * u.get("output", 0)
+        raced = set()
+        raced_kind = ""
+        seen_bash: list[dict] = []
+        for b, n in zip(calls, names):
+            if n == "bash":
+                seen_bash.append(b)
+            elif n == "read" and seen_bash:
+                x = res.get(b.get("id")) or {}
+                p = path_of(b)
+                t = text(x)
+                d = max(float((res.get(z.get("id")) or {}).get("durationMs") or 0) for z in seen_bash)
+                if x.get("isError") and "ENOENT" in t:
+                    raced.add(p)
+                    raced_kind = "missing"
+                    tot["raced reads, missing"] += 1
+                elif d > float(x.get("durationMs") or 0) and (task != "financial-document-processor"):
+                    raced.add(p)
+                    raced_kind = raced_kind or "old content"
+                    tot["raced reads, may be old content"] += 1
+    usd_all += c_run
+    usd_av += c_av
+    s_all += float(r["wall_s"])
+    s_av += t_av
+    cost[task].append((c_run, c_av))
+    wall[task].append((float(r["wall_s"]), t_av))
+print(f"arm {a.arm}: {dict(tot)}")
+n = sum(v for k, v in tot.items() if k.startswith("avoidable"))
+print(f"avoidable turns {n} ({100*n/tot['turns']:.1f}%), US$ {usd_av:.3f} of {usd_all:.2f} ({100*usd_av/usd_all:.2f}%), {s_av:.0f} s of {s_all:.0f} s of wall ({100*s_av/s_all:.2f}%)")
+
+
+def geo(d: dict) -> float:
+    return math.exp(sum(math.log(sum(x - y for x, y in v) / sum(x for x, _ in v)) for v in d.values()) / len(d))
+
+
+print(f"per-task geometric mean: cost x{geo(cost):.4f}, wall x{geo(wall):.4f}")
+for t in sorted(by_task, key=lambda t: -sum(by_task[t].values())):
+    k = cost[t]
+    print(f"  {t:30} {dict(by_task[t])} cost -{100*sum(y for _, y in k)/sum(x for x, _ in k):.1f}% (US$/run {sum(x for x, _ in k)/len(k):.3f}) wall -{100*sum(y for _, y in wall[t])/sum(x for x, _ in wall[t]):.1f}%")

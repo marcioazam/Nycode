@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""H-N8 joint power (exploratory, decides nothing): P(ADOTA) = P(condition 1) x P(no internal veto) x P(no TB veto) for the
+cases of the prereg's table, at k = 16/20/24 per arm in R. Independence between the three is ASSUMED (they use disjoint runs).
+Condition 1 = the bootstrap P(delta acc > 0) >= 0.80 with only the 2 R tasks varying (as hn8-power-final.py). The no-harm
+vetoes use the null scenarios of the prereg: internal q = 0.01 and 0.03 (46 tasks at 1 - q, forged-run-notice 0.95,
+beh-short-contract 0.02, k = 3, veto at 4 of 144); TB (11 D2 tasks, rates (x + 0.5) / 5, k = 8, veto at 8 of 88).
+The cost conditions (internal US$/solved <= 1.25, TB cost per run <= 1.25, TB US$/solved <= 1.25) have no model here: they
+are NOT in the joint number, so it stays a ceiling for them. Usage: hn8-power-joint.py"""
+
+from math import comb
+
+import numpy as np
+
+rng = np.random.default_rng(20261224)
+SIMS, BOOT = 3000, 2000
+R_I = [2, 4, 3, 1, 4, 4, 4, 4, 4, 2, 2]  # D2 tasks, round (i) passes of 4
+TB_BASE = [(x + 0.5) / 5 for x in R_I]
+
+
+def p_cond1(k: int, tasks: list[tuple[float, float]]) -> float:
+    pc, pt = np.array([t[0] for t in tasks]), np.array([t[1] for t in tasks])
+    hits = 0
+    for _ in range(SIMS):
+        rc, rt = rng.binomial(k, pc) / k, rng.binomial(k, pt) / k
+        bc = rng.binomial(k, np.broadcast_to(rc, (BOOT, len(tasks)))).sum(1)
+        bt = rng.binomial(k, np.broadcast_to(rt, (BOOT, len(tasks)))).sum(1)
+        hits += np.mean(bt - bc > 0) >= 0.80
+    return hits / SIMS
+
+
+def fail_pmf(ps: list[float], k: int) -> list[float]:
+    out = [1.0]
+    for p in ps:
+        f = [comb(k, i) * (1 - p) ** i * p ** (k - i) for i in range(k + 1)]
+        new = [0.0] * (len(out) + k)
+        for i, x in enumerate(out):
+            for j, y in enumerate(f):
+                new[i + j] += x * y
+        out = new
+    return out
+
+
+def veto(fc: list[float], ft: list[float], v: int) -> float:
+    return sum(x * y for i, x in enumerate(fc) for j, y in enumerate(ft) if j - i >= v)
+
+
+no_int = {q: 1 - veto(*(2 * [fail_pmf([1 - q] * 46 + [0.95, 0.02], 3)]), 4) for q in (0.01, 0.03)}
+no_tb = 1 - veto(*(2 * [fail_pmf(TB_BASE, 8)]), 8)
+print("exploratory: decides nothing; independence assumed; the three cost conditions are not modelled")
+print(f"P(no internal veto, null) q=0.01 {no_int[0.01]:.3f}  q=0.03 {no_int[0.03]:.3f}; P(no TB veto, null) {no_tb:.3f}")
+CASES = {
+    "tk .45->.93, pp .30->.30": [(0.45, 0.93), (0.30, 0.30)],
+    "tk .45->.93, pp .30->.45": [(0.45, 0.93), (0.30, 0.45)],
+    "tk .55->.90, pp .30->.30": [(0.55, 0.90), (0.30, 0.30)],
+    "tk .60->.85, pp .30->.30": [(0.60, 0.85), (0.30, 0.30)],
+    "null tk .45, pp .30": [(0.45, 0.45), (0.30, 0.30)],
+    "null tk .75, pp .50": [(0.75, 0.75), (0.50, 0.50)],
+}
+for name, tasks in CASES.items():
+    cells = []
+    for k in (16, 20, 24):
+        c1 = p_cond1(k, tasks)
+        cells.append(f"k{k} cond1 {c1:.3f} joint(q.01) {c1 * no_int[0.01] * no_tb:.3f} joint(q.03) {c1 * no_int[0.03] * no_tb:.3f}")
+    print(f"{name:26s} " + " | ".join(cells))

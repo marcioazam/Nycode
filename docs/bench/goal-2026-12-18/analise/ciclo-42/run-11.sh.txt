@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Cycle 42, screen 11: the long sentence with "Skip it when no file has to change." on the two targets, the 18 internal tasks without tests and the everyday requests.
+set -uo pipefail
+cd "$(dirname "$0")" || exit 1
+image=g18c42:py3-only
+without=$(find ../cycle38/internal/tasks -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^(multi|plan)-' | sort | paste -sd, -)
+nice -n 10 python3 quote-emu.py --label people-11 --n 20 --tasks plan-people-store-v2 --arms ft4-n --image $image --jobs 4 >people-11.out 2>&1
+nice -n 10 python3 quote-emu.py --label timekit-11 --n 10 --tasks multi-timekit --arms ft4-n --image $image --jobs 4 >timekit-11.out 2>&1
+nice -n 10 python3 quote-emu.py --dir "$PWD/daily" --label daily-11 --n 4 --arms ft4 --jobs 4 >daily-11.out 2>&1
+nice -n 10 python3 quote-emu.py --label internal-11 --n 2 --tasks "$without" --arms ft4-n --image $image --jobs 4 >internal-11.out 2>&1
+tail -q -n 1 people-11.out timekit-11.out daily-11.out internal-11.out
+python3 asked-check.py daily-11
+python3 check-file.py people-11 timekit-11 internal-11

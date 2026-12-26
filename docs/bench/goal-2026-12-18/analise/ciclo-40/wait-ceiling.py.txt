@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Findings 4 and 12 of lanes/review-round-ii-c40.md on the two wait scripts, before any A/B or round that starts with them after this change:
+wait-host.sh also bounds the CPU time of its loops (a loaded sibling thread makes each loop slower without delaying it), both ignore the names that
+exist for their self-tests unless WAIT_SELFTEST=1, and wait-bench.sh prints the image its probe ran. Counted replacements, atomic.
+Usage: wait-ceiling.py <dir with the four files> host|bench"""
+
+import os
+import sys
+from pathlib import Path
+
+D, which = Path(sys.argv[1]), sys.argv[2]
+
+
+def edit(name: str, *pairs: tuple[str, str, int]) -> None:
+    p = D / name
+    t = p.read_text()
+    for a, b, n in pairs:
+        assert t.count(a) == n, f"{name}: {t.count(a)} matches of {a[:90]!r}, want {n}"
+        t = t.replace(a, b)
+    q = p.with_name(p.name + ".new")
+    q.write_text(t)
+    q.chmod(p.stat().st_mode)
+    os.replace(q, p)
+
+
+if which == "host":
+    edit(
+        "wait-host.sh",
+        (
+            "#   GAP_S apart, in which three fixed loops at a time (the --jobs of the suites) get a CPU as soon as they ask: wall at most WALL_CPU times\n"
+            "#   the CPU time, in each of the three. The CPU time itself goes into the line that the log keeps.\n",
+            "#   GAP_S apart, in which three fixed loops at a time (the --jobs of the suites) get a CPU as soon as they ask, wall at most WALL_CPU times\n"
+            "#   the CPU time in each of the three, and a CPU as fast as the one the containers get: a mean CPU time of at most LIMIT_S, the ceiling of\n"
+            "#   wait-bench.sh (2.3 s on 2026-12-23 at load 58; 4.2 s next to busy siblings).\n"
+            "# LOADAVG_TOOL, CGROUP and GAP_S exist for the self-test only (test_wait_host.py) and count only with WAIT_SELFTEST=1.\n",
+            1,
+        ),
+        ("set -uo pipefail\n", 'set -uo pipefail\n[ "${WAIT_SELFTEST:-}" = 1 ] || unset LOADAVG_TOOL CGROUP GAP_S\n', 1),
+        ("WALL_CPU=1.20\n", "WALL_CPU=1.20\nLIMIT_S=2.65\n", 1),
+        (
+            """    awk -v x="$got" -v m="$WALL_CPU" 'BEGIN { split(x, a, " "); exit !(a[2] <= m) }' || {
+      echo "busy: CPU probe $got (want wall/CPU <= $WALL_CPU)"
+""",
+            """    awk -v x="$got" -v m="$WALL_CPU" -v s="$LIMIT_S" 'BEGIN { split(x, a, " "); exit !(a[2] <= m && a[1] <= s) }' || {
+      echo "busy: CPU probe $got (want <= $LIMIT_S s and wall/CPU <= $WALL_CPU)"
+""",
+            1,
+        ),
+    )
+else:
+    edit(
+        "wait-bench.sh",
+        (
+            "# SLICE_CPUS, LOADAVG_TOOL and DOCKER exist for the self-test only (test_wait_bench.py).\n",
+            "# SLICE_CPUS, LOADAVG_TOOL, DOCKER and GAP_S exist for the self-test only (test_wait_bench.py) and count only with WAIT_SELFTEST=1.\n",
+            1,
+        ),
+        ("set -uo pipefail\n", 'set -uo pipefail\n[ "${WAIT_SELFTEST:-}" = 1 ] || unset SLICE_CPUS LOADAVG_TOOL DOCKER GAP_S\n', 1),
+        (
+            '  echo "ready: user on CPUs $USER_CPUS, CPU probes ${seen[*]}, load',
+            '  echo "ready: user on CPUs $USER_CPUS, CPU probes ${seen[*]}, probe image $("$DOCKER" image inspect bash:5.2 --format \'{{.Id}}\' | cut -c8-19), load',
+            1,
+        ),
+    )
+print("ok", which)

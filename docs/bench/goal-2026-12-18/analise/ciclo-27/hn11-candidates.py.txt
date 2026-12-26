@@ -1,0 +1,124 @@
+"""Cycle 27 (read-only, exploratory): candidate tasks for the H-N11 A/B. For each TB 2.1 task: predicted cost cut of the
+environment line (programs only, the 14 names; from the round (i) nycode trajectories, as prompt-note.py), runs hit, mean cost,
+within-task CV of the cost, median whole-trial time and pass rates (round (i); all stored rows of the docs copy).
+Usage: hn11-candidates.py <round (i) TB dir> <repo> [--min-cut 0] [--json out.json]"""
+
+import argparse
+import json
+import math
+import re
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("repo")
+ap.add_argument("--min-cut", type=float, default=0.0)
+ap.add_argument("--list", default="python3,python,pip,git,gcc,make,file,xxd,strings,ps,pgrep,pkill,bc,sqlite3")
+ap.add_argument("--json")
+a = ap.parse_args()
+L = set(a.list.split(","))
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"ModuleNotFoundError: No module named '([A-Za-z0-9_]+)")
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    return c if isinstance(c, str) else "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+def missed(t: str) -> set[str]:
+    out = set()
+    for line in t.split("\n"):
+        if "not found" in line and (m := CMD.search(line)):
+            out.add(m.group(1).split("/")[-1])
+        elif "ModuleNotFoundError" in line and (m := MOD.search(line)):
+            out.add("py:" + m.group(1))
+    return out
+
+
+def ok(r: dict) -> bool:
+    return r.get("passed") is True and not r.get("error")
+
+
+task: dict[str, dict] = defaultdict(lambda: {"cost": [], "hi": [], "lo": [], "wall": [], "ok": []})
+for line in (Path(a.root) / "arms/nycode/runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    t = r["task_id"].split("/")[-1]
+    td = Path(r["trial_dir"])
+    ms = messages(td)
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    turns = []
+    for m in ms:
+        if m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        fails, names, bash = 0, set(), 0
+        for b in calls:
+            if str(b.get("name")).lower() != "bash":
+                continue
+            bash += 1
+            x = res.get(b.get("id")) or {}
+            s = text(x)
+            mm = missed(s)
+            if mm and (x.get("isError") or len(s) < 250):
+                fails += 1
+                names |= mm
+        turns.append((usd, bash, len(calls), fails, names))
+    known: set[str] = set()
+    hi = lo = 0.0
+    for i, (usd, bash, n, fails, names) in enumerate(turns):
+        if bash and fails == n and names:
+            new = names - known
+            if new and new <= L:
+                hi += usd
+                lo += min(usd, turns[i + 1][0] if i + 1 < len(turns) else usd)
+        known |= names
+    d = task[t]
+    d["cost"].append(float(r.get("cost_usd") or 0))
+    d["hi"].append(hi)
+    d["lo"].append(lo)
+    d["ok"].append(ok(r))
+    try:
+        res_j = json.loads((td / "result.json").read_text())
+        from datetime import datetime
+
+        s, e = (datetime.fromisoformat(res_j[k].replace("Z", "+00:00")).timestamp() for k in ("started_at", "finished_at"))
+        d["wall"].append(e - s)
+    except (OSError, KeyError, ValueError):
+        d["wall"].append(float(r["wall_s"]))
+stored: dict[str, list[dict]] = defaultdict(list)
+seen: set[str] = set()
+bench = Path(a.repo) / "docs/bench"
+for pat in ("goal-2026-12-11/tb21-r*/arms/nycode/runs.jsonl", "panorama-2026-12-08/tb21-nycode210/arms/nycode/runs.jsonl", "goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"):
+    for f in sorted(bench.glob(pat)):
+        for line in f.open(encoding="utf-8"):
+            r = json.loads(line)
+            k = str(r.get("trial_dir") or "")
+            if k and k not in seen:
+                seen.add(k)
+                stored[r["task_id"].split("/")[-1]].append(r)
+rows = []
+for t, d in task.items():
+    c = sum(d["cost"])
+    pool = [float(r.get("cost_usd") or 0) for r in stored[t] if r.get("cost_usd")]
+    cv = statistics.stdev(pool) / statistics.mean(pool) if len(pool) > 2 else math.nan
+    rows.append({"task": t, "hit": sum(x > 0 for x in d["hi"]), "lo": sum(d["lo"]) / c, "hi": sum(d["hi"]) / c, "usd": c / len(d["cost"]), "cv": cv,
+                 "trial_s": statistics.median(d["wall"]), "ri": sum(d["ok"]), "ok": sum(map(ok, stored[t])), "n": len(stored[t])})
+rows.sort(key=lambda r: -r["lo"])
+print("task                               hit  cut low/high     US$/run  CV    trial s  round(i)  stored")
+for r in rows:
+    if r["lo"] >= a.min_cut and r["hit"]:
+        print(f"{r['task']:34} {r['hit']}/4  {100*r['lo']:5.1f}% {100*r['hi']:5.1f}%  {r['usd']:.4f}  {r['cv']:.2f}  {r['trial_s']:6.0f}   {r['ri']}/4     {r['ok']}/{r['n']}")
+tot = sum(r["usd"] for r in rows)
+print(f"81-task sum of mean cost US$ {tot:.3f}; sum of low cuts US$ {sum(r['lo']*r['usd'] for r in rows):.4f} ({100*sum(r['lo']*r['usd'] for r in rows)/tot:.2f}%), high US$ {sum(r['hi']*r['usd'] for r in rows):.4f} ({100*sum(r['hi']*r['usd'] for r in rows)/tot:.2f}%)")
+if a.json:
+    Path(a.json).write_text(json.dumps(rows, indent=1) + "\n")

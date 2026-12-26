@@ -1,0 +1,126 @@
+"""Cycle 34: writes the driver, the checkout script, the arm asserts, the manipulation check and the guard test of the H-N15 A/B from the ones of
+the H-N13 A/B (unfilled constants), by counted replacements: any other count, a leftover of the H-N13 names or an existing target with other
+bytes stops it with nothing written. The constants of the PR are filled later by helpers/fill-ab-consts.py. Usage: hn15-mk-tools.py [--dry]
+[--replace]  (--replace only before the tools are closed)"""
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+SUITE = "dc2bc1d9ffb4ec8aee4a5476303030e6224cb1a16d1bce89458ee7c8a8f52d25"
+OLD_SUITE = "a1b7544199c751fd9d4904beeafaf42dd07bdeb37ed559b1ffd9ca643d418c8c"
+assert hashlib.sha256((T18 / "ab-hn15-suite.json").read_bytes()).hexdigest() == SUITE
+
+RUN = [
+    ("(one task, mteb-retrieve; no\n# guards).", "(one task, install-windows-3.11;\n# no guards)."),
+    ("k=20, --jobs 4,", "k=12, --jobs 6,"),
+    ("K=20\n# 4 instead of the 6 of round (i): the official verifier of this task downloads and unpacks ~7 GB in each container\nJOBS=4\n", "K=12\nJOBS=6\n"),
+    ("[BUDGET_USD=30]", "[BUDGET_USD=100]"),
+    ("BUDGET_USD=${BUDGET_USD:-30} #", "BUDGET_USD=${BUDGET_USD:-100} #"),
+    (
+        """# Pace per trial at --jobs 4 (hours of wall clock per trial, all four jobs busy): setup 10-255 s, agent 25-39 s and verifier 40-96 s
+# in round (i), one trial of this task at a time; four at once share the network (~3.2 GB each): 300 / 3600 / 4 = 0.021 h, rounded up.
+HOURS_R=0.025
+HOURS_GUARD=0.025
+R_TASKS=terminal-bench/mteb-retrieve
+# Load limit for wait-quiet.sh (prereg, "Desenho"): 60 instead of its default 10. A run takes under a minute of the 30 it has, whatever
+# the load. The memory rule and the "no other heavy work" rule stay at their defaults.
+export MAX_LOAD15=60
+""",
+        """# Pace per trial at --jobs 6 (hours of wall clock per trial, all six jobs busy): the agent took 18-36 min of its 60 in round (i), setup
+# and verifier 1-3 min more: 35 / 60 / 6 = 0.097 h, rounded up.
+HOURS_R=0.1
+HOURS_GUARD=0.1
+R_TASKS=terminal-bench/install-windows-3.11
+# Load limit for wait-quiet.sh (prereg, "Desenho"): 20 instead of its default 10, as in the H-N10 and H-N11 A/Bs. The memory rule and the
+# "no other heavy work" rule stay at their defaults.
+export MAX_LOAD15=20
+""",
+    ),
+    (
+        "# Free GB on the disk of docker that the containers of the batch need (4 of ~7 GB each plus ~3.2 GB of downloads), with room to spare\n"
+        "MIN_FREE_GB=45\n",
+        "# Free GB on the disk of docker that the containers of the batch need (6, with QEMU and its packages), with room to spare\nMIN_FREE_GB=25\n",
+    ),
+    (
+        f"# SUITE_SHA256: sha256 of ab-hn13-suite.json (no draw: the one task in which the note can act).\nSUITE_SHA256={OLD_SUITE}\n",
+        f"# SUITE_SHA256: sha256 of ab-hn15-suite.json (no draw: the one task in which the reminder shows).\nSUITE_SHA256={SUITE}\n",
+    ),
+    (
+        """# then NYCODE_BASH_ARG_NOTE=0; the first requests must be equal and the scripted command that prints Python's error for a missing
+# argument must carry the note in the treatment only (before any paid call)
+""",
+        """# then NYCODE_HEADLESS_LEFT_RUNNING=0; the first requests must be equal, and after the scripted command that leaves a process with a
+# relative path only the treatment may send the reminder, outside the tool result (before any paid call)
+""",
+    ),
+]
+CHECKOUT = [next(x for x in RUN if x[0].startswith("# SUITE_SHA256"))]
+MANIP = [
+    (
+        """# scripted stub (probe/stub-script.py) answers request 0 with one `bash` step that prints Python's error for a missing argument,
+# and request 1 with a text reply, so each run records req-0.json and req-1.json. hn13-manip-diff.py then requires the two first
+# requests to be equal (the change adds nothing to the request) and the tool result to carry the note in the treatment only.
+""",
+        """# scripted stub (probe/stub-script.py) answers request 0 with one `bash` step that leaves a process running with a relative path to
+# a file of the request, and request 1 with a text reply, so each run records req-0.json and req-1.json. hn13-manip-diff.py then requires
+# the two first requests to be equal (the change adds nothing to the request), and the reminder after the tool result, never inside
+# it, in the treatment only. The process ends by itself after 8 s.
+""",
+    ),
+    (
+        """[{"tool": "bash", "input": {"command": "echo \\"TypeError: f() missing 1 required keyword-only argument: 'mode'\\""}}]""",
+        """[{"tool": "bash", "input": {"command": "cd /tmp/hn15-manip && (node -e 'setTimeout(() => {}, 8000)' app.log >/dev/null 2>&1 &); sleep 1"}}]""",
+    ),
+    ("export NY_CLI=$cli STAGE=$stage SCRIPT=$work/script.json\n", "export NY_CLI=$cli STAGE=$stage SCRIPT=$work/script.json\nmkdir -p /tmp/hn15-manip\necho one >/tmp/hn15-manip/app.log\nrequest='The log is /tmp/hn15-manip/app.log.' # joined to the prompt of the probe\n"),
+    ("probe hn13-manip-treat || {", 'probe hn13-manip-treat -- "$request" || {'),
+    ("probe hn13-manip-ctrl NYCODE_BASH_ARG_NOTE=0 || {", 'probe hn13-manip-ctrl NYCODE_BASH_ARG_NOTE=0 -- "$request" || {'),
+]
+GUARD = [
+    (f'SUITE_SHA = "{OLD_SUITE}"', f'SUITE_SHA = "{SUITE}"'),
+    ('RUN, re.MULTILINE) == ["60"] and RUN.count("MAX_LOAD15")', 'RUN, re.MULTILINE) == ["20"] and RUN.count("MAX_LOAD15")'),
+    ('RUN.index("export MAX_LOAD15=60")', 'RUN.index("export MAX_LOAD15=20")'),
+]
+FILES = [
+    ("ab-hn13-run.sh", 0o755, RUN),
+    ("ab-hn13-checkout.sh", 0o755, CHECKOUT),
+    ("hn13-arm-asserts.py", 0o755, []),
+    ("hn13-manip-check.sh", 0o755, MANIP),
+    ("test_hn13_guard.py", 0o755, GUARD),
+]
+RENAMES = [
+    ("nycode-arg-note-off", "nycode-left-running-off"),
+    ("NYCODE_BASH_ARG_NOTE", "NYCODE_HEADLESS_LEFT_RUNNING"),
+    ("feat/bash-arg-note", "feat/headless-left-running"),
+    ("cycle 31", "cycle 34"),
+    ("H-N13", "H-N15"),
+    ("HN13", "HN15"),
+    ("hn13", "hn15"),
+]
+
+out = {}
+for source, mode, blocks in FILES:
+    t = (T18 / source).read_text()
+    sha = hashlib.sha256(t.encode()).hexdigest()[:16]
+    for name in ("PR_HEAD", "BASE_SHA"):
+        assert source.startswith(("hn13", "test")) or re.search(rf"^{name}=TBD$", t, re.M), f"{source}: the constants are filled"
+    for old, new in blocks:
+        n = t.count(old)
+        assert n == 1, f"{source}: {n} matches of {old[:80]!r}"
+        t = t.replace(old, new)
+    for a, b in RENAMES:
+        t = t.replace(a, b)
+    left = re.findall(r"hn13|HN13|H-N13|arg.note|ARG_NOTE|cycle 31|mteb|--jobs 4|k=20", t)
+    assert not left, f"{source}: left {left}"
+    target = source.replace("hn13", "hn15")
+    out[target] = (t, mode)
+    print(f"{source} {sha} -> {target}: {len(blocks)} blocks, {len(t.splitlines())} lines")
+for target, (t, mode) in out.items():
+    p = T18 / target
+    assert "--replace" in sys.argv or not p.exists() or p.read_text() == t, f"{p} exists with other bytes"
+    if "--dry" not in sys.argv:
+        p.write_text(t)
+        p.chmod(mode)
+        print("wrote", target, hashlib.sha256(t.encode()).hexdigest()[:16])

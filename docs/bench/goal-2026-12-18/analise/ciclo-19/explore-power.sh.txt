@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Cycle 19: exploratory power (decides nothing, no log line) of round (ii) with no adopted change, registered vs amended
+# cost rule, same seed and data. Niced and pinned to cores 22-23 (an A/B runs).
+set -euo pipefail
+S=$HOME/.local/state/bench
+T=$S/goal18-tools
+OUT=$T/research/cycle19
+ARGS=(--wt /home/marcio/source/nycode-bench-g18 --tb "$S/g18-round-i-tb21-7423f7fe2fa2"
+  --int "$S/g18-round-i-int-7423f7fe2fa2" --sims 200 --boot 1000 --ks "4,8" --deltas "0,0.03" --cost-scales 1.00)
+cd /tmp
+for tool in power-round-ii power-round-ii-amended; do
+  nice -n 19 taskset -c 22,23 python3 "$T/$tool.py" "${ARGS[@]}" >"$OUT/explore-$tool.out" 2>&1
+done
+echo "done"

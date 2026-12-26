@@ -1,0 +1,36 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): stop reasons of the assistant messages in every stored Nycode TB 2.1 run, and
+of the last message of each run, with the pass rate. A message that stops with `length` was cut at the output limit.
+Usage: stop-reasons.py <cycle 26 tokens.jsonl>"""
+
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+allm: Counter[str] = Counter()
+last: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+cut: list[tuple[str, str, bool, int, int]] = []
+errs: Counter[str] = Counter()
+for line in open(sys.argv[1], encoding="utf-8"):
+    row = json.loads(line)
+    a = [m for m in messages(Path(row["trial"])) if m.get("role") == "assistant"]
+    for i, m in enumerate(a):
+        s = str(m.get("stopReason"))
+        allm[s] += 1
+        if s == "length":
+            cut.append((row["task"], row["trial"][-7:], bool(row["ok"]), i + 1 - len(a), int((m.get("usage") or {}).get("output", 0))))
+        if s == "error":
+            errs[str(m.get("errorMessage"))[:90]] += 1
+    s = str(a[-1].get("stopReason")) if a else "none"
+    last[s][0] += int(bool(row["ok"]))
+    last[s][1] += 1
+print("all messages", dict(allm))
+print("last message of the run: passed/runs", {k: f"{v[0]}/{v[1]}" for k, v in last.items()})
+print("cut at the output limit (task, trial, passed, messages after it, output tokens):")
+for c in cut:
+    print("  ", c)
+for k, v in errs.most_common(12):
+    print(v, k)

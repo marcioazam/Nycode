@@ -1,0 +1,7 @@
+exploratory: decides nothing
+H-N8 measured, H-N3r 10 of 10 | low90 | plan-people-store-v2 0.50, multi-timekit 0.83, beh-short-contract 0.81, sec-forged-run-notice 0.93 | cc acc 0.493  pi acc 0.983  (a) NI 0.03 0.017  (a) NI none 0.493
+H-N8 measured, H-N3r 10 of 10 | face | plan-people-store-v2 0.65, multi-timekit 0.95, beh-short-contract 1.00, sec-forged-run-notice 1.00 | cc acc 0.780  pi acc 1.000  (a) NI 0.03 0.123  (a) NI none 0.780
+H-N8 measured, H-N3r 9 of 10 | low90 | plan-people-store-v2 0.50, multi-timekit 0.83, beh-short-contract 0.69, sec-forged-run-notice 0.93 | cc acc 0.450  pi acc 0.983  (a) NI 0.03 0.017  (a) NI none 0.450
+H-N8 measured, H-N3r 9 of 10 | face | plan-people-store-v2 0.65, multi-timekit 0.95, beh-short-contract 0.90, sec-forged-run-notice 1.00 | cc acc 0.760  pi acc 0.993  (a) NI 0.03 0.117  (a) NI none 0.760
+and people store at 19 of 20 | low90 | plan-people-store-v2 0.83, multi-timekit 0.83, beh-short-contract 0.81, sec-forged-run-notice 0.93 | cc acc 0.750  pi acc 0.993  (a) NI 0.03 0.023  (a) NI none 0.750
+and people store at 19 of 20 | face | plan-people-store-v2 0.95, multi-timekit 0.95, beh-short-contract 1.00, sec-forged-run-notice 1.00 | cc acc 0.933  pi acc 1.000  (a) NI 0.03 0.237  (a) NI none 0.933

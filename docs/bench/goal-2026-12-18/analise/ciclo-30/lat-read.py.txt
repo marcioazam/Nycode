@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Cycle 30: the registered reading of lat-probe.py (2026-12-22-ciclo-30-latencia-strict.md). Per block, the difference between two arms;
+median over the blocks with IC90 (10,000 resamples of the blocks, seed 20261230). Block 0 and blocks with a missing arm, a refusal or an
+answer of another model are left out. Primary: `first` = seconds to the first content block. Secondary: `rest` = seconds of the whole
+answer minus 7.33 ms per output token (the residual of round (i)), and `total`. Usage: lat-read.py <lat.jsonl>"""
+
+import json
+import random
+import statistics as st
+import sys
+from collections import Counter
+
+MODEL, SEED, N = "claude-sonnet-5-5", 20261230, 10_000
+ARMS = ("ny", "ny-noflag", "ny-loose", "pi", "ny+pi-tools")
+rows: dict[int, dict[str, dict]] = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    r = json.loads(line)
+    rows.setdefault(r["block"], {})[r["arm"]] = r  # a block asked again replaces the cut one
+for r in (r for b in rows.values() for r in b.values()):
+    r["first"], r["rest"], r["total"] = r["first_s"], r["total_s"] - 0.00733 * r["out"], r["total_s"]
+kept = [b for i, b in sorted(rows.items()) if i > 0 and set(b) == set(ARMS) and all(
+    r["model"] == MODEL and r.get("stop") != "refusal" and r["first_s"] is not None for r in b.values())]  # fmt: skip
+print(f"{len(rows)} blocks asked, {len(kept)} read; US$ {sum(r['usd'] for b in rows.values() for r in b.values()):.2f}")
+
+
+def ic(xs: list[float]) -> tuple[float, float, float, float]:
+    rng = random.Random(SEED)
+    ms = sorted(st.median(rng.choices(xs, k=len(xs))) for _ in range(N))
+    return st.median(xs), ms[int(0.05 * N)], ms[int(0.95 * N) - 1], sum(m > 0 for m in ms) / N
+
+
+print(f"{'arm':12} first  rest  total s | input tokens read write | output | bash calls with a timeout | since the same arm")
+for arm in ARMS:
+    rs = [b[arm] for b in kept]
+    med = lambda k: st.median(r[k] for r in rs)  # noqa: E731
+    calls = [a for r in rs for t, a in zip(r["tools"], r["args"], strict=True) if t.lower() == "bash"]
+    gaps = [r["since_same_arm"] for r in rs if r["since_same_arm"]]
+    print(f"{arm:12} {med('first'):5.2f} {med('rest'):5.2f} {med('total'):5.2f}   | {med('read'):6.0f} {med('write'):5.0f} | {med('out'):6.0f} | "
+          f"{sum('timeout' in a for a in calls)}/{len(calls)} | {st.median(gaps):.0f} s; first block {dict(Counter(r['kinds'][0] for r in rs))}")  # fmt: skip
+print("\ndifferences, median [IC90], P(> 0):")
+got = {}
+for key in ("first", "rest", "total"):
+    for other in ARMS[1:]:
+        got[key, other] = ic([b["ny"][key] - b[other][key] for b in kept])
+        m, lo, hi, p = got[key, other]
+        print(f"  {key:5} ny - {other:12} {m:+.3f} s [{lo:+.3f}; {hi:+.3f}] P {p:.3f}")
+print()
+for n, other, text in (("1a", "ny-noflag", "the `strict` mark costs time"), ("1b", "ny-loose", "the definitions without strict cost less")):
+    m, lo, *_ = got["first", other]
+    print(f"rule {n} ({text}): {'YES' if lo > 0 and m >= 0.10 else 'no'}")
+m, lo, *_ = got["first", "ny+pi-tools"]
+print(f"rule 2 (the definitions cost time, whatever the reason): {'YES' if lo > 0 and m >= 0.10 else 'no'}")
+m, lo, *_ = got["first", "pi"]
+print(f"rule 3 (the request reproduces the gap to Pi): {'YES' if lo > 0 else 'no'}")

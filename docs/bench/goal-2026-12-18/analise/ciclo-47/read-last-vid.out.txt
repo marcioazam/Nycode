@@ -1,0 +1,2 @@
+video-processing last        n 9  before 0.667  after 0.556  better 0  worse 1  all right 6 -> 5
+mean of the tasks: -0.111 (10th percentile -0.222, 90th +0.000, P(> 0) 0.000); cost of the run 0.0464, of the reminder 0.0224

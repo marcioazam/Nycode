@@ -1,0 +1,27 @@
+D2: 44 reminders, extra US$ 0.703, median 0.0105, mean 0.0160, max 0.1249; extra / last step 2.43
+  log-log correlation of the extra with the cost of the last step: +0.48
+  log-log correlation of the extra with the context tokens: +0.49
+  log-log correlation of the extra with the output of the last step: +0.56
+  log-log correlation of the extra with the cost of the run before: +0.43
+  log-log correlation of the extra with the assistant messages: +0.44
+  the 5 dearest reminders hold 0.37 of the extra; passes 3
+  the 10 dearest reminders hold 0.52 of the extra; passes 5
+  the 15 dearest reminders hold 0.63 of the extra; passes 8
+     US$ 0.1249 last step 0.0083 ctx  10112 out   525 before 0.0421 n  7 pass custom-memory-heap-crash
+     US$ 0.0397 last step 0.0093 ctx   6774 out   698 before 0.0309 n  6 pass custom-memory-heap-crash
+     US$ 0.0338 last step 0.0086 ctx  10771 out   549 before 0.0378 n  7 pass custom-memory-heap-crash
+     US$ 0.0337 last step 0.0105 ctx  18757 out   731 before 0.1470 n 14 FAIL dna-insert
+     US$ 0.0308 last step 0.0093 ctx  13078 out   623 before 0.0724 n  7 FAIL dna-insert
+     US$ 0.0256 last step 0.0073 ctx  11559 out   521 before 0.0545 n  8 FAIL dna-insert
+     US$ 0.0240 last step 0.0076 ctx  15204 out   547 before 0.0953 n  8 pass largest-eigenval
+     US$ 0.0202 last step 0.0052 ctx   5969 out   358 before 0.0360 n  7 FAIL configure-git-webserver
+
+round (i) TB, n >= 6 with an answer: 153 runs, 20 failures, extra / total cost 0.111
+  cheapest 25% (last step <= US$ 0.0050): extra / total 0.013, failures reached 5
+  cheapest 50% (last step <= US$ 0.0065): extra / total 0.031, failures reached 8
+  cheapest 60% (last step <= US$ 0.0077): extra / total 0.041, failures reached 11
+  cheapest 70% (last step <= US$ 0.0089): extra / total 0.052, failures reached 11
+  cheapest 80% (last step <= US$ 0.0104): extra / total 0.064, failures reached 14
+  cheapest 90% (last step <= US$ 0.0137): extra / total 0.081, failures reached 18
+  cheapest 100% (last step <= US$ 0.0442): extra / total 0.111, failures reached 20
+  dearest 12: extract-moves-from-video 0.0170, dna-insert 0.0173 FAIL, dna-assembly 0.0185, financial-document-processor 0.0188, dna-assembly 0.0194 FAIL, schemelike-metacircular-eval 0.0212, break-filter-js-from-html 0.0219, rstan-to-pystan 0.0268, rstan-to-pystan 0.0313, rstan-to-pystan 0.0341, path-tracing-reverse 0.0348, path-tracing-reverse 0.0442

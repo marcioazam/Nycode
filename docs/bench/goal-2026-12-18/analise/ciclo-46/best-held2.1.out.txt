@@ -1,0 +1,32 @@
+close-pairs best2 #0: reward=0.829 turns=4 cost=0.0228 wall=20.2 stop=end_turn err=None
+top-words best2 #0: reward=1.633 turns=4 cost=0.032 wall=25.2 stop=end_turn err=None
+prime-list best2 #0: reward=3.065 turns=4 cost=0.0177 wall=14.7 stop=end_turn err=None
+close-pairs best2 #1: reward=0.991 turns=4 cost=0.0204 wall=16.2 stop=end_turn err=None
+window-max best2 #1: reward=1.808 turns=6 cost=0.0385 wall=31.2 stop=end_turn err=None
+top-words best2 #1: reward=0.874 turns=4 cost=0.0252 wall=22.3 stop=end_turn err=None
+prime-list best2 #1: reward=3.012 turns=4 cost=0.0232 wall=25.1 stop=end_turn err=None
+close-pairs best2 #2: reward=0.955 turns=4 cost=0.0201 wall=17.9 stop=end_turn err=None
+window-max best2 #2: reward=1.668 turns=4 cost=0.0281 wall=33.7 stop=end_turn err=None
+top-words best2 #2: reward=1.018 turns=3 cost=0.0183 wall=16.2 stop=end_turn err=None
+prime-list best2 #2: reward=2.933 turns=5 cost=0.0311 wall=23.7 stop=end_turn err=None
+window-max best2 #0: reward=1.582 turns=4 cost=0.0362 wall=131.3 stop=end_turn err=None
+window-max best2 #3: reward=1.695 turns=4 cost=0.0294 wall=21.2 stop=end_turn err=None
+close-pairs best2 #3: reward=1.017 turns=4 cost=0.0203 wall=15.7 stop=end_turn err=None
+top-words best2 #3: reward=0.974 turns=4 cost=0.0231 wall=20.2 stop=end_turn err=None
+prime-list best2 #3: reward=2.907 turns=4 cost=0.0216 wall=18.5 stop=end_turn err=None
+window-max best2 #4: reward=1.611 turns=4 cost=0.0329 wall=25.2 stop=end_turn err=None
+prime-list #4: under 4 GB available, not run
+window-max #5: under 4 GB available, not run
+close-pairs #5: under 4 GB available, not run
+top-words #5: under 4 GB available, not run
+prime-list #5: under 4 GB available, not run
+top-words best2 #4: reward=1.489 turns=5 cost=0.0339 wall=38.8 stop=end_turn err=None
+close-pairs best2 #4: reward=1.209 turns=5 cost=0.0272 wall=79.5 stop=end_turn err=None
+task                                                    h8                            best                           best2
+close-pairs                   1/6   US$ 0.0109  3.0m    9s    2/6   US$ 0.0207  3.8m   18s    2/5   US$ 0.0222  4.2m   16s
+prime-list                    6/6   US$ 0.0156  3.3m   12s    6/6   US$ 0.0198  3.8m   16s    4/4   US$ 0.0234  4.2m   19s
+top-words                     3/6   US$ 0.0160  3.0m   13s    5/6   US$ 0.0284  4.2m   20s    3/5   US$ 0.0265  4.0m   19s
+window-max                    6/6   US$ 0.0170  3.0m   12s    6/6   US$ 0.0322  4.7m   44s    5/5   US$ 0.0330  4.4m   28s
+h8: 16/24, US$ 0.36 (0.0149 a run), errors 0
+best: 19/24, US$ 0.61 (0.0253 a run), errors 0
+best2: 14/19, US$ 0.50 (0.0264 a run), errors 0

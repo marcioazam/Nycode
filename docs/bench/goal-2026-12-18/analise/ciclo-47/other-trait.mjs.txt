@@ -1,0 +1,41 @@
+// Cycle 47, H-N29: candidate pattern for "asks for a program that will also run on inputs that are not here", over every request at hand. Names only.
+// Usage: node other-trait.mjs
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const T = join(homedir(), ".local/state/bench/goal18-tools");
+// Both must hold: the request asks for a program (or for rules that one applies), and it says that inputs which are not here will go through it.
+const PROGRAM = /\b(?:scripts?|programs?|software|tool|function|parser|regex|classifier|detector|converter|importer|cli|app|programa|ferramenta|fun[cç][aã]o|herramienta|funci[oó]n)\b|\b[\w-]+\.(?:py|js|ts|sh|rb|go|rs|c|cpp|java|pl|php|R|json)\b/i;
+// ... and there is an example to make copies of
+const EXAMPLE = /\b(?:examples?|samples?|demo|slice|exemplos?|amostras?|ejemplos?|muestras?)\b/i;
+const THING =
+	"(?:inputs?|files?|recordings?|videos?|images?|pictures?|photos?|scans?|logs?|documents?|statements?|sheets?|datasets?|data|slices?|samples?|examples?|cases|positions?|sets?|tables?|reports?|messages?|pages?|invoices?|exports?|ones?)";
+const RUN = "(?:runs?|running|works?|working|tested|tried|try|evaluated|applied|apply|rode|rodar|rodo|funcionar|funcione|testad[oa]|aplicar|ejecutar|ejecutaré|correr)";
+export const OTHER = new RegExp(
+	[
+		// "run on a hidden test set", "all test videos", "hidden test inputs"
+		`\\b(?:hidden|unseen|held-out)\\b(?: [\\w-]+){0,2} ${THING}\\b|\\ball (?:the )?test (?:inputs?|sets?|data|recordings?|videos?|images?|pictures?|photos?|scans?|documents?|sheets?|samples?)\\b`,
+		// "run them on my other slices", "tested on other positions", "run the program on the others", "work for any other file"
+		`\\b${RUN}\\b[^.!?\\n]{0,40}\\b(?:on|with|for|against|over|em|n[oa]s?|con|para|en)\\b[^.!?\\n]{0,25}\\b(?:others|other(?: [\\w-]+){0,3}|future|unseen|the rest|outr[oa]s|demais|otr[oa]s|demás)\\b`,
+	].join("|"),
+	"i",
+);
+const reqs = [];
+const tb = join(homedir(), ".cache/harbor/tasks/packages/terminal-bench");
+const manifest = new Set(JSON.parse(readFileSync(join(homedir(), "source/nycode-h-n25/bench/tasks/tb21.json"), "utf8")).tasks.map((t) => t.split("/").pop()));
+for (const t of readdirSync(tb)) if (manifest.has(t)) for (const h of readdirSync(join(tb, t))) if (existsSync(join(tb, t, h, "instruction.md"))) reqs.push(["tb", t, readFileSync(join(tb, t, h, "instruction.md"), "utf8")]);
+const dirs = [["outside, one example", "research/cycle47/heldout-other"], ["outside, date", "research/cycle46/heldout-date"], ["outside, fastest", "research/cycle46/heldout"], ["outside, cycle 42", "research/cycle42/heldout"], ["daily", "research/cycle42/daily"], ["ask", "research/cycle43/ask"], ["internal", "research/cycle38/internal/tasks"]];
+for (const [name, d] of dirs) {
+	if (!existsSync(join(T, d))) { console.log("no", d); continue; }
+	for (const t of readdirSync(join(T, d))) for (const h of readdirSync(join(T, d, t))) if (existsSync(join(T, d, t, h, "instruction.md"))) reqs.push([name, t, readFileSync(join(T, d, t, h, "instruction.md"), "utf8")]);
+}
+const by = new Map();
+for (const [k, t, x] of reqs) {
+	const e = by.get(k) ?? { n: 0, hit: [] };
+	e.n++;
+	const m = PROGRAM.test(x) && EXAMPLE.test(x) ? OTHER.exec(x) : null;
+	if (m) e.hit.push(/feal|7z|filter-js|vulnerab|model-extraction|password|sanitize|crack|^dna|protein/.test(t) ? "(sec/bio)" : `${t} [${m[0].replace(/\s+/g, " ")}]`);
+	by.set(k, e);
+}
+for (const [k, e] of by) console.log(`${k}: ${e.n} requests; ${e.hit.length} with the trait: ${e.hit.join("; ")}`);

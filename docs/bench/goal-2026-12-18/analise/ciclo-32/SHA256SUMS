@@ -1,0 +1,15 @@
+86355f39d044e6db484aaf688372927f7e5daa7f86d3ae0c8e2667d2b059e7c5  ./decision-time.out.txt
+5cf4abcbdf866a68bac09d1aa3add436af987911ecd79f2523f09ae59917034a  ./decision-time.py.txt
+865e3ed20337b32c74e0dbe7e3bd2b508004390ad43e769b059e332aa1cdb188  ./doom-edits.py.txt
+c7961059dd86550e118f382d2eb68a0212785bf79da0914257463c01c4bd8238  ./heldout/heldout.py.txt
+01f29eb799dc5f146a8aca02c18164a3d185057808806f70dac4f2d14fa4ecc9  ./heldout/kinds.json
+292fe977c68e208e16d15c86c86c4b11ca0920f40a8a4f642eb37a087cdb93d7  ./heldout/mk-heldout.py.txt
+2988906b12e6d01cdcd3f11dc46242dc1723f3a0847b495293ed75ca061566bd  ./heldout/out/h1/ratelimit.json
+1bff928911253267ab4b3548be7aafb0b100c41647bbba4446a9ebbcc9a0ad22  ./heldout/out/h1/results.jsonl
+4b83fc636362c70904555eab322fc0622ae50723de8e3fe1a7fc5e6c68db45e7  ./leftovers.out.txt
+aeaf5f4d1429739874b8f6c9b5b93197ca23bbd6f39cfe4439d589ac8bada5ba  ./leftovers.py.txt
+3517c7c18cf94cf58a7c06f9a5c9b6e81c2321b772c3c8e85f95f360a2a12cd1  ./long-wait.out.txt
+7d6c7aae335d7ab9bd8c10f44c08efac7005b9ee3cd26ac05ef54b8e8f9e9029  ./long-wait.py.txt
+33fe13f4f8ff28dc4582f1d214b5ea38254bffc72a0e7e59a04296a4303120f0  ./out/doom-1/ratelimit.json
+b701e873288cbf84a209c37636b67ed5c7182a204248868b8cbbfe625013405f  ./out/doom-1/results.jsonl
+d2ce01d9144c49e5f1acb2a8a0418531353a59864c5ab2b9b9744ebf90336ca1  ./rule-emu.py.txt

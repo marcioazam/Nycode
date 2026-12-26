@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Cycle 45: where the runs of ask-emu.py --cwd put their own check, read from the commands. Per label and arm: runs that wrote a check at all (an `assert` in a
+command, or a file whose name says check or test), runs that left such a file in the project (a relative path, or one under /tmp/bench-<case>-), and runs in
+which some rule of the request was copied as a comment (5 words in a row of the request after a `#`). For the everyday requests, questions apart.
+Usage: checks.py <label> ..."""
+
+import collections
+import json
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T = HERE.parent
+QUESTIONS = {"explain", "which-function", "largest"}
+DIRS = [T / "cycle38/internal/tasks", T / "cycle42/daily", T / "cycle43/ask"]
+
+
+def words(s: str) -> list[str]:
+    return re.findall(r"[\w'\"{}\[\]<>=.-]+", s.lower())
+
+
+def main() -> int:
+    c: dict = collections.defaultdict(lambda: collections.Counter())
+    left = collections.Counter()
+    for label in sys.argv[1:]:
+        for r in map(json.loads, (HERE / "out" / label / "results.jsonl").read_text().splitlines()):
+            if r["reward"] is None:
+                continue
+            msgs = json.loads((HERE / "out" / label / "transcripts" / f"{r['task']}-{r['config']}-{r['i']}.json").read_text())
+            cmds = [str((b.get("input") or {}).get("command") or "") for m in msgs if m["role"] == "assistant" for b in m["content"] if b.get("type") == "tool_use"]
+            text = "\n".join(cmds)
+            request = words(next(d / r["task"] / "1/instruction.md" for d in DIRS if (d / r["task"]).is_dir()).read_text())
+            grams = {tuple(request[i : i + 5]) for i in range(len(request) - 4)}
+            files = set(re.findall(r"(?:>|tee)\s*['\"]?([\w./$~{}-]+\.(?:py|sh))\b", text))
+            named = {f for f in files if re.search(r"test|check|verif|assert", f.split("/")[-1])}
+            inside = {f for f in named if (not f.startswith(("/tmp/", "$", "~")) or f.startswith("/tmp/bench-")) and not re.search(rf"\brm\b[^\n]*{re.escape(f.split('/')[-1])}", text)}
+            comments = [words(x) for x in re.findall(r"#\s*(.+)", text)]
+            copied = any(tuple(w[i : i + 5]) in grams for w in comments for i in range(len(w) - 4))
+            kind = "" if "daily" not in label else " questions" if r["task"] in QUESTIONS else " changes"
+            k = c[label, r["config"] + kind]
+            k["runs"] += 1
+            k["ok"] += r["reward"] >= 1
+            k["wrote a check"] += bool(named) or bool(re.search(r"\bassert\b", text))
+            k["left it in the project"] += bool(inside)
+            k["copied a rule"] += copied
+            k["cost"] += r["cost"]
+            for f in inside:
+                left[f"{r['config']} {r['task']}: {f.split('/')[-1]}"] += 1
+    for (label, arm), k in sorted(c.items()):
+        n = k["runs"]
+        print(f"{label:9} {arm:15} ok {k['ok']}/{n}  wrote a check {k['wrote a check']}  left in the project {k['left it in the project']}  copied a rule {k['copied a rule']}  US$ {k['cost'] / n:.4f}")
+    print("left:", dict(left.most_common(12)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

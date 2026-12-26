@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Cycle 30 (read-only): the wall factor of Nycode on the round (i) Terminal-Bench runs if the first message of a run came A seconds sooner
+and every later one B seconds sooner. Factor as in the wall rule of criterion (b): exp of the mean over the tasks of log(mean wall after /
+mean wall before). Usage: wall-by-latency.py <round (i) TB dir>"""
+
+import json
+import math
+import statistics as st
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+rows = []
+for line in (Path(sys.argv[1]) / "arms/nycode/runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    n = 0
+    for f in sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl")):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            n += bool(x.strip()) and (json.loads(x).get("message") or {}).get("role") == "assistant"
+    rows.append((r["task_id"], float(r["wall_s"]), n))
+print(f"{len(rows)} runs; model messages per run: median {st.median(n for *_, n in rows)}, mean {st.mean(n for *_, n in rows):.1f}")
+print("first s | later s | wall factor")
+for a in (0.0, 0.2, 0.3):
+    for b in (0.0, 0.05, 0.1, 0.2, 0.3):
+        by = defaultdict(lambda: [0.0, 0.0])
+        for task, wall, n in rows:
+            by[task][0] += wall
+            by[task][1] += max(1.0, wall - (a + b * (n - 1) if n else 0.0))
+        print(f"  {a:4.2f}  |  {b:4.2f}   | {math.exp(st.mean(math.log(y / x) for x, y in by.values())):.3f}")

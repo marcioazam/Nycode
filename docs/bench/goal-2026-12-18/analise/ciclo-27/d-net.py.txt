@@ -1,0 +1,87 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): the whole cost of part D (refresh the cache in every pause of a `-p` run while a
+miss costs more than the refresh) on the round (i) TB runs of one arm, with the refreshes that buy nothing: pauses of 270 to 300 s and the
+last command of a run that never sends another request (agent timeout). Refreshes already made by today's warmer are not counted again.
+One refresh per 270 s counted from the start of the request, at most 13 (1 h), a cache read of the prompt plus one output token.
+Usage: d-net.py <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root", type=Path)
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+OUT, CR, CW = 10.0, 0.10, 2.50
+KINDS = ("saved", "wasted 270-300 s", "wasted at the end", "over 1 h (suspension)")
+tot = {k: [0, 0, 0.0, 0.0] for k in KINDS}  # pauses, refreshes, their cost, rewrite avoided
+per = defaultdict(float)
+runs = 0
+cost = 0.0
+
+
+def iso(s: str) -> float:
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+for line in (a.root / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    runs += 1
+    cost += float(r.get("cost_usd") or 0)
+    task = r["task_id"].split("/")[-1]
+    td = Path(r["trial_dir"])
+    entries = []
+    for f in sorted((td / "agent").glob("**/sessions/**/*.jsonl")):
+        entries += [json.loads(s) for s in f.read_text(encoding="utf-8").split("\n") if s]
+    prev, done = None, 0  # (prompt, start of the request, model); refreshes made in the current pause
+
+    def pause(end: float, cache_read: int | None, model: str | None, made: int, last: tuple, task: str = task) -> None:
+        gap = end - last[1]
+        n = max(0, min(int(gap // 270), 13) - made)
+        if not n:
+            return
+        spent = n * (last[0] * CR + OUT) / 1e6
+        lost = 0 if cache_read is None or model != last[2] else max(0, last[0] - cache_read)
+        if gap > 3900:
+            kind = KINDS[3]
+        elif cache_read is None:
+            kind = KINDS[2]
+        else:
+            kind = KINDS[0] if lost > 200 and gap > 300 else KINDS[1]
+        won = lost * (CW - CR) / 1e6 if kind == KINDS[0] else 0.0
+        x = tot[kind]
+        x[0] += 1
+        x[1] += n
+        x[2] += spent
+        x[3] += won
+        if kind != KINDS[3]:
+            per[task] += won - spent
+
+    for e in entries:
+        if e.get("type") == "usage" and e.get("kind") == "cache_warm":
+            done += 1
+        m = e.get("message") if e.get("type") == "message" else None
+        if not isinstance(m, dict) or m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        prompt = u.get("input", 0) + u.get("cacheRead", 0) + u.get("cacheWrite", 0)
+        if not prompt:
+            continue
+        t = float(m.get("timestamp") or 0) / 1000
+        if prev:
+            pause(t, u.get("cacheRead", 0), m.get("model"), done, prev)
+        prev, done = (prompt, t, m.get("model")), 0
+        stop = m.get("stopReason")
+    if prev and stop == "toolUse":  # the run ended inside a command
+        fin = json.loads((td / "result.json").read_text()).get("agent_execution") or {}
+        if fin.get("finished_at"):
+            pause(iso(fin["finished_at"]), None, None, done, prev)
+print(f"arm {a.arm}: {runs} runs, US$ {cost:.2f}")
+for k, (p, n, s, w) in tot.items():
+    print(f"  {k:22} pauses {p:3d}  refreshes {n:3d}  cost US$ {s:.4f}  rewrite avoided US$ {w:.4f}")
+net = sum(w - s for k, (_, _, s, w) in tot.items() if k != KINDS[3])
+print(f"  net without the suspension: US$ {net:.4f} = {100 * net / cost:.2f}% of the cost, US$ {net / 4:.4f} per pass over the 81 tasks")
+for t, v in sorted(per.items(), key=lambda x: -abs(x[1]))[:14]:
+    print(f"    {t:34} US$ {v:+.4f}")

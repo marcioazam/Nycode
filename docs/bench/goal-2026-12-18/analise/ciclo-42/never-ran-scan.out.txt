@@ -1,0 +1,11 @@
+runs that tried and never got the program: 113, fail 14 (0.12)
+   polyglot-c-py: never ran 7/11 fail; the others 4/35
+   overfull-hbox: never ran 5/29 fail; the others 1/17
+   (security 1): never ran 1/2 fail; the others 0/40
+   dna-assembly: never ran 1/6 fail; the others 13/36
+   (security 2): never ran 0/1 fail; the others 0/68
+   path-tracing-reverse: never ran 0/2 fail; the others 0/40
+   regex-log: never ran 0/2 fail; the others 0/40
+   write-compressor: never ran 0/40 fail; the others 0/2
+   torch-tensor-parallelism: never ran 0/20 fail; the others 1/22
+all those failures together: 0.38 points of TB

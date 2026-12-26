@@ -1,0 +1,33 @@
+tasks 81; outside R (80): sum of rates 69.000, sum of mean cost US$ 6.961
+R in round (i): 0.75, US$ 0.0416
+case: aggregate delta, US$/solved ratio at equal cost, control R cost multiple that breaks 1.25
+  predicted (46 runs)    +0.0061  0.993  45x
+  control as 11-12/12    +0.0074  0.991  45x
+  control 0.60           +0.0043  0.995  44x
+  control as round (i)   +0.0025  0.997  44x
+  round (i), treat. 1.00 +0.0031  0.996  44x
+  round (i), treat. 0.85 +0.0012  0.999  43x
+  conservative           +0.0030  0.997  44x
+  no effect              +0.0000  1.000  43x
+  no effect, 0.75        +0.0000  1.000  43x
+  harm                   -0.0019  1.002  43x
+P(adopt), accuracy condition only
+  predicted (46 runs)    control 0.457 treatment 0.950: k8 0.928  k12 0.978  k16 0.993  k20 0.998  k24 1.000
+  control as 11-12/12    control 0.353 treatment 0.950: k8 0.971  k12 0.995  k16 0.999  k20 1.000  k24 1.000
+  control 0.60           control 0.600 treatment 0.950: k8 0.793  k12 0.904  k16 0.934  k20 0.972  k24 0.988
+  control as round (i)   control 0.750 treatment 0.950: k8 0.511  k12 0.679  k16 0.694  k20 0.778  k24 0.844
+  round (i), treat. 1.00 control 0.750 treatment 1.000: k8 0.633  k12 0.842  k16 0.937  k20 0.976  k24 0.991
+  round (i), treat. 0.85 control 0.750 treatment 0.850: k8 0.303  k12 0.360  k16 0.352  k20 0.421  k24 0.462
+  conservative           control 0.457 treatment 0.700: k8 0.436  k12 0.580  k16 0.700  k20 0.699  k24 0.762
+  no effect              control 0.457 treatment 0.457: k8 0.122  k12 0.153  k16 0.188  k20 0.141  k24 0.155
+  no effect, 0.75        control 0.750 treatment 0.750: k8 0.159  k12 0.158  k16 0.154  k20 0.174  k24 0.162
+  harm                   control 0.457 treatment 0.300: k8 0.041  k12 0.033  k16 0.033  k20 0.021  k24 0.015
+guard G=5 k=12 fail rate 0.01: false veto 0.002; veto when one task drops to 0.5 0.883
+guard G=5 k=12 fail rate 0.03: false veto 0.030; veto when one task drops to 0.5 0.809
+guard G=5 k=12 fail rate 0.06: false veto 0.087; veto when one task drops to 0.5 0.725
+guard G=5 k=16 fail rate 0.01: false veto 0.004; veto when one task drops to 0.5 0.970
+guard G=5 k=16 fail rate 0.03: false veto 0.051; veto when one task drops to 0.5 0.921
+guard G=5 k=16 fail rate 0.06: false veto 0.120; veto when one task drops to 0.5 0.847
+guard G=5 k=20 fail rate 0.01: false veto 0.008; veto when one task drops to 0.5 0.992
+guard G=5 k=20 fail rate 0.03: false veto 0.071; veto when one task drops to 0.5 0.967
+guard G=5 k=20 fail rate 0.06: false veto 0.147; veto when one task drops to 0.5 0.914

@@ -1,0 +1,147 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): what ordering rule for the calls of one message costs in wall time.
+Reads only tool names and durations from session files (the owner's interactive sessions, or round (i) TB trials).
+Kinds: look (read, grep, find, ls), excl (edit, write, apply_patch, hashline_edit), other (bash, web_*, subagent, mcp ...).
+Rules simulated, with a window of 10:
+  now       today: other and look overlap, excl is a barrier;
+  drain     a call waits for every earlier call when its kind differs from the previous one (blocks the later calls too);
+  lookwait  a look waits only for the earlier `other` calls that can change files (bash, subagent, unknown), later calls are not
+            held back; a later `other` call does not wait for a look;
+  lookwait2 as lookwait, and a later file-changing call waits for the earlier looks;
+  serial    Claude Code's order: only read-only calls overlap, every other call (bash after bash too) runs alone.
+Prints messages with 2+ calls by pattern, and the extra seconds of each rule against `now`.
+Usage: batch-order.py --sessions <dir> [--days N] [--max-mb M] | --round <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+import re
+import sys
+import time
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--sessions")
+ap.add_argument("--round")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--days", type=float, default=14)
+ap.add_argument("--max-mb", type=float, default=60)
+ap.add_argument("--top", type=int, default=25)
+a = ap.parse_args()
+LOOK = {"read", "grep", "find", "ls"}
+EXCL = {"edit", "write", "apply_patch", "hashline_edit"}
+# extension tools that only read, never write files: overlapping them with a look is safe
+PURE = re.compile(r"^(web_|mcp__|lsp_|tool_search|memory|skill|question|todo)", re.I)
+LIMIT = 10
+
+
+def kind(name: str) -> str:
+    n = name.lower()
+    return "look" if n in LOOK else "excl" if n in EXCL else "pure" if PURE.match(n) else "eff"
+
+
+def simulate(calls: list[tuple[str, float]], rule: str) -> float:
+    """Finish time of the batch in ms. `calls` = (kind, duration) in order."""
+    ends: list[float] = []
+    starts: list[float] = []
+    gate = 0.0  # no later call may start before this
+    prev = ""
+    for i, (k, d) in enumerate(calls):
+        t = gate
+        if k == "excl":
+            t = max([gate, *ends])
+        elif rule == "drain":
+            grp = "look" if k == "look" else "other"
+            if prev and prev != grp:
+                t = max([gate, *ends])
+                gate = t
+            prev = grp
+        elif rule == "serial":
+            alone = k == "eff"
+            if alone or prev == "alone":
+                t = max([gate, *ends])
+                gate = t
+            prev = "alone" if alone else "ro"
+        elif rule in ("lookwait", "lookwait2"):
+            if k == "look":
+                t = max([gate, *(e for e, (kk, _) in zip(ends, calls) if kk == "eff")])
+            elif k == "eff" and rule == "lookwait2":
+                t = max([gate, *(e for e, (kk, _) in zip(ends, calls) if kk == "look")])
+        # window: at most LIMIT running at time t
+        while sum(1 for s, e in zip(starts, ends) if s <= t < e) >= LIMIT:
+            t = min(e for s, e in zip(starts, ends) if s <= t < e)
+        starts.append(t)
+        ends.append(t + d)
+        if k == "excl":
+            gate = t + d
+            prev = ""
+    return max(ends)
+
+
+files: list[Path] = []
+if a.sessions:
+    cut = time.time() - a.days * 86400
+    for p in Path(a.sessions).expanduser().glob("*/*.jsonl"):
+        st = p.stat()
+        if st.st_mtime >= cut and st.st_size <= a.max_mb * 1e6:
+            files.append(p)
+else:
+    for line in (Path(a.round) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+        d = Path(json.loads(line)["trial_dir"])
+        files += sorted((d / "agent/pi/sessions").rglob("*.jsonl"))
+pat: Counter[str] = Counter()
+extra: dict[str, float] = defaultdict(float)
+extra_by_pat: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+now_total = msgs = turns = tool_ms = 0.0
+worst: list[tuple[float, str, str]] = []
+for p in files:
+    calls_of: list[list[tuple[str, str]]] = []
+    dur: dict[str, float] = {}
+    try:
+        for line in p.open(encoding="utf-8", errors="replace"):
+            if '"toolCall"' not in line and '"toolResult"' not in line:
+                continue
+            try:
+                m = json.loads(line).get("message") or {}
+            except json.JSONDecodeError:
+                continue
+            if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                c = [(b.get("id"), str(b.get("name"))) for b in m["content"] if isinstance(b, dict) and b.get("type") == "toolCall"]
+                if c:
+                    calls_of.append(c)
+            elif m.get("role") == "toolResult":
+                dur[m.get("toolCallId")] = float(m.get("durationMs") or 0)
+    except OSError as e:
+        print("skip", p.name[:40], e, file=sys.stderr)
+        continue
+    for c in calls_of:
+        turns += 1
+        tool_ms += sum(dur.get(i, 0.0) for i, _ in c)
+        if len(c) < 2:
+            continue
+        msgs += 1
+        seq = [(kind(n), dur.get(i, 0.0)) for i, n in c]
+        short: list[str] = []
+        for k, _ in seq:
+            if not short or short[-1] != k:
+                short.append(k)
+        name = ">".join(short)
+        pat[name] += 1
+        base = simulate(seq, "now")
+        now_total += base
+        for rule in ("drain", "lookwait", "lookwait2", "serial"):
+            x = simulate(seq, rule) - base
+            extra[rule] += x
+            extra_by_pat[name][rule] += x
+            if rule == "drain" and x > 5000:
+                worst.append((x, name, " ".join(n for _, n in c)[:120]))
+print(f"{len(files)} files, {turns:.0f} tool turns, {msgs:.0f} messages with 2+ calls, tool time {tool_ms / 3.6e6:.1f} h, batch time now {now_total / 3.6e6:.2f} h")
+for rule in ("drain", "lookwait", "lookwait2", "serial"):
+    print(f"  {rule:9} adds {extra[rule] / 1000:9.1f} s = {100 * extra[rule] / max(now_total, 1):.2f}% of the batch time, {100 * extra[rule] / max(tool_ms, 1):.3f}% of all tool time")
+print("pattern: messages | extra s drain / lookwait / lookwait2 / serial")
+for name, n in pat.most_common(a.top):
+    e = extra_by_pat[name]
+    print(f"  {name:42} {n:6d} | {e['drain'] / 1000:9.1f} {e['lookwait'] / 1000:9.1f} {e['lookwait2'] / 1000:9.1f} {e['serial'] / 1000:9.1f}")
+worst.sort(reverse=True)
+print("largest single extra waits under drain:")
+for x, name, tools in worst[:12]:
+    print(f"  {x / 1000:7.1f} s  {name:28} {tools}")

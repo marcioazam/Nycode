@@ -1,0 +1,9 @@
+42 tasks under 45 s; medians over the tasks, Nycode, Pi, and the median of the differences
+  wall         21.5     18.5    +1.91
+  outside       2.4      2.3    +0.04
+  session      19.1     16.2    +1.85
+  tools         0.4      0.4    +0.06
+  calls         3.8      3.5    +0.00
+  out        1575.8   1567.2    -4.50
+  model time per call: Nycode 4.04 s, Pi 3.72 s
+  geometric ratio of the wall 1.098, of the output tokens 1.015, of the calls 1.046

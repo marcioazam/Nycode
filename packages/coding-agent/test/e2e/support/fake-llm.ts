@@ -261,6 +261,8 @@ export async function startFakeLlm(): Promise<FakeLlm> {
 		sockets.add(socket);
 		socket.on("close", () => sockets.delete(socket));
 	});
+	// The default closes an idle connection after 5 s, when a slow CLI may be about to use it again (ECONNRESET).
+	server.keepAliveTimeout = 0;
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const { port } = server.address() as AddressInfo;
 
@@ -271,7 +273,7 @@ export async function startFakeLlm(): Promise<FakeLlm> {
 		unscripted,
 		script: (...steps) => void queue.push(...steps),
 		route: (responder) => void responders.unshift(responder),
-		waitForRequests: (count, timeoutMs = 30_000) =>
+		waitForRequests: (count, timeoutMs = 90_000) =>
 			new Promise((resolve, reject) => {
 				const timer = setTimeout(
 					() => reject(new Error(`fake provider: ${requests.length}/${count} requests after ${timeoutMs} ms`)),

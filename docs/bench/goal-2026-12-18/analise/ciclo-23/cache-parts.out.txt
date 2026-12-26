@@ -1,0 +1,8 @@
+nycode: 324 runs, US$/run 0.0864
+   first request: input 4 tok = 0.000 of the cost; output 203 tok = 0.023 of the cost; cacheRead 1996 tok = 0.002 of the cost; cacheWrite 537 tok = 0.016 of the cost
+   later requests: input 14 tok = 0.000 of the cost; output 4668 tok = 0.540 of the cost; cacheRead 94507 tok = 0.109 of the cost; cacheWrite 10452 tok = 0.302 of the cost
+   first request medians: input 4, output 122, cacheRead 2100, cacheWrite 342; shapes {('', 'write'): 16, ('read', 'write'): 308}; later cache write per request median 995
+pi-vanilla: 324 runs, US$/run 0.0824
+   first request: input 4 tok = 0.000 of the cost; output 210 tok = 0.026 of the cost; cacheRead 2106 tok = 0.003 of the cost; cacheWrite 602 tok = 0.018 of the cost
+   later requests: input 13 tok = 0.000 of the cost; output 4404 tok = 0.534 of the cost; cacheRead 97887 tok = 0.119 of the cost; cacheWrite 9899 tok = 0.300 of the cost
+   first request medians: input 4, output 125, cacheRead 2289, cacheWrite 426; shapes {('', 'write'): 21, ('read', 'write'): 303}; later cache write per request median 986

@@ -1,4 +1,4 @@
-756a8c6c2b414346ecb19fd506d8c3b8beb96331386feae4d61f33fe60302190  ./ciclo-3/cc-bash-desc.txt
+95c54fa99400daf5b1f119c77c50231765c82d61f823be24bf400d805adb9571  ./ciclo-3/cc-bash-desc.txt
 415637c10bf8c00fbb6a465c726438b590b6d3bf6e00dba5a95f5ae5bca3abdd  ./ciclo-3/qc-c3.json
 2b9e78c639c92ca27bf5f6879e82b2b4454189d8e0695e6aef46e2b8ddf71a98  ./partida-7423f7fe2fa2/analysis.txt
 18d99d7976e1b6f81fee11175a1cc9c8faf81a5305affe7ecf77aa32fef32609  ./partida-7423f7fe2fa2/build.log.txt
@@ -20,7 +20,7 @@ aa62ea0c3e0b7d37023732e4570d17fa54e16d70179ff03ceec6e48df2ae7261  ./pesquisa/hn4
 377b243a40c510d630431322d5fdb1ef1f3dcf1f3699a0c3d9802fd3ae6bb9e0  ./pesquisa/power-scenarios.out.txt
 8d82a27c20c849827ad6ab18232fc1dc6169b21c7fd423031618d03a9e60f9fc  ./pesquisa/round-i-suspension-b.out.txt
 aea164c42579ceaf4f91bbcb5bae64c9199a256e5422d94b1c9f150d0575c19c  ./pesquisa/round-i-suspension.out.txt
-259aa19c3d81c0e367b6bad293a493da7ed8dee2fe530e63152538873d78099d  ./pesquisa/runtime-events-details.txt
+0e086fa168c98ae2a1cf4b08878a1e0dc3c85609af34a55c7d39011abdb464cd  ./pesquisa/runtime-events-details.txt
 a63fac064510fd086bd389f22ddb3890d14e2490b1e714b668974ece79a91ba4  ./pesquisa/runtime-events-stored.md
 28f38a32c3aeb9542c57861cf9f7da776cff1a7247f2904546ed6737c0911748  ./pesquisa/strict-pass4.txt
 e348ea8ff46384c172169971415e405b8254d2fde4dfbe3d73274ebcfc6216bd  ./pesquisa/usage-split-finais.txt

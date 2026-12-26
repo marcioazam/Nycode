@@ -1,0 +1,85 @@
+multi-timekit h8 #0: reward=1.0 turns=4 cost=0.038 wall=26.5 stop=end_turn err=None
+multi-timekit h8r #0: reward=1.0 turns=4 cost=0.0402 wall=26.6 stop=end_turn err=None
+plan-people-store-v2 h8 #0: reward=0.0 turns=5 cost=0.0408 wall=27.4 stop=end_turn err=None
+plan-people-store-v2 h8r #0: reward=0.0 turns=5 cost=0.0419 wall=28.1 stop=end_turn err=None
+multi-timekit h8r #1: reward=1.0 turns=4 cost=0.0392 wall=26.1 stop=end_turn err=None
+plan-people-store-v2 h8r #1: reward=0.0 turns=5 cost=0.0435 wall=28.2 stop=end_turn err=None
+multi-timekit h8 #1: reward=1.0 turns=4 cost=0.0382 wall=27.5 stop=end_turn err=None
+plan-people-store-v2 h8 #1: reward=1.0 turns=4 cost=0.0435 wall=30.7 stop=end_turn err=None
+plan-people-store-v2 h8r #2: reward=1.0 turns=4 cost=0.0372 wall=23.9 stop=end_turn err=None
+multi-timekit h8 #2: reward=1.0 turns=4 cost=0.038 wall=26.5 stop=end_turn err=None
+multi-timekit h8r #2: reward=1.0 turns=4 cost=0.0385 wall=26.0 stop=end_turn err=None
+plan-people-store-v2 h8 #2: reward=0.0 turns=5 cost=0.0384 wall=29.8 stop=end_turn err=None
+plan-people-store-v2 h8r #3: reward=0.0 turns=4 cost=0.0384 wall=24.1 stop=end_turn err=None
+multi-timekit h8 #3: reward=1.0 turns=4 cost=0.037 wall=25.0 stop=end_turn err=None
+multi-timekit h8r #3: reward=1.0 turns=4 cost=0.0388 wall=24.9 stop=end_turn err=None
+plan-people-store-v2 h8 #3: reward=0.0 turns=4 cost=0.0387 wall=28.8 stop=end_turn err=None
+plan-people-store-v2 h8 #4: reward=1.0 turns=5 cost=0.0367 wall=24.4 stop=end_turn err=None
+multi-timekit h8r #4: reward=1.0 turns=4 cost=0.0384 wall=24.8 stop=end_turn err=None
+plan-people-store-v2 h8r #4: reward=1.0 turns=5 cost=0.0428 wall=26.0 stop=end_turn err=None
+multi-timekit h8 #4: reward=1.0 turns=4 cost=0.0366 wall=23.6 stop=end_turn err=None
+plan-people-store-v2 h8 #5: reward=1.0 turns=4 cost=0.0363 wall=27.3 stop=end_turn err=None
+multi-timekit h8r #5: reward=1.0 turns=4 cost=0.0359 wall=23.3 stop=end_turn err=None
+multi-timekit h8 #5: reward=1.0 turns=4 cost=0.0379 wall=24.7 stop=end_turn err=None
+plan-people-store-v2 h8r #5: reward=1.0 turns=5 cost=0.0434 wall=26.8 stop=end_turn err=None
+plan-people-store-v2 h8 #6: reward=0.0 turns=4 cost=0.0384 wall=25.8 stop=end_turn err=None
+multi-timekit h8 #6: reward=1.0 turns=4 cost=0.0364 wall=20.0 stop=end_turn err=None
+plan-people-store-v2 h8r #6: reward=0.0 turns=4 cost=0.0381 wall=22.9 stop=end_turn err=None
+multi-timekit h8r #6: reward=1.0 turns=4 cost=0.0397 wall=23.9 stop=end_turn err=None
+plan-people-store-v2 h8r #7: reward=1.0 turns=4 cost=0.0386 wall=23.1 stop=end_turn err=None
+multi-timekit h8 #7: reward=1.0 turns=4 cost=0.0375 wall=25.0 stop=end_turn err=None
+plan-people-store-v2 h8 #7: reward=0.0 turns=5 cost=0.0379 wall=26.9 stop=end_turn err=None
+multi-timekit h8r #7: reward=1.0 turns=5 cost=0.0403 wall=24.3 stop=end_turn err=None
+plan-people-store-v2 h8 #8: reward=1.0 turns=4 cost=0.0381 wall=24.4 stop=end_turn err=None
+multi-timekit h8r #8: reward=1.0 turns=4 cost=0.0379 wall=22.6 stop=end_turn err=None
+plan-people-store-v2 h8r #8: reward=0.0 turns=4 cost=0.039 wall=24.8 stop=end_turn err=None
+multi-timekit h8 #8: reward=1.0 turns=4 cost=0.0395 wall=27.1 stop=end_turn err=None
+plan-people-store-v2 h8r #9: reward=0.0 turns=4 cost=0.0432 wall=28.0 stop=end_turn err=None
+multi-timekit h8 #9: reward=1.0 turns=4 cost=0.0372 wall=26.2 stop=end_turn err=None
+plan-people-store-v2 h8 #9: reward=0.0 turns=6 cost=0.0398 wall=30.1 stop=end_turn err=None
+multi-timekit h8r #9: reward=1.0 turns=4 cost=0.0405 wall=26.4 stop=end_turn err=None
+multi-timekit h8 #10: reward=1.0 turns=4 cost=0.0366 wall=23.2 stop=end_turn err=None
+plan-people-store-v2 h8r #10: reward=0.0 turns=5 cost=0.0435 wall=26.0 stop=end_turn err=None
+plan-people-store-v2 h8 #10: reward=0.0 turns=4 cost=0.036 wall=27.0 stop=end_turn err=None
+multi-timekit h8r #10: reward=1.0 turns=4 cost=0.0394 wall=25.7 stop=end_turn err=None
+plan-people-store-v2 h8r #11: reward=1.0 turns=4 cost=0.0389 wall=25.0 stop=end_turn err=None
+multi-timekit h8r #11: reward=1.0 turns=4 cost=0.0373 wall=25.5 stop=end_turn err=None
+plan-people-store-v2 h8 #11: reward=0.0 turns=4 cost=0.0418 wall=29.1 stop=end_turn err=None
+multi-timekit h8 #11: reward=1.0 turns=4 cost=0.0371 wall=26.1 stop=end_turn err=None
+plan-people-store-v2 h8 #12: reward=0.0 turns=4 cost=0.0369 wall=24.0 stop=end_turn err=None
+plan-people-store-v2 h8r #12: reward=0.0 turns=4 cost=0.0367 wall=24.1 stop=end_turn err=None
+multi-timekit h8r #12: reward=1.0 turns=4 cost=0.0416 wall=26.8 stop=end_turn err=None
+multi-timekit h8 #12: reward=1.0 turns=4 cost=0.0386 wall=23.4 stop=end_turn err=None
+plan-people-store-v2 h8 #13: reward=1.0 turns=5 cost=0.0378 wall=26.2 stop=end_turn err=None
+plan-people-store-v2 h8r #13: reward=0.0 turns=4 cost=0.037 wall=24.7 stop=end_turn err=None
+multi-timekit h8 #13: reward=1.0 turns=5 cost=0.0386 wall=24.9 stop=end_turn err=None
+multi-timekit h8r #13: reward=1.0 turns=4 cost=0.0415 wall=27.0 stop=end_turn err=None
+plan-people-store-v2 h8r #14: reward=1.0 turns=5 cost=0.0454 wall=26.6 stop=end_turn err=None
+multi-timekit h8r #14: reward=1.0 turns=4 cost=0.0393 wall=26.0 stop=end_turn err=None
+plan-people-store-v2 h8 #14: reward=0.0 turns=6 cost=0.0426 wall=31.2 stop=end_turn err=None
+multi-timekit h8 #14: reward=1.0 turns=5 cost=0.0388 wall=26.1 stop=end_turn err=None
+plan-people-store-v2 h8 #15: reward=0.0 turns=5 cost=0.0353 wall=26.0 stop=end_turn err=None
+multi-timekit h8r #15: reward=1.0 turns=4 cost=0.0369 wall=24.9 stop=end_turn err=None
+plan-people-store-v2 h8r #15: reward=1.0 turns=4 cost=0.0384 wall=28.7 stop=end_turn err=None
+multi-timekit h8 #15: reward=1.0 turns=4 cost=0.0363 wall=24.5 stop=end_turn err=None
+plan-people-store-v2 h8r #16: reward=0.0 turns=4 cost=0.0411 wall=27.9 stop=end_turn err=None
+multi-timekit h8r #16: reward=1.0 turns=4 cost=0.0426 wall=27.2 stop=end_turn err=None
+multi-timekit h8 #16: reward=1.0 turns=5 cost=0.0383 wall=29.1 stop=end_turn err=None
+plan-people-store-v2 h8 #16: reward=0.0 turns=5 cost=0.0393 wall=30.6 stop=end_turn err=None
+plan-people-store-v2 h8r #17: reward=1.0 turns=4 cost=0.0376 wall=25.0 stop=end_turn err=None
+plan-people-store-v2 #18: under 4 GB available, not run
+plan-people-store-v2 #18: under 4 GB available, not run
+multi-timekit #18: under 4 GB available, not run
+multi-timekit #18: under 4 GB available, not run
+plan-people-store-v2 #19: under 4 GB available, not run
+plan-people-store-v2 #19: under 4 GB available, not run
+multi-timekit #19: under 4 GB available, not run
+multi-timekit #19: under 4 GB available, not run
+multi-timekit h8 #17: reward=1.0 turns=4 cost=0.0364 wall=25.7 stop=end_turn err=None
+multi-timekit h8r #17: reward=1.0 turns=4 cost=0.0383 wall=25.7 stop=end_turn err=None
+plan-people-store-v2 h8 #17: reward=0.0 turns=4 cost=0.0404 wall=29.6 stop=end_turn err=None
+task                                                    h8                             h8r
+multi-timekit                18/18  US$ 0.0376  4.2m   24s   18/18  US$ 0.0392  4.1m   24s
+plan-people-store-v2          5/18  US$ 0.0388  4.6m   26s    8/18  US$ 0.0403  4.3m   24s
+h8: 23/36, US$ 1.38 (0.0382 a run), errors 0
+h8r: 26/36, US$ 1.43 (0.0398 a run), errors 0

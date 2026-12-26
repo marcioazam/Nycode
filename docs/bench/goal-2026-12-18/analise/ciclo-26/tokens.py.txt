@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Cycle 26 (2026-12-22, read-only, exploratory, decides nothing): one line per stored Nycode TB 2.1 run with the set of
+things it did, for enrich.py. Every stored round whose trials still exist, but the A/Bs in progress and the arms with a
+reminder after the final answer. A token is present or absent in a run:
+  cmd:X      program X run in a shell command (heredoc bodies out); sub:X Y the subcommand of pip, git, apt-get, ...
+  imp:X      Python module imported in a command or a written file
+  err:X      exception class or shell failure in a tool result
+  tool:X     tool used; ntool:X:n how many times (0, 1, 2-3, 4-9, 10+)
+  is:X       other yes/no facts (listed in facts())
+Usage: tokens.py <out.jsonl>"""
+
+import importlib.util
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+STATE = Path.home() / ".local/state/bench"
+SKIP = ("g18-ab-hn6", "g18-ab-hn8", "iter", "pano")
+SPLIT = re.compile(r"\|\||&&|[;\n|&(){}]|\$\(|`")
+SUBS = {"pip", "pip3", "git", "apt-get", "apt", "npm", "cargo", "go", "uv", "conda", "R", "systemctl", "docker", "make"}
+IMPORT = re.compile(r"^\s*(?:import|from)\s+([A-Za-z_]\w*)", re.M)
+ERRS = re.compile(r"\b([A-Z]\w*(?:Error|Exception|Interrupt|Warning))\b")
+SHELL_ERRS = {
+    "command not found": r"command not found|: not found",
+    "no such file": r"No such file or directory",
+    "permission denied": r"Permission denied",
+    "killed": r"^Killed|\bKilled\b",
+    "segfault": r"Segmentation fault|SIGSEGV",
+    "no space": r"No space left",
+    "externally managed": r"externally-managed-environment",
+    "timeout": r"timed out|Command timed out|exit code 124",
+    "network": r"Could not resolve|Connection refused|Temporary failure|ConnectionError|Network is unreachable",
+    "syntax": r"syntax error|SyntaxError|IndentationError",
+    "assert": r"AssertionError|assertion failed",
+    "truncated": r"truncated",
+}
+SHELL_ERRS_RE = {k: re.compile(v, re.M) for k, v in SHELL_ERRS.items()}
+ENV = re.compile(r"^\w+=\S*$")
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+egs = load("egs", HERE.parent / "cycle22/evidence-gate-scan.py")
+reach = load("reach", HERE.parent / "cycle25/reach.py")
+
+
+def programs(cmd: str) -> set[str]:
+    flat = egs.HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0] + "\n", cmd)
+    out = set()
+    for part in SPLIT.split(flat):
+        words = part.strip().split()
+        while words and (ENV.match(words[0]) or words[0] in ("sudo", "time", "nice", "nohup", "exec", "env", "then",
+                                                              "do", "else", "if", "while", "!", "command")):  # fmt: skip
+            words = words[1:]
+        if words and words[0] == "timeout":
+            out.add("cmd:timeout")
+            words = [w for w in words[1:] if not re.fullmatch(r"-\S+|\d+[smh]?|KILL|TERM", w)]
+        if not words:
+            continue
+        prog = words[0].strip("\"'").split("/")[-1]
+        if not re.fullmatch(r"[A-Za-z_][\w.+-]*", prog):
+            continue
+        out.add(f"cmd:{prog}")
+        rest = [w for w in words[1:] if not w.startswith("-")]
+        if prog in SUBS and rest:
+            out.add(f"sub:{prog} {rest[0][:24]}")
+        if prog.startswith("python") and "-m" in words[:4]:
+            i = words.index("-m")
+            if i + 1 < len(words):
+                out.add(f"sub:python -m {words[i + 1][:24]}")
+        if prog.startswith("python") and "-c" in words[:4]:
+            out.add("is:python -c")
+    return out
+
+
+def band(n: int) -> str:
+    return "0" if n == 0 else "1" if n == 1 else "2-3" if n < 4 else "4-9" if n < 10 else "10+"
+
+
+def facts(msgs: list[dict], tools: Counter, final: str) -> set[str]:
+    a = [m for m in msgs if m.get("role") == "assistant"]
+    per = [sum(isinstance(b, dict) and b.get("type") == "toolCall" for b in m.get("content") or []) for m in a]
+    first = next((m for m in a), None)
+    kinds = [[b.get("name") for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+             for m in a]  # fmt: skip
+    out = set()
+    if any(n > 1 for n in per):
+        out.add("is:parallel calls")
+    if kinds and kinds[0] and "bash" not in kinds[0]:
+        out.add("is:first step without bash")
+    if first is not None and len(egs.text_of(first.get("content"))) > 0:
+        out.add("is:text in the first step")
+    if any(k and set(k) <= {"write", "edit"} for k in kinds[-2:-1]):
+        out.add("is:last step before the answer is a write")
+    if "write" not in tools and "edit" not in tools:
+        out.add("is:no write or edit tool")
+    if re.search(r"```", final):
+        out.add("is:code block in the answer")
+    if re.search(r"^\s*[-*] ", final, re.M):
+        out.add("is:list in the answer")
+    if egs.DECL.search(final):
+        out.add("is:says something was not run")
+    if re.search(r"\b(passes?|passed|verified|confirmed|matches)\b", final, re.I):
+        out.add("is:says it verified")
+    out.add("is:answer " + ("short" if len(final) < 400 else "middle" if len(final) < 1200 else "long"))
+    return out
+
+
+def row_of(r: dict, trial: Path, source: str) -> dict | None:
+    msgs = egs.session_events(trial)
+    if not msgs:
+        return None
+    toks: set[str] = set()
+    tools: Counter = Counter()
+    for m in msgs:
+        if m.get("role") == "assistant":
+            for b in m.get("content") or []:
+                if not isinstance(b, dict) or b.get("type") != "toolCall":
+                    continue
+                name, args = str(b.get("name")), b.get("arguments") or {}
+                tools[name] += 1
+                body = ""
+                if name == "bash":
+                    body = str(args.get("command") or "")
+                    toks |= programs(body)
+                else:
+                    body = str(args.get("content") or args.get("newText") or args.get("edits") or "")
+                toks |= {f"imp:{x}" for x in IMPORT.findall(body)}
+        elif m.get("role") == "toolResult":
+            text = egs.text_of(m.get("content"))
+            toks |= {f"err:{x}" for x in ERRS.findall(text)}
+            toks |= {f"err:{k}" for k, p in SHELL_ERRS_RE.items() if p.search(text)}
+            if m.get("isError"):
+                toks.add("err:tool error")
+    for name in ("bash", "read", "write", "edit"):
+        toks.add(f"ntool:{name}:{band(tools[name])}")
+    toks |= {f"tool:{x}" for x in tools}
+    final = egs.text_of(next((m.get("content") for m in reversed(msgs) if m.get("role") == "assistant"), ""))
+    toks |= facts(msgs, tools, final)
+    return {"src": source, "task": str(r["task_id"]).split("/")[-1], "ok": bool(r["passed"]), "end": reach.ended(msgs),
+            "toks": sorted(toks), "trial": str(trial)}  # fmt: skip
+
+
+def main() -> None:
+    n = 0
+    with open(sys.argv[1], "w") as fh:
+        for p in sorted(STATE.glob("*/arms/nycode*/runs.jsonl")):
+            source, arm = p.parts[-4], p.parts[-2]
+            if source.startswith(SKIP) or "reminder" in arm:
+                continue
+            for line in p.open():
+                r = json.loads(line)
+                trial = Path(str(r.get("trial_dir") or "").replace("~", str(Path.home()), 1))
+                if not r.get("trial_dir") or not trial.exists():
+                    continue
+                x = row_of(r, trial, f"{source}/{arm}")
+                if x:
+                    fh.write(json.dumps(x) + "\n")
+                    n += 1
+    print("runs", n)
+
+
+if __name__ == "__main__":
+    main()

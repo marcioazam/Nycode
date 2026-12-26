@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Cycle 42: the tools of the H-N24 A/B that come from the ones written for H-N22 (closed on 2026-12-23, kept in hn22-closed/): the control arm, the manipulation
+check with its diff and wrapper, and the generator of the two shell scripts from the ones of H-N8. Counted replacements; run once, then read the result.
+Usage: hn24-from-hn22.py"""
+
+from pathlib import Path
+
+C42 = Path(__file__).resolve().parent
+T18, OLD = C42.parents[1], C42 / "hn22-closed"
+
+
+def port(source: Path, target: Path, pairs: list[tuple[str, str]], mode: int = 0o644) -> None:
+    t = source.read_text()
+    for a, b in pairs:
+        assert t.count(a) == 1, (source.name, t.count(a), a[:100])
+        t = t.replace(a, b)
+    t = t.replace("H-N22", "H-N24").replace("hn22", "hn24").replace("HN22", "HN24")
+    target.write_text(t)
+    target.chmod(mode)
+    print(target.name, len(t.splitlines()), "lines")
+
+
+def between(t: str, a: str, b: str) -> str:
+    i = t.index(a)
+    return t[i : t.index(b, i)]
+
+
+arm = (OLD / "hn22-control-arm.py").read_text()
+port(OLD / "hn22-control-arm.py", T18 / "hn24-control-arm.py", [
+    ("""ab-hn22-checkout.sh, never pushed. The PR has two sentences that ask for the check, one for a project with tests and one for a project without; the control
+runs the one sentence of H-N8 in both, from the same bundle: prompt.ts gives it for the two constants when NYCODE_AB_OLD_VERIFY=1, and with the variable
+unset the module is the one of the PR. Adds""", """ab-hn22-checkout.sh, never pushed. In a project with tests the PR sends a sentence that asks to run them; the control sends the sentence of H-N8 there too, from
+the same bundle: prompt.ts gives it in the place of the new one when NYCODE_AB_OLD_VERIFY=1, and with the variable unset the module is the one of the PR. Adds"""),
+    ("hn22-control-arm.py --print-check | --print-run-tests | --print-old", "hn22-control-arm.py --print-run-tests | --print-old"),
+    (between(arm, 'CHECK = ("Write the check', "RUN_TESTS ="), ""),
+    ('RUN_TESTS = "Before the final reply, run the project\'s tests."\n', 'RUN_TESTS = "If you changed files, run the project\'s tests before the final reply."\n'),
+    ("""              f"export const {name} =\\n\\tprocess.env.{VAR} === \\"1\\"\\n\\t\\t? `{OLD}`\\n\\t\\t: `{new}`;\\n")
+             for name, new in (("HEADLESS_CHECK", CHECK), ("HEADLESS_RUN_TESTS", RUN_TESTS))],
+""", """              f"export const HEADLESS_RUN_TESTS =\\n\\tprocess.env.{VAR} === \\"1\\"\\n\\t\\t? `{OLD}`\\n\\t\\t: `{RUN_TESTS}`;\\n")],
+"""),
+    ('    PROMPT: [(f"export const {name} = `{new}`;\\n",\n', '    PROMPT: [(f"export const HEADLESS_RUN_TESTS = `{RUN_TESTS}`;\\n",\n'),
+    ('{"--print-check": CHECK, "--print-run-tests": RUN_TESTS, "--print-old": OLD}', '{"--print-run-tests": RUN_TESTS, "--print-old": OLD}'),
+], 0o755)  # fmt: skip
+port(OLD / "hn22-manip-diff.py", T18 / "hn24-manip-diff.py", [
+    ("""treatment has the block `<headless>\\\\n<sentence>\\\\n</headless>` exactly once, with the sentence of the PR for that project; the control the same block with the
+sentence of H-N8 in both projects; no other `<headless>`; and with one sentence put in the place of the other the two bodies of a project are equal (the
+throwaway work dir of each probe aside).""", """treatment has the block `<headless>\\\\n<sentence>\\\\n</headless>` exactly once, with the new sentence in the project with tests and the one of H-N8 in the other; the
+control the one of H-N8 in both; no other `<headless>`; and with one sentence put in the place of the other the two bodies of a project are equal (the throwaway
+work dir of each probe aside), so in the project without tests the arms send the same request."""),
+    ("OLD, CHECK, RUN_TESTS = (f\"<headless>\\n{s}\\n</headless>\" for s in (arm.OLD, arm.CHECK, arm.RUN_TESTS))", "OLD, RUN_TESTS = (f\"<headless>\\n{s}\\n</headless>\" for s in (arm.OLD, arm.RUN_TESTS))"),
+    ('check_pair("no tests", CHECK, treat, ctrl)', 'check_pair("no tests", OLD, treat, ctrl)'),
+])  # fmt: skip
+port(OLD / "hn22-with-tests.mjs", T18 / "hn24-with-tests.mjs", [])
+port(OLD / "hn22-power.py", C42 / "hn22-closed/unused-power.py", [])
+(C42 / "hn22-closed/unused-power.py").unlink()
+
+# the generator of the shell scripts: the blocks of hn22-mk-tools.py for the driver, the checkout, the asserts and the manipulation check
+mk = (C42 / "hn22-mk-tools.py").read_text()
+head = '''#!/usr/bin/env python3
+"""Cycle 42: writes the shell scripts and the arm asserts of the H-N24 A/B from the ones of the H-N8 A/B, by counted replacements: any other count, a leftover of the
+H-N8 names or an existing target with other bytes stops it. What is new against H-N8:
+- the control arm is local (hn24-control-arm.py), so the delta guard lists six files, a second guard compares their content, and the asserts look for that arm;
+- part A has the 20 internal tasks with tests, k = 5 (hn24-ab-internal.py), and part B the 6 TB tasks with tests, k = 3;
+- the manipulation check runs four probes, with and without a test file.
+Usage: hn24-mk-tools.py [--dry | --replace]"""
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+PROMPT = "packages/coding-agent/src/extensions/headless-lean/prompt.ts"
+DIAG_FILES = ("bench/arms.toml", "bench/harbor/nycode_agent.py", "bench/harbor/sota_cli.py", "bench/stage/__init__.py", "bench/tasks/ab-hn8-tb.json", PROMPT)
+
+'''
+blocks = between(mk, "RUN = [\n", "ANALYZE = [\n") + between(mk, "ASSERTS = [\n", "T_INTERNAL = [\n")
+renames = between(mk, "RENAMES = [\n", "def main() -> None:")
+tail = '''FILES = [("ab-hn8-run.sh", 0o755, RUN), ("ab-hn8-checkout.sh", 0o755, CHECKOUT), ("hn8-arm-asserts.py", 0o755, ASSERTS), ("hn8-manip-check.sh", 0o755, MANIP)]
+
+
+def main() -> None:
+    suite_sha, old_sha = (hashlib.sha256((T18 / f).read_bytes()).hexdigest() for f in ("ab-hn24-suite.json", "ab-hn8-suite.json"))
+    for source, mode, blocks in FILES:
+        t = (T18 / source).read_text()
+        sha = hashlib.sha256(t.encode()).hexdigest()[:16]
+        if source.startswith("ab-"):
+            t = emptied(t)
+            assert t.count(old_sha) == 1, source
+            t = t.replace(old_sha, suite_sha)
+        for old, new in blocks:
+            assert t.count(old) == 1, f"{source}: {t.count(old)} matches of {old[:90]!r}"
+            t = t.replace(old, new)
+        for a, b in RENAMES:
+            t = t.replace(a, b)
+        left = re.findall(r"hn8|HN8|verify-off|HEADLESS_VERIFY=0|D2 tasks|the 11 ", t)
+        assert not left, f"{source}: left {left}"
+        t = t.replace("hn@8", "hn8").replace("H-N@8", "H-N8")  # files and a name of the H-N8 A/B that this one uses as they are
+        p = T18 / source.replace("hn8", "hn24")
+        assert "--replace" in sys.argv or not p.exists() or p.read_text() == t, f"{p} exists with other bytes"
+        print(f"{source} {sha} -> {p.name}: {len(blocks)} blocks, {len(t.splitlines())} lines")
+        if "--dry" not in sys.argv:
+            p.write_text(t)
+            p.chmod(mode)
+
+
+if __name__ == "__main__":
+    main()
+'''
+t = head + blocks + renames + tail
+
+
+def once(a: str, b: str) -> None:
+    global t
+    assert t.count(a) == 1, (t.count(a), a[:100])
+    t = t.replace(a, b)
+
+
+once('--print-check | cut -c1-60', '--print-run-tests | cut -c1-60')
+once('"  hn8-suite.py hn8-manip-check.sh hn8-manip-diff.py hn8-control-arm.py hn8-with-tests.mjs hn@8-manip-diff.py \\\\\\n"',
+     '"  hn8-suite.py hn8-manip-check.sh hn8-manip-diff.py hn8-control-arm.py hn8-with-tests.mjs hn@8-manip-diff.py hn@8-ab-analyze.py hn@8-ab-guards.py \\\\\\n'
+     '  hn@8-ab-internal.py hn@8-suite.py research/cycle42/tb-with-tests.txt \\\\\\n"')
+once("(origin/feat/headless-verify-sentence)", "(origin/feat/headless-verify-sentence)")
+once('("feat/headless-verify-sentence", "feat/headless-check-first")', '("feat/headless-verify-sentence", "feat/headless-run-project-tests")')
+once("""request to carry the `<headless>` block once, with the sentence of the PR for that project in the treatment and the one of""",
+     """request to carry the `<headless>` block once, with the sentence that asks to run the tests in the treatment there and the one of""")
+once("# H-N@8 in the control, and the rest to be equal.\n", "# H-N@8 everywhere else, and the rest to be equal.\n")
+# what is only true of the design of H-N8
+once("RUN = [\n", '''RUN = [
+    ("""(the 11 D2 tasks).
+# Two parts""", """(the 6 TB tasks with tests).
+# Two parts"""),
+    ("""#   A: the 50 internal tasks of round (i), arms nycode and nycode-verify-off interleaved by task, R = {s5/multi-timekit,
+#      s4/plan-people-store-v2} at k=20, the other 48 at k=3, --jobs 3 (hn8-ab-internal.py into $OUT/internal; resumes on a
+#      relaunch). ~US$ 17, ~1.2 h.
+""", """#   A: the 20 internal tasks whose repository has tests, arms nycode and nycode-verify-off interleaved by task, k=5, --jobs 3
+#      (hn8-ab-internal.py into $OUT/internal; resumes on a relaunch). ~US$ 20, ~1.1 h.
+"""),
+    ("--k 8 --jobs 6 --no-early-stop --no-nycode-cache` into $OUT\\n", "--k 3 --jobs 6 --no-early-stop --no-nycode-cache` into $OUT\\n"),
+    ("SCORE_INTEGRITY: PASS). ~US$ 9, ~1.5 h (research/cycle27/ab-hours.py: `sota run` waits for the last trial of a repetition).",
+     "SCORE_INTEGRITY: PASS). ~US$ 6, up to 1.8 h (`sota run` waits for the last trial of a repetition)."),
+    ("K=8\\n", "K=3\\n"),
+    ("ab-hn8-suite.json, the 11 tasks registered on 2026-12-21.", "ab-hn8-suite.json, the 6 tasks registered on 2026-12-23."),
+    ('if len(tasks) != 11: bad.append("tasks are not the 11 D2 tasks")', 'if len(tasks) != 6: bad.append("tasks are not the 6 TB tasks with tests")'),
+    ('if s.get("n_official") != 11 or s.get("heldout") != []: bad.append("n_official is not 11 or heldout is not empty")',
+     'if s.get("n_official") != 6 or s.get("heldout") != []: bad.append("n_official is not 6 or heldout is not empty")'),
+    ("(50 pairs, both R pairs)", "(20 pairs)"),
+    ("# ---- part B: TB 2.1, the 11 D2 tasks", "# ---- part B: TB 2.1, the 6 tasks with tests"),
+''')
+(C42 / "hn24-mk-tools.py").write_text(t)
+print("hn24-mk-tools.py", len(t.splitlines()), "lines")

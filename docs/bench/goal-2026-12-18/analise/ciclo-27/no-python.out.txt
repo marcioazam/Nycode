@@ -1,0 +1,58 @@
+arm nycode: 100 runs of 25 tasks without python3: {'asked, did without': 52, 'never asked': 42, 'asked, installed': 5, 'installed at once': 1}
+  sums: {'misses': 61, 'python install s': 449, 'other install s': 3559, 'wall s': 19168}
+task                            per run (i = installs python3, misses / install s)      mean wall ny / cc / pi
+adaptive-rejection-sampler       -0/0s -1/0s -1/0s -0/0s                         303    135    304
+build-pov-ray                    -0/0s -0/0s -0/0s -0/0s                          76     23     71
+compile-compcert                 -0/0s -0/0s -0/0s -0/0s                        1007   1298   1329
+configure-git-webserver          -0/0s -0/0s -0/0s -0/0s                         130     73    117
+crack-7z-hash                    -0/0s -0/0s -1/0s -1/0s                         120    103      7
+dna-assembly                     -1/0s -1/0s -1/0s -1/0s                          75     72     70
+dna-insert                       -1/0s -1/0s -1/0s -1/0s                          68     34     43
+extract-moves-from-video         i1/9s i1/176s -1/0s i1/213s                    1796   1412   1800
+financial-document-processor     -1/0s -1/0s -1/0s -1/0s                          50     33     60
+fix-ocaml-gc                     -0/0s -1/0s -0/0s -0/0s                         302    295    287
+git-leak-recovery                -0/0s -0/0s -0/0s -0/0s                          13     11     12
+gpt2-codegolf                    -1/0s -1/0s -1/0s -1/0s                         133    131    314
+merge-diff-arc-agi-task          i1/13s -1/0s i1/12s i0/25s                       54     18     55
+overfull-hbox                    -1/0s -1/0s -0/0s -0/0s                          46     68    175
+password-recovery                -0/0s -1/0s -0/0s -1/0s                          26     24     37
+path-tracing-reverse             -0/0s -1/0s -2/0s -1/0s                         168    121    144
+polyglot-c-py                    -1/0s -1/0s -1/0s -1/0s                          15     16     15
+polyglot-rust-c                  -1/0s -1/0s -0/0s -0/0s                          30     22     21
+query-optimize                   -0/0s -0/0s -0/0s -0/0s                         165    196    176
+regex-log                        -1/0s -1/0s -1/0s -1/0s                          22     21     17
+sparql-university                -1/0s -0/0s -1/0s -1/0s                          20     24     23
+sqlite-with-gcov                 -0/0s -0/0s -0/0s -0/0s                          77     30     76
+torch-pipeline-parallelism       -0/0s -0/0s -2/0s -2/0s                          23     24     24
+torch-tensor-parallelism         -2/0s -1/0s -1/0s -0/0s                          21     17     17
+write-compressor                 -1/0s -1/0s -1/0s -1/0s                          54     38     39
+geometric mean ny/cc 1.294
+arm pi-vanilla: 100 runs of 25 tasks without python3: {'never asked': 46, 'asked, did without': 49, 'asked, installed': 5}
+  sums: {'misses': 57, 'python install s': 533, 'other install s': 3969, 'wall s': 20933}
+task                            per run (i = installs python3, misses / install s)      mean wall ny / cc / pi
+adaptive-rejection-sampler       -1/0s -1/0s -0/0s -0/0s                         303    135    304
+build-pov-ray                    -0/0s -0/0s -0/0s -0/0s                          76     23     71
+compile-compcert                 -0/0s -0/0s -0/0s -0/0s                        1007   1298   1329
+configure-git-webserver          -0/0s -0/0s -0/0s -0/0s                         130     73    117
+crack-7z-hash                    -0/0s -0/0s -0/0s -0/0s                         120    103      7
+dna-assembly                     -1/0s -1/0s -1/0s -1/0s                          75     72     70
+dna-insert                       -1/0s -1/0s -1/0s -1/0s                          68     34     43
+extract-moves-from-video         -1/0s i1/167s i1/152s i1/180s                  1796   1412   1800
+financial-document-processor     -1/0s -1/0s -1/0s -1/0s                          50     33     60
+fix-ocaml-gc                     -0/0s -0/0s -0/0s -1/0s                         302    295    287
+git-leak-recovery                -0/0s -0/0s -0/0s -0/0s                          13     11     12
+gpt2-codegolf                    -1/0s -1/0s -1/0s -1/0s                         133    131    314
+merge-diff-arc-agi-task          -1/0s i1/22s -1/0s i1/12s                        54     18     55
+overfull-hbox                    -1/0s -1/0s -1/0s -1/0s                          46     68    175
+password-recovery                -1/0s -0/0s -0/0s -1/0s                          26     24     37
+path-tracing-reverse             -1/0s -1/0s -0/0s -1/0s                         168    121    144
+polyglot-c-py                    -1/0s -1/0s -1/0s -1/0s                          15     16     15
+polyglot-rust-c                  -0/0s -0/0s -0/0s -0/0s                          30     22     21
+query-optimize                   -0/0s -0/0s -0/0s -0/0s                         165    196    176
+regex-log                        -1/0s -1/0s -1/0s -1/0s                          22     21     17
+sparql-university                -1/0s -0/0s -1/0s -0/0s                          20     24     23
+sqlite-with-gcov                 -0/0s -0/0s -0/0s -0/0s                          77     30     76
+torch-pipeline-parallelism       -2/0s -2/0s -2/0s -1/0s                          23     24     24
+torch-tensor-parallelism         -0/0s -0/0s -0/0s -0/0s                          21     17     17
+write-compressor                 -1/0s -1/0s -1/0s -1/0s                          54     38     39
+geometric mean ny/cc 1.294

@@ -1,0 +1,6 @@
+query-optimize best2 #7: reward=1.0 turns=3 cost=0.0258 wall=579.1 stop=end_turn err=None
+query-optimize best2 #8: reward=1.0 turns=3 cost=0.0251 wall=579.2 stop=end_turn err=None
+query-optimize h8 #8: reward=1.0 turns=3 cost=0.0268 wall=579.2 stop=end_turn err=None
+query-optimize h8 #9: reward=1.0 turns=3 cost=0.0251 wall=720.2 stop=end_turn err=None
+query-optimize best2 #9: reward=1.0 turns=3 cost=0.0216 wall=721.2 stop=end_turn err=None
+query-optimize h8 #10: reward=1.0 turns=3 cost=0.0254 wall=728.5 stop=end_turn err=None

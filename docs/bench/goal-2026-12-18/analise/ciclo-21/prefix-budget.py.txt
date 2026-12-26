@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Cycle 21 merge check (read-only) for criterion (c)'s first-request prefix against Pi.
+
+Rule (research/cycle21/2026-12-21-ciclo-21-margem-do-prefixo.md, items 1-2): the mean first-request addition since
+round (i) is <= 165 tokens (the registered budget; 176 is the exact cliff) and P(Nycode smaller), projected on round
+(i)'s per-task differences against Pi plus that constant addition (same task universe and prob_superior_strict as
+crit-c-prefix.py's rule()), is >= 0.95. The floor is a redundant consistency check: the round (i) differences are all
+-176, so any addition <= 165 gives P = 1.
+
+Modes (exit 0 = PASS; a refused input exits 1 with REFUSED):
+  direct <head-sha>   binding merge check: the bench-pr round of that head (RUNS/<head-sha>, tier `pr`, 4 TB 2.1 tasks)
+                      against round (i)'s TB nycode arm on the shared tasks. One measure of all unconditional text that
+                      entered since round (i) plus the candidate's: no list to keep complete, no sum. Refused unless
+                      the round's meta.json says arm nycode, tier pr, git_sha = that head, no errors, verified, round
+                      (i)'s model and effort, and the frozen owner layer. A negative mean passes (text removed since
+                      round (i)): sound because the arm and the head are bound. Text that only some tasks trigger is
+                      seen only if a sampled task triggers it: such a hypothesis needs its own trigger check. That the
+                      head is the PR's and holds main is merge-bind.sh's check; edited round files are out of scope.
+  parts <part> ...    pre-check before shipping, NOT binding (the operator lists every part):
+      ab:<round-dir>:<treatment>:<control>[:<control round-dir>]    measured addition (per-task median difference >= 0)
+      cut:<round-dir>:<treatment>:<control>[:<control round-dir>]   measured reduction (<= 0), a text cut with its A/B
+      tokens:<name>:<n>   a screen's count (n >= 0), only for a hypothesis with no TB measure yet
+Each measured part needs >= 3 tasks and a per-task spread <= 4 tokens (the projection adds a constant); the round (i)
+base needs >= 40 tasks and its two runs.jsonl must match the pinned sha256. Prints the input sha256s and the cwd HEAD.
+Run from ~/source/nycode-bench-g18 (the pins of crit-c-prefix.py, whose functions are imported; its main() and log are
+not used).
+"""
+
+import hashlib
+import importlib.util
+import json
+import math
+import re
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+RI = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+RI_SHA16 = {"nycode": "da28fc4f3f4dee3c", "pi-vanilla": "5724e3d69f2df94f"}  # arms/<arm>/runs.jsonl of round (i)
+RUNS = Path.home() / ".local/state/bench/runs"  # bench-pr rounds, one directory per measured head
+OVERLAY = "4e2b061ce284eb72"  # frozen owner layer of bench.env: another one would change the first request by itself
+LIMIT = 165.0
+P_FLOOR = 0.95
+MIN_TASKS = 3
+MIN_BASE = 40
+MAX_SPREAD = 4.0
+
+
+def refuse(msg: str) -> None:
+    raise SystemExit(f"REFUSED: {msg}")
+
+
+def load_tool() -> Any:
+    spec = importlib.util.spec_from_file_location("crit_c_prefix", T18 / "crit-c-prefix.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def sha16(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+
+
+def provenance(cp: Any) -> None:
+    head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, check=True).stdout.strip()
+    print(f"cwd {Path.cwd()} HEAD {head[:12]} {'dirty' if dirty else 'clean'}")
+    for rel in cp.PROVENANCE:  # the first-request value follows these two modules of the cwd
+        print(f"{rel} sha256 {sha16(Path(rel))}")
+    for arm, want in RI_SHA16.items():
+        p = RI / "arms" / arm / "runs.jsonl"
+        if (got := sha16(p)) != want:
+            refuse(f"round (i) {arm} {p} sha256 {got} is not the pinned {want}")
+        print(f"round (i) {arm} {p} sha256 {got}")
+
+
+def diffs(cp: Any, a: Any, b: Any) -> list[float]:
+    tasks = sorted(set(a.by) & set(b.by))
+    am, bm = cp.medians(a.by, tasks), cp.medians(b.by, tasks)
+    return [am[t] - bm[t] for t in tasks if t in am and t in bm]
+
+
+def measured(label: str, d: list[float]) -> float:
+    if len(d) < MIN_TASKS:
+        refuse(f"{label}: {len(d)} tasks with a first request on both sides (minimum {MIN_TASKS})")
+    if max(d) - min(d) > MAX_SPREAD:
+        refuse(f"{label}: per-task spread {max(d) - min(d):.0f} > {MAX_SPREAD:.0f} tokens, not a constant addition")
+    mean = statistics.fmean(d)
+    verb = "adds" if mean >= 0 else "removes"
+    print(f"part {label}: {verb} {abs(mean):.1f} tokens (mean over {len(d)} tasks, "
+          f"min {min(d):+.0f}, max {max(d):+.0f})")
+    return mean
+
+
+def direct(cp: Any, head: str) -> tuple[float, str]:
+    if not re.fullmatch(r"[0-9a-f]{40}", head):
+        refuse(f"{head!r} is not a full commit sha (the round's path comes from it)")
+    runs = RUNS / head / "runs.jsonl"
+    meta_file = runs.parent / "meta.json"
+    if not runs.is_file():
+        refuse(f"no bench-pr round at {runs}")
+    for f in (runs, meta_file):
+        if f.resolve() != RUNS.resolve() / head / f.name:
+            refuse(f"{f} is a link to {f.resolve()}")
+    meta = json.loads(meta_file.read_text())
+    ref = json.loads((RI / "arms/nycode/meta.json").read_text())
+    want = {"arm": "nycode", "tier": "pr", "git_sha": head, "errors": [], "not_verified": False, "overlay_sha": OVERLAY,
+            "model": ref["model"], "effort": ref["effort"]}  # fmt: skip
+    for k, v in want.items():
+        if type(meta.get(k)) is not type(v) or meta.get(k) != v:  # 0 == False
+            refuse(f"the round's {k} is {meta.get(k)!r}, not {v!r}")
+    print(f"round {runs} sha256 {sha16(runs)}: arm nycode, tier pr, head {head}, started {meta.get('started')}")
+    d = diffs(cp, cp.side(runs), cp.side(RI / "arms/nycode/runs.jsonl"))
+    return measured(f"direct {head[:12]} vs round (i) nycode", d), "direct"
+
+
+def parts(cp: Any, specs: list[str]) -> tuple[float, str]:
+    total = 0.0
+    for spec in specs:
+        bits = spec.split(":")
+        if bits[0] == "tokens" and len(bits) == 3:
+            n = float(bits[2])
+            if not math.isfinite(n) or n < 0:
+                refuse(f"{spec}: a given count must be finite and >= 0")
+            print(f"part {bits[1]}: adds {n:.1f} tokens (given, not measured)")
+            total += n
+        elif bits[0] in ("ab", "cut") and len(bits) in (4, 5):
+            rd, treat, ctrl = Path(bits[1]), bits[2], bits[3]
+            rd2 = Path(bits[4]) if len(bits) == 5 else rd
+            if treat == ctrl and rd.resolve() == rd2.resolve():
+                refuse(f"{spec}: treatment and control are the same arm of the same round")
+            a, b = cp.side(rd / "arms" / treat / "runs.jsonl"), cp.side(rd2 / "arms" / ctrl / "runs.jsonl")
+            mean = measured(f"{rd.name}:{treat}-{rd2.name}:{ctrl}", diffs(cp, a, b))
+            if (mean if bits[0] == "ab" else -mean) < 0:
+                refuse(f"{spec}: {mean:+.1f} has the wrong sign for {bits[0]}: (arms swapped, or the other kind of part)")
+            total += mean
+        else:
+            refuse(f"bad part {spec!r}")
+    return total, "parts pre-check, not binding"
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 2 or argv[0] not in ("direct", "parts") or (argv[0] == "direct" and len(argv) != 2):
+        raise SystemExit(__doc__)
+    cp = load_tool()
+    from bench.sota.stats_paired import prob_superior_strict
+
+    cp.check_pinned()
+    provenance(cp)
+    total, mode = direct(cp, argv[1]) if argv[0] == "direct" else parts(cp, argv[1:])
+    arm = cp.side(RI / "arms" / "nycode" / "runs.jsonl")
+    ref = cp.side(RI / "arms" / "pi-vanilla" / "runs.jsonl")
+    universe = sorted(ref.tasks - arm.infra - ref.infra)
+    am, rm = cp.medians(arm.by, universe), cp.medians(ref.by, universe)
+    base = [am[t] - rm[t] for t in universe if t in am and t in rm]
+    if len(base) < MIN_BASE:
+        refuse(f"round (i) base has {len(base)} tasks (minimum {MIN_BASE})")
+    p = prob_superior_strict([d + total for d in base], lower_is_better=True)
+    ok = total <= LIMIT and p >= P_FLOOR
+    print(f"sum {total:+.1f} tokens (budget {LIMIT:.0f}, exact cliff 176); round (i) tasks {len(base)}, max diff vs "
+          f"Pi {max(base):+.0f}; projected P(Nycode smaller) {p:.4f} (floor {P_FLOOR}, redundant)")
+    print(f"{'PASS' if ok else 'FAIL'} ({mode})")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Cycle 50, zero cost, exploratory: the chance of criterion (a) with k 10 after each A/B, by the simulation of cycle 49 (alloc-power.py). The gains are the registered ones
+(<hnX>-results/item-<hnX>.txt), at half and whole; internal part 0.80 (cycle 48). Decides nothing. Usage: power-now.py <sum of the TB gains, points> ..."""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+
+gains = [float(x) for x in sys.argv[1:]]
+sys.argv = ["x", "--sims", "2500"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).resolve().parents[1] / "cycle49/alloc-power.py")
+assert s and s.loader
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+d = ap.design(10, 10, 10, 10)
+for total in gains:
+    for share in (0.5, 1.0):
+        p = [ap.chance(ap.truth(t, total * share / 100), d, np.random.default_rng(7))[2] for t in ("jeffreys", "eb")]
+        print(f"gains {total:+.2f} counted x{share}: TB {p[0]:.2f} | {p[1]:.2f} -> (a) {np.mean(p) * 0.80:.2f}", flush=True)

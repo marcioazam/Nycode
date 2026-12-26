@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Cycle 31 (read-only, exploratory): which error signatures in tool results go with failed runs? Within each task that has both outcomes,
+the share of failed and of passed runs whose bash results hold the signature. A signature is the error line with numbers, paths, hex and
+quoted text blanked. Security-type tasks are left out. Prints the signatures with the largest lift over all tasks (Mantel-Haenszel style sum of
+observed minus expected failed runs), numbers and the blanked line only. Usage: error-lift.py <calls.jsonl> [--min 8]"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+
+OUT = ("feal-", "crack-", "filter-js", "vulnerab", "secret", "password", "sanitize", "extraction", "leak")
+LINE = re.compile(r"^[^\n]*(?:Error|Exception|error:|Warning|warning:|not found|No such|cannot|failed|FAILED|refused|denied|undefined|invalid|deprecated)[^\n]*$", re.M)
+MIN = int(sys.argv[sys.argv.index("--min") + 1]) if "--min" in sys.argv else 8
+
+
+def sig(s: str) -> str:
+    s = s.strip()[:220]
+    s = re.sub(r"'[^']*'|\"[^\"]*\"|`[^`]*`", "Q", s)
+    s = re.sub(r"(?:/[\w.\-+]+)+/?", "P", s)
+    s = re.sub(r"0x[0-9a-fA-F]+|\d+(?:\.\d+)?", "N", s)
+    return re.sub(r"\s+", " ", s)[:110]
+
+
+runs: dict[str, dict] = {}
+with open(sys.argv[1], encoding="utf-8") as f:
+    for line in f:
+        c = json.loads(line)
+        if any(x in c["task"] for x in OUT):
+            continue
+        r = runs.setdefault(c["r"], {"task": c["task"], "ok": bool(c["ok"]), "sigs": set()})
+        if str(c["name"]).lower() == "bash":
+            out = c.get("out") or ""
+            for m in LINE.findall(out if isinstance(out, str) else json.dumps(out))[:60]:
+                r["sigs"].add(sig(m))
+tasks = defaultdict(lambda: [0, 0])
+seen = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+for r in runs.values():
+    tasks[r["task"]][r["ok"]] += 1
+    for s in r["sigs"]:
+        seen[s][r["task"]][r["ok"]] += 1
+rows = []
+for s, by in seen.items():
+    o = e = n = 0.0
+    parts = []
+    for t, (bad, good) in by.items():
+        fail, ok = tasks[t]
+        if not fail or not ok:
+            continue
+        k = bad + good
+        o, e, n = o + bad, e + k * fail / (fail + ok), n + k
+        parts.append((t, bad, fail, good, ok))
+    if n >= MIN and o - e > 0:
+        rows.append((o - e, s, n, parts))
+rows.sort(key=lambda x: -x[0])
+print(f"{len(runs)} runs, {len(seen)} signatures; excess failed runs | runs with it | signature | tasks: failed with/failed, passed with/passed")
+for x, s, n, parts in rows[:45]:
+    parts.sort(key=lambda p: -p[1])
+    print(f"{x:5.1f} | {n:4.0f} | {s} | " + "; ".join(f"{t} {b}/{f}, {g}/{k}" for t, b, f, g, k in parts[:3]))

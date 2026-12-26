@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, exploratory, decides nothing by itself; read-only on stored data; written before any H-N1'
+A/B data): which trigger of the H-N1' reminder gives the TB part of criterion (a) the best chance in round (ii)?
+cost-stack.py shows that the US$/solved check against Pi stops passing near 1.15x to 1.2x the Nycode cost, so a trigger
+that reaches more failures but costs more can lower the chance of the whole.
+
+1. D2 screen by length of the turn (assistant messages before the reminder): passes per arm, what the reminder added.
+2. Round (i) Nycode TB by length: failures, cost, projected extra (r_sum x cost of the last step), extra per failure.
+3. Round (ii) TB part (power-design.py, imported unchanged) per trigger: each task's pass rate p becomes
+   p + (1 - p) * reach * fix - p * fired_on_passes * brk, and each run's cost gains r_sum x its last step when the
+   trigger fires on it. reach = share of the task's failed runs the trigger fires on (of all its runs when it has no
+   failure). fix = net share of the reached failures the reminder turns into passes (D2 face value 6/20 = 0.30; half of
+   it as the winner's-curse case). H-N6 at its best plausible case (install-windows-3.11 at 11/12) in every line.
+   --scales multiplies the whole Nycode cost (another adopted hypothesis, H-N8).
+Trigger names: Gn = at least n assistant messages; M&X = a change (edit/write tool or mutating shell command) later than
+the last passing recognised check; T1 = any tool call; Lxx = the last step cost at most xx% of the run.
+Usage: gate-choice.py <extensions dir> <d2> <round (i) TB> <round (i) int> <checkout> [--ks 8,16] [--scales 1.0]
+       [--fix 0.15,0.30] [--brk 0.0] [--sims 300] [--boot 500]"""
+
+import argparse
+import importlib.util
+import json
+import random
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parents[1]
+HN6_TASK, HN6_RATE = "install-windows-3.11", 11 / 12
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def reminder_extra(egs: Any, trial: Path) -> float | None:
+    """cost of the assistant messages after the reminder (None when it did not fire)"""
+    s, extra = egs._session(trial), None
+    for line in egs._lines(s) if s else []:
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if e.get("type") == "custom" and e.get("customType") == "verify-reminder":
+            extra = 0.0
+        elif extra is not None and e.get("type") == "message" and e["message"].get("role") == "assistant":
+            extra += float(((e["message"].get("usage") or {}).get("cost") or {}).get("total") or 0.0)
+    return extra
+
+
+def triggers(c: dict[str, bool], f: dict, cost: float) -> dict[str, bool]:
+    mx, n, t1 = c["M&X"], f["n"], c["T1"]
+    share = f["last_cost"] / cost if cost else 1.0
+    return {"none": False, "G6": t1 and n >= 6, "G6&M&X": mx and n >= 6, "G5&M&X": mx and n >= 5,
+            "G4&M&X": mx and n >= 4, "G3&M&X": mx and n >= 3, "M&X": mx, "T1": t1,
+            "L15&M&X": mx and share <= 0.15, "L20&M&X": mx and share <= 0.20}  # fmt: skip
+
+
+BINS = ((0, 3), (4, 5), (6, 9), (10, 10**6))
+
+
+def in_bin(n: int) -> int:
+    return next(i for i, (lo, hi) in enumerate(BINS) if lo <= n <= hi)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("ext")
+    ap.add_argument("d2", type=Path)
+    ap.add_argument("tb", type=Path)
+    ap.add_argument("int_dir", type=Path)
+    ap.add_argument("wt", type=Path)
+    ap.add_argument("--ks", default="8,16")
+    ap.add_argument("--scales", default="1.0")
+    ap.add_argument("--fix", default="0.15,0.30")
+    ap.add_argument("--brk", default="0.0")
+    ap.add_argument("--sims", type=int, default=300)
+    ap.add_argument("--boot", type=int, default=500)
+    a = ap.parse_args()
+    egs = load("egs", HERE / "evidence-gate-scan.py")
+    pd = load("pd", TOOLS / "research/cycle9/power-design.py")
+    pr2 = load("pr2", TOOLS / "power-round-ii.py")
+    sys.path.insert(0, str(a.wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired as sp
+
+    raw = egs.load(a.d2, a.tb, a.int_dir)
+    cmds = sorted({c for v in raw.values() for _, _, f, _ in v for _, c, _ in f["cmds"]})
+    flags = json.loads(subprocess.run(["node", str(HERE / "check-cmds.mjs"), a.ext], input=json.dumps(cmds),
+                                      capture_output=True, text=True, check=True).stdout)  # fmt: skip
+    chk, mut = (dict(zip(cmds, flags[k], strict=True)) for k in ("check", "mutating"))
+
+    print("D2 by assistant messages before the reminder (control: at the end): runs, passes, reminder extra")
+    extra_sum = last_sum = 0.0
+    rows: dict[str, dict[int, list]] = {k: defaultdict(list) for k in ("ctl", "rem")}
+    for arm in ("ctl", "rem"):
+        for _, ok, f, r in raw[arm]:
+            x = reminder_extra(egs, Path(r["trial_dir"])) if arm == "rem" else None
+            before = r["cost_usd"] - (x or 0.0)
+            rows[arm][in_bin(f["n"])].append((ok, x or 0.0, f["last_cost"], before))
+            if x is not None:
+                extra_sum, last_sum = extra_sum + x, last_sum + f["last_cost"]
+    r_sum = extra_sum / last_sum
+    for i, (lo, hi) in enumerate(BINS):
+        c, m = rows["ctl"][i], rows["rem"][i]
+        print(f"  n {lo}-{hi if hi < 10**6 else ''}: control {sum(v[0] for v in c)}/{len(c)}, reminder "
+              f"{sum(v[0] for v in m)}/{len(m)}, extra/before {sum(v[1] for v in m) / max(sum(v[3] for v in m), 1e-9):.3f}"
+              f", extra/last step {sum(v[1] for v in m) / max(sum(v[2] for v in m), 1e-9):.2f}")  # fmt: skip
+    print(f"  r_sum (all extra / all last steps) {r_sum:.2f}")
+
+    runs = [(t, ok, f, r, triggers(egs.conditions(f, chk, mut), f, r["cost_usd"])) for t, ok, f, r in raw["tb"]]
+    total = sum(x[3]["cost_usd"] for x in runs)
+    print(f"\nround (i) Nycode TB by length: runs, failures (reached by M&X), share of the cost, extra with M&X / total")
+    for i, (lo, hi) in enumerate(BINS):
+        b = [x for x in runs if in_bin(x[2]["n"]) == i]
+        ex = sum(r_sum * x[2]["last_cost"] for x in b if x[4]["M&X"]) / total
+        reached = sum(not x[1] and x[4]["M&X"] for x in b)
+        print(f"  n {lo}-{hi if hi < 10**6 else ''}: {len(b)}, {sum(not x[1] for x in b)} ({reached}), "
+              f"{sum(x[3]['cost_usd'] for x in b) / total:.3f}, {ex:.4f}"
+              + (f", per reached failure {ex / reached:.4f}" if reached else ""))  # fmt: skip
+
+    ria = load("ria", TOOLS / "round-i-analyze.py")
+    tb_raw = {arm: pr2.tally(ria.symmetric(ria.mark_terminal(arm, ria.rows_of(a.tb / "arms" / arm / "runs.jsonl"), None),
+                                           runners, stats), runners, stats) for arm in pr2.ARMS}  # fmt: skip
+    common = set.intersection(*(set(tb_raw[arm][0]) for arm in pr2.ARMS))
+    tb = {arm: (pr2.tb_profile({t: v for t, v in c.items() if t in common}), co) for arm, (c, co) in tb_raw.items()}
+    base = {**tb["nycode"][0], HN6_TASK: HN6_RATE}
+    by_task = defaultdict(list)
+    for x in runs:
+        by_task[x[0]].append(x)
+    assert {t: len(v) for t, v in by_task.items()} == {t: len(tb["nycode"][1][t]) for t in by_task}, "infra rows"
+    mean = lambda p: sum(p.values()) / len(p)  # noqa: E731
+    print(f"\nround (ii) TB part, sims {a.sims}, boot {a.boot}; round (i) mean {mean(tb['nycode'][0]):.4f}, with H-N6 "
+          f"{mean(base):.4f}")  # fmt: skip
+    print("trigger   fix  brk  | TB delta vs round (i), cost x | per k and cost scale: P(accuracy vs CC), "
+          "P(US$/solved vs Pi), P(TB part of (a))")  # fmt: skip
+    for g in runs[0][4]:
+        for fix in (float(v) for v in ("0" if g == "none" else a.fix).split(",")):
+            for brk in (float(v) for v in ("0" if g == "none" else a.brk).split(",")):
+                p, costs = {}, {}
+                for t, v in by_task.items():
+                    every = [x[4][g] for x in v]
+                    fails, passes = [x[4][g] for x in v if not x[1]] or every, [x[4][g] for x in v if x[1]] or every
+                    reach, hit = sum(fails) / len(fails), sum(passes) / len(passes)
+                    p[t] = base[t] + (1 - base[t]) * reach * fix - base[t] * hit * brk
+                    costs[t] = [x[3]["cost_usd"] + r_sum * x[2]["last_cost"] * x[4][g] for x in v]
+                ratio = sum(sum(c) for c in costs.values()) / total
+                cells = []
+                for k in (int(x) for x in a.ks.split(",")):
+                    for s in (float(x) for x in a.scales.split(",")):
+                        h = pd.tb_part(random.Random(20261219 + 100 + k), pr2, sp, p, costs,
+                                       {r: tb[r] for r in pr2.REFS}, s, k, a.sims, a.boot)  # fmt: skip
+                        cells.append(f"k{k} x{s:g}: {h['cc acc'] / a.sims:.2f} {h['pi cps'] / a.sims:.2f} "
+                                     f"{h['TB (a)'] / a.sims:.2f}")  # fmt: skip
+                print(f"{g:9} {fix:.2f} {brk:.3f} | {mean(p) - mean(tb['nycode'][0]):+.4f} {ratio:.3f} | "
+                      + " | ".join(cells), flush=True)  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

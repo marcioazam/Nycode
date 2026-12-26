@@ -1,0 +1,8 @@
+// Cycle 30 diagnostic only: takes the `strict` mark off the tools of every request, as H-N12 would.
+export default function (nycode: { on: (event: string, handler: (event: { payload: unknown }) => unknown) => void }): void {
+	nycode.on("before_provider_request", (event) => {
+		const payload = event.payload as { tools?: Array<{ strict?: boolean }> };
+		for (const tool of payload.tools ?? []) delete tool.strict;
+		return payload;
+	});
+}

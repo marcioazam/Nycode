@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Cycle 24, CPU experiment, second part: what OMP_WAIT_POLICY=passive costs when the quota leaves room for a real team.
+# Quota of 2 CPUs and OMP_NUM_THREADS=2, with and without passive, six passes in mirrored order, on the loop with many
+# short regions. Run it right after cpu-exp.sh (which gives the container every host CPU back). No model call, no token.
+set -euo pipefail
+NAME=g18-c24-exp
+docker update --cpus=2 "$NAME" >/dev/null
+echo "== $(date -Is) load $(cut -d' ' -f1-3 /proc/loadavg)"
+docker exec "$NAME" bash -c 'echo "cpu.max $(cat /sys/fs/cgroup/cpu.max); os.cpus $(node -p "os.cpus().length");
+  os.availableParallelism $(node -p "os.availableParallelism()")"' | tr -s ' \n' ' '
+echo
+for policy in default passive passive default default passive passive default default passive passive default; do
+  e=(OMP_NUM_THREADS=2)
+  [ "$policy" = default ] || e+=("OMP_WAIT_POLICY=$policy")
+  echo "$policy: $(docker exec "$NAME" env "${e[@]}" bash -c '/tmp/loop fine; /tmp/loop wide' | tr '\n' '|')"
+done
+docker update --cpus=1 "$NAME" >/dev/null
+echo "== $(date -Is) load $(cut -d' ' -f1-3 /proc/loadavg)"

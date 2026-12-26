@@ -1,0 +1,76 @@
+"""Cycle 27 (read-only, exploratory): lines that the harness itself writes in tool results, with the number of calls and runs
+and the within-task pass difference (runs of the same task with the line minus runs without it, weighted by the
+harmonic size of the two groups).
+Usage: harness-lines.py <calls.jsonl> [--src SUBSTR] [--min N]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--src", default="")
+ap.add_argument("--min", type=int, default=3)
+a = ap.parse_args()
+
+KINDS: list[tuple[str, re.Pattern[str]]] = [
+    ("exit code", re.compile(r"^Command exited with code \d+")),
+    ("killed by signal", re.compile(r"^Command (?:was )?(?:killed|terminated)")),
+    ("timed out", re.compile(r"^Command timed out after ")),
+    ("aborted", re.compile(r"^Command aborted")),
+    ("output cut", re.compile(r"^\[(?:Showing|Output|Full output|Truncated)|…CUT…")),
+    ("full output file", re.compile(r"Full output: ?/")),
+    ("guard", re.compile(r"^Bloqueado pelo guard|^The whole call was rejected before it ran")),
+    ("not read yet", re.compile(r"has not been read|must read|read it first|Read the file", re.I)),
+    ("old text", re.compile(r"Could not find|oldText|old text")),
+    ("validation", re.compile(r"Validation failed|Unknown parameter|must have required")),
+    ("note", re.compile(r"^\[note:")),
+    ("no output", re.compile(r"^\(no output\)$")),
+    ("image", re.compile(r"^\[image\]|^Read image file", re.I)),
+    ("tool missing", re.compile(r"^Tool .{1,60} not found")),
+]
+rows = [json.loads(x) for x in open(a.calls, encoding="utf-8")]
+runs: dict[int, tuple[str, bool]] = {}
+kinds: dict[str, set[int]] = defaultdict(set)
+calls: Counter[str] = Counter()
+sample: dict[str, Counter[str]] = defaultdict(Counter)
+for c in rows:
+    if a.src not in c["src"]:
+        continue
+    runs[c["r"]] = (c["task"], bool(c["ok"]))
+    out = c["out"] or ""
+    seen: set[str] = set()
+    for line in out.split("\n"):
+        for kind, rx in KINDS:
+            if kind not in seen and rx.search(line[:400]):
+                seen.add(kind)
+                kinds[kind].add(c["r"])
+                calls[kind] += 1
+                sample[kind][re.sub(r"\d+", "N", line)[:120]] += 1
+    if c["pending"]:
+        kinds["pending call"].add(c["r"])
+        calls["pending call"] += 1
+
+
+def within(hit: set[int]) -> tuple[float, float]:
+    per: dict[str, list[list[int]]] = defaultdict(lambda: [[], []])
+    for r, (task, ok) in runs.items():
+        per[task][0 if r in hit else 1].append(int(ok))
+    num = den = 0.0
+    for w, wo in per.values():
+        if w and wo:
+            k = len(w) * len(wo) / (len(w) + len(wo))
+            num += k * (sum(w) / len(w) - sum(wo) / len(wo))
+            den += k
+    return (num / den if den else float("nan")), den
+
+
+print(len(runs), "runs")
+for kind, n in calls.most_common():
+    if len(kinds[kind]) < a.min:
+        continue
+    d, w = within(kinds[kind])
+    print(f"{kind:18} calls {n:6d} runs {len(kinds[kind]):5d}  within-task pass diff {d:+.3f} (weight {w:.0f})")
+    for s, k in sample[kind].most_common(4):
+        print(f"      {k:6d}  {s}")

@@ -1,0 +1,15 @@
+messages before the first answer, P pass F fail; control | reminder
+  chess-best-move              3F 3F 3F 3F          | 3F 3F 3F 4F
+  configure-git-webserver      5P 6P 7F 7F          | 6F 6P 6P 7F
+  custom-memory-heap-crash     7P 8P 9P 9P          | 6P 6P 7P 7P
+  dna-insert                   6F 7F 7F 8F          | 7F 7F 8F 14F
+  large-scale-text-editing     3F 3F 3P 3P          | 3P 3P 3P 5P
+  largest-eigenval             5P 5P 6P 10P         | 5P 6P 8P 10P
+  overfull-hbox                10P 11P 15P 15P      | 7P 11P 11P 12P
+  polyglot-c-py                3P 3P 3P 3P          | 3P 3P 3P 3P
+  query-optimize               3P 3P 3P 5F          | 3P 3P 3P 3P
+  raman-fitting                8F 9F 14F 19F        | 10P 10P 12F 14F
+  video-processing             5F 5P 6F 6F          | 5F 5P 7F 8P
+0-5 messages: control 13/21, reminder 14/19
+6-7 messages: control 3/10, reminder 8/13
+8-98 messages: control 8/13, reminder 8/12

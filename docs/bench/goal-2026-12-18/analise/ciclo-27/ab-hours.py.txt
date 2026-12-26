@@ -1,0 +1,61 @@
+"""Hours of each A/B with the wave barrier: every wave runs one repetition of all tasks in both arms on `jobs` workers, in random order,
+and the next wave starts when the last trial ends. Durations drawn from the whole trials (setup + agent + verifier) of the stored
+Nycode runs in gated rounds; the trials running while the host slept (round (i), 2026-12-19 02:42 to 08:18) are left out. Usage: ab-hours.py [<suite.json>:<k>:<jobs> ...]   (default: the A/Bs of the goal's cycles 8 to 27)"""
+
+import json
+import random
+import statistics as st
+import sys
+from datetime import datetime
+from pathlib import Path
+
+B = Path.home() / ".local/state/bench"
+T18 = B / "goal18-tools"
+ROUNDS = ["g18-round-i-tb21-7423f7fe2fa2", "g18-diag-d2-54e547d8fe6b", "g18-ab-hn6-b9a828046edb"]
+
+
+def ts(x: str) -> float:
+    return datetime.fromisoformat(x.replace("Z", "+00:00")).timestamp()
+
+
+SLEEP = ts("2026-12-19T02:42:00-03:00"), ts("2026-12-19T08:18:00-03:00")
+dur: dict[str, list[float]] = {}
+for r in ROUNDS:
+    for f in (B / r).glob("arms/nycode*/harbor/*/*/result.json"):
+        d = json.loads(f.read_text())
+        if "task_name" in d and d.get("started_at") and d.get("finished_at") and not (ts(d["started_at"]) < SLEEP[1] and ts(d["finished_at"]) > SLEEP[0]):
+            dur.setdefault(str(d["task_name"]).split("/")[-1], []).append(ts(d["finished_at"]) - ts(d["started_at"]))
+
+
+def suite(n: int) -> list[str]:
+    return [(t if isinstance(t, str) else t["task_id"]).split("/")[-1] for t in json.loads((T18 / f"ab-hn{n}-suite.json").read_text())["tasks"]]
+
+
+HN8B = ("chess-best-move configure-git-webserver custom-memory-heap-crash dna-insert large-scale-text-editing largest-eigenval overfull-hbox "
+        "polyglot-c-py query-optimize raman-fitting video-processing").split()  # fmt: skip
+
+
+def wave(rng: random.Random, tasks: list[str], jobs: int) -> float:
+    q = [rng.choice(dur[t]) for t in tasks for _ in range(2)]
+    rng.shuffle(q)
+    free = [0.0] * jobs
+    for x in q:
+        i = free.index(min(free))
+        free[i] += x
+    return max(free)
+
+
+CASES = [("H-N8 B", HN8B, 8, 4), ("H-N9", suite(9), 10, 6), ("H-N10", suite(10), 20, 6), ("H-N11", suite(11), 20, 6)]
+if sys.argv[1:]:
+    CASES = []
+    for arg in sys.argv[1:]:
+        path, k, jobs = arg.rsplit(":", 2)
+        names = [t.split("/")[-1] for t in json.loads(Path(path).read_text())["tasks"]]
+        CASES.append((Path(path).stem, names, int(k), int(jobs)))
+rng = random.Random(1)
+for name, tasks, k, jobs in CASES:
+    tot = sorted((sum(wave(rng, tasks, jobs) for _ in range(k)) + 6 * k) / 3600 for _ in range(400))
+    work = 2 * k * sum(st.fmean(dur[t]) for t in tasks) / jobs / 3600
+    print(f"{name:7s} trials {2 * k * len(tasks):4d} jobs {jobs}: work/jobs {work:.2f} h; with the barrier mean {st.fmean(tot):.2f} h, P10-P90 {tot[40]:.2f}-{tot[360]:.2f}")
+    top = sorted(tasks, key=lambda t: -st.fmean(dur[t]))[:3]
+    print("        longest:", ", ".join(f"{t} {st.fmean(dur[t]):.0f} s (n {len(dur[t])}, max {max(dur[t]):.0f})" for t in top))

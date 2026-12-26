@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Cycle 32 (read-only): foreground bash calls of the stored Nycode TB 2.1 runs that the model wrapped in the shell's `timeout N` with N over 120
+s and that ran 120 s or more. How they ended (by themselves, cut by their own `timeout`, still running when the run was cut), by task, and the
+pass rate of make-doom-for-mips by arm of the goal 11 rounds (the arms `*bashbg*` had Claude Code's policy: 120 s, then background).
+Security-type tasks are counted, never listed. Usage: long-wait.py <calls.jsonl>"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+
+SEC = ("feal", "crack", "filter-js", "vulnerab", "secret", "password", "sanitize", "extraction", "leak")
+WRAP = re.compile(r"(?:^|[\s;&|(])timeout\s+(?:-\S+\s+(?:\d+\s+)?)*(\d+)(m?)\s")
+runs: dict[str, dict] = {}
+kinds = defaultdict(Counter)
+wasted = defaultdict(float)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    r = runs.setdefault(c["r"], {"task": c["task"], "ok": bool(c["ok"]), "end": c["end"], "src": c["src"], "kinds": set()})
+    if str(c["name"]).lower() != "bash":
+        continue
+    cmd = str((c.get("args") or {}).get("command") or "")
+    limits = [int(n) * (60 if m else 1) for n, m in WRAP.findall(cmd)]
+    if not limits or max(limits) <= 120:
+        continue
+    secs = (c.get("ms") or 0) / 1000
+    if c.get("pending"):
+        kind = "still running at the end"
+    elif secs >= 120:
+        kind = "cut by its own timeout" if secs >= max(limits) - 3 else "ended by itself after 120 s"
+    else:
+        continue
+    kinds[c["task"]][kind] += 1
+    r["kinds"].add(kind)
+    wasted[kind] += max(0.0, secs - 120)
+total = Counter()
+for k in kinds.values():
+    total.update(k)
+print(f"{len(runs)} runs; calls wrapped in `timeout N`, N > 120, that ran 120 s or more: {dict(total)}; seconds beyond 120: { {k: round(v) for k, v in wasted.items()} }")
+for kind in ("still running at the end", "cut by its own timeout", "ended by itself after 120 s"):
+    rs = [r for r in runs.values() if kind in r["kinds"]]
+    print(f"  runs with `{kind}`: {len(rs)}, passes {sum(r['ok'] for r in rs)}")
+for t, k in sorted(kinds.items(), key=lambda x: -sum(x[1].values()))[:22]:
+    if not any(s in t for s in SEC):
+        n = sum(r["task"] == t for r in runs.values())
+        print(f"  {t:34} {dict(k)}  (runs {n}, passes {sum(r['ok'] for r in runs.values() if r['task'] == t)})")
+print("make-doom-for-mips by source arm:")
+by = defaultdict(list)
+for r in runs.values():
+    if r["task"] == "make-doom-for-mips":
+        by[r["src"]].append(r["ok"])
+for s, v in sorted(by.items()):
+    print(f"  {s:60} {sum(v)}/{len(v)}")

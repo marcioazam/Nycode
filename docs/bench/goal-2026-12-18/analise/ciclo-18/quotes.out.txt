@@ -1,0 +1,37 @@
+[
+ {
+  "id": "oppi-tools",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-21T21:22:41Z",
+  "sha256": "3bf4e8d3a87b26f5ebb334a2818a8dc18ca5d0d2e840093217018843dda208b7"
+ },
+ {
+  "id": "oppi-not-heldout",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-21T21:22:41Z",
+  "sha256": "3bf4e8d3a87b26f5ebb334a2818a8dc18ca5d0d2e840093217018843dda208b7"
+ },
+ {
+  "id": "harnesstax-mirror-compaction",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-21T21:22:42Z",
+  "sha256": "b395a73cc99a257d4e9e4a73a8bd2604e02a4749c02f88aa6c0ecd49fb465c9f"
+ },
+ {
+  "id": "harnesstax-heading",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-21T21:22:42Z",
+  "sha256": "368f1901c0e8285af584d03a9b68ef68e87a118f79e09073d919df9cae217961"
+ },
+ {
+  "id": "nemo-budget",
+  "status": "verified",
+  "reason": "quote found",
+  "fetched_at": "2026-12-21T21:22:42Z",
+  "sha256": "8a9e30ba43804e7959740cad1abcb3f07a92ee94dc25aa297768764aa0be9197"
+ }
+]

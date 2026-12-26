@@ -1,0 +1,34 @@
+"""H-N10 reach: the first bash command of each stored custom-memory-heap-crash run that runs ./release (deduplicated).
+Usage: first-release.py <out.json>"""
+import json, sys
+from collections import Counter
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+rows = [json.loads(x) for x in open("/tmp/goal18/c26/tokens.jsonl")]
+out = []
+for r in rows:
+    if r["task"] != "custom-memory-heap-crash":
+        continue
+    prior = []
+    for m in messages(Path(r["trial"])):
+        content = m.get("content")
+        if m.get("role") != "assistant" or isinstance(content, str):
+            continue
+        for b in content or []:
+            if b.get("type") == "toolCall" and b.get("name") == "bash":
+                c = b["arguments"].get("command", "")
+                if "./release" in c:
+                    break
+                prior.append(c)
+        else:
+            continue
+        break
+    else:
+        c = None
+    out.append({"trial": r["trial"], "ok": r["ok"], "prior": prior, "cmd": c})
+json.dump(out, open(sys.argv[1], "w"), indent=1)
+n = Counter(x["cmd"] for x in out)
+print(len(out), "runs,", len(n), "distinct first commands, prior calls:", Counter(len(x["prior"]) for x in out))
+for c, k in n.most_common():
+    print("-----", k); print(c)

@@ -1,0 +1,12 @@
+statement h8 #2: reward=0.875 turns=3 cost=0.0156 wall=15.7 stop=end_turn err=None
+lift h8 #2: reward=0.625 turns=5 cost=0.026 wall=22.3 stop=end_turn err=None
+slowest #2: under 4 GB available, not run
+plate h8 #2: reward=0.75 turns=4 cost=0.0175 wall=14.2 stop=end_turn err=None
+strip h8 #2: reward=0.875 turns=8 cost=0.0499 wall=43.1 stop=end_turn err=None
+task                                                    h8
+lift                          0/3   US$ 0.0274  5.0m   20s
+plate                         0/3   US$ 0.0180  4.0m   12s
+slowest                       2/2   US$ 0.0171  3.0m   14s
+statement                     2/3   US$ 0.0159  3.3m   14s
+strip                         2/3   US$ 0.0432  6.3m   31s
+h8: 6/14, US$ 0.35 (0.0248 a run), errors 0

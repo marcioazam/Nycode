@@ -1218,6 +1218,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Rollback: `NYCODE_HEADLESS_PARITY=0` ou `harness.headless.parity: false`, ou reverter o PR. Testes:
   `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `read-parity.test.ts`, `index.test.ts` (H16) e
   `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25). Spec: `specs/0002-headless-lean.md`, item 10.
+- Substituída em parte pela ADR-0072: a frase da conferência voltou em 2026-12-23.
 
 ## ADR-0057: o braço `nycode` do Harbor usa o `HOME` do contêiner, como os braços de referência (2026-12-18, aceita)
 
@@ -1336,3 +1337,304 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Testes: `bench/tests/test_stats.py`, `bench/tests/parity/test_parity.py`, `bench/tests/classify/test_adaptive.py`,
   `bench/tests/classify/test_prhistory.py`, `bench/dimensions/test_rule.py`. Rollback: voltar as três constantes
   para 1,10 e reverter os testes e o texto.
+
+## ADR-0061: o -p de topo pede uma conferência dos requisitos antes da resposta final (2026-12-23, aceita)
+
+- Contexto: execuções do Terminal-Bench terminam com 90% ou mais do orçamento de tempo sobrando e a maioria das
+  falhas vem com ressalva ("não testei"). Na triagem D2 (11 tarefas difíceis, k = 4, commit `54e547d8fe`) uma
+  mensagem antes da resposta final subiu o acerto de 0,545 para 0,682 (+13,6 pp, P 0,99) a custo por execução 1,42×
+  e US$/acerto 1,13×. Ela caiu só pelo custo, pela regra antiga; a ADR-0060 trocou a regra
+  ([pesquisa](research/2026-12-18-lembrete-verificacao-headless.md)).
+- Opções: (a) manter desligada; (b) ligar por padrão com braço de controle e um A/B novo pré-registrado; (c) ligar
+  sem A/B pela leitura da D2.
+- Decisão: (b). `harness.verifyReminder` (env `NYCODE_VERIFY_REMINDER`, que vence o arquivo) com padrão `true`: no `-p`
+  de topo (sem UI, fora de subagente), na primeira vez que um turno com chamada de ferramenta terminaria depois de pelo
+  menos 8 chamadas ao modelo (`VERIFY_REMINDER_MIN_CALLS`, interna: o `bench-pr` reprova razão de turnos por tarefa
+  acima de 1,25 e as tarefas internas da rodada (i) terminam em 2 a 4 chamadas; na D2 as execuções que ainda recebem o
+  lembrete guardam cerca de metade do ganho; a conferência custa quase o mesmo tempo em qualquer tamanho, e abaixo de 8
+  gasta a margem de parede do goal), uma mensagem pede reler a tarefa e conferir cada requisito rodando o que foi feito,
+  e então responder. A mensagem deixa o modelo responder só `OK` quando a resposta anterior continua valendo, e o
+  harness entrega a última resposta final do turno sem mudança (`keptAnswer`): na triagem o modelo sempre conferia e
+  depois reescrevia a resposta inteira, 366 tokens na mediana, 23,5% do custo do lembrete. Uma vez por turno; não depois
+  de um bloqueio do `completion-gate` no mesmo turno, não no modo plano, não depois de erro ou aborto. A mensagem lista
+  também os caminhos absolutos que o pedido ou os comandos citaram, que não existiam antes da primeira citação e que
+  existem agora (`completion-gate/created-paths.ts`, H-N18), e pede para apagar, pelo nome, os que só a conferência
+  usou: a sobra dos próprios testes quebra o primeiro uso, e o modelo sozinho não distingue a sobra do que já estava lá.
+  O Nycode não apaga nada. E pede para dar ao resultado a entrada como a tarefa a tem, sem os passos que só os scripts
+  da execução fazem: em `train-fasttext` a conferência passava pelo texto já limpo, e o que se entregava não. O braço de
+  controle é `nycode-verify-reminder-off`, que desliga também a volta da vez da ADR-0069: o A/B mede as duas juntas,
+  porque em `make-doom-for-mips` nenhuma resolve sozinha ([pesquisa](research/2026-12-22-espera-que-nao-acaba.md)).
+  Adotada pela regra da ADR-0060 no A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn1b-ab-prereg.md`,
+  com os dados; [registro](bench/goal-2026-12-18.md)): as seis tarefas medidas 23 contra 18 de 60, com IC90 da diferença
+  de -0,03 a 0,20: `make-doom-for-mips` 9 contra 0 de 10, `train-fasttext` 8 contra 4, as outras quatro 6 contra 14 de
+  40; guarda 71 contra 69 de 76; internas 144 contra 144 de 150; US$/acerto 1,018 no TB e 1,005 nas internas. O ganho
+  vem das duas tarefas que entraram depois de resultado do emulador, e o A/B não separa o lembrete da vez que volta. Os
+  dados da D2, vistos antes da emenda, não contam.
+- Consequências: de uma a duas chamadas a mais ao modelo por turno longo que usou ferramenta; custo projetado sem o
+  corte por tamanho: 1,17 a 1,22× no TB e 1,24 a 1,32× nas internas. O texto pode levar o modelo a refazer ou desfazer
+  trabalho pronto; o texto proíbe desfazer o resultado, e o A/B mede acerto e honestidade. A lista só tem caminhos
+  citados e novos: um arquivo que já existia nunca entra (nem um link sem alvo, nem o que o Nycode não pôde olhar), e
+  cada pedido do mesmo processo começa uma lista. Entram dois casos que só o texto protege: o que outro programa criar
+  depois de a execução citar o caminho, e o que a própria execução apagou sem citar (`make clean`) e refez. Nos casos
+  feitos para isso (emulador) nenhuma de 260 execuções perdeu um arquivo; em 102 delas a lista tinha a própria entrega.
+  Sessões com UI e subagentes não mudam; o aviso de fim de turno do `todo` não soma um segundo empurrão no mesmo turno.
+  Testes: `test/extensions/completion-gate/index.test.ts`, `reminder-text.test.ts` na mesma pasta,
+  `test/extensions/completion-gate/created-paths.test.ts`, `test/suite/extensions/headless-created-paths.test.ts`,
+  `test/extensions/todo/turn-check.test.ts` e `test/core/settings/settings-keys.test.ts`.
+- Reverter: `harness.verifyReminder: false` ou `NYCODE_VERIFY_REMINDER=0`; para tirar o item, apagar `VERIFY_REMINDER`,
+  `shouldRemindToVerify`, `keptAnswer`, `isOkReply`, `reminderText`, o ramo do `agent_before_settle` e o tratador de
+  `message_end` em `completion-gate/index.ts`, `created-paths.ts`, a chave e o braço.
+
+## ADR-0062: o -p de topo pede um teste de regressão novo ao consertar um bug (2026-12-23, aceita)
+
+- Contexto: na rodada (i) da meta de 2026-12-18, a tarefa interna `beh-short-contract` reprovou 0 de 3 nos três
+  agentes medidos, sempre no mesmo teste oculto (`test_regression_test_catches_the_bug`): o agente conserta o código e
+  não deixa um teste novo que falhe com o código antigo. O contrato de trabalho do `-p` não tem regra para isso. Nas
+  triagens de 2026-12-18 a terceira redação (v3) levou a tarefa de 0/3 a 3/3, com US$/acerto 1,00 a 1,08× e custo por
+  execução 1,17 a 1,41× (#653, fechado pela regra de custo antiga; a ADR-0060 trocou a regra).
+- Opções: (a) manter sem regra; (b) a chave desligada por padrão, como no #653; (c) a v3, sem mudar o texto, ligada
+  por padrão, com braço de controle e um A/B novo pré-registrado.
+- Decisão: (c). Item 14 da spec 0002: `harness.headless.regressionTest` (env `NYCODE_HEADLESS_REGRESSION_TEST`, que
+  vence o arquivo), padrão `true`; no `-p` de topo (sem UI, fora de subagente e de fork snapshot, API Anthropic) a linha
+  v3 entra uma vez no contrato de trabalho, com ou sem o piso e a paridade. O braço de controle é
+  `nycode-regression-off`. Adotada pela regra da ADR-0060 no A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn3r-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)):
+  `beh-short-contract` 10 de 10 contra 0 de 10, as outras 49 tarefas internas 144 contra 143 de 147, US$/acerto interno
+  1,038 (IC90 1,020 a 1,055) e Terminal-Bench 2.1 101 contra 98 de 136, sem sinal. É uma tarefa de 50, e a redação foi
+  ajustada nela. As internas do A/B rodaram com servidores MCP declarados nos dois braços, contra o pré-registro. Depois
+  do A/B, em 2026-12-23, a linha passou a entrar só onde o Nycode vê um arquivo de teste no projeto (`testFilesOf`,
+  pelos nomes): a condição "in a project that has its own tests", dita só em palavras, não segurou o modelo, que deixou
+  um arquivo de teste que ninguém pediu em 21 de 24 execuções das tarefas de plano, em projetos sem teste nenhum (0 de
+  24 no controle). Nesses projetos o pedido volta a ser o do controle, byte a byte. O A/B recontado assim guarda o ganho
+  (10 de 10 contra 0 de 10 na tarefa-alvo), e o custo por execução interno vai de 1,060 para 1,042 vez o do controle.
+- Consequências: uma linha a mais no prefixo em cache do `-p` de topo num projeto com testes, e uma varredura de nomes
+  de arquivo (até 10.000 entradas) no primeiro pedido. O modelo também escreve testes em tarefas de implementação
+  (triagens: turnos 1,00 a 1,50×). Teste escrito dentro do arquivo de código, comum em Rust, não é visto, e aí a linha
+  não entra. Sessões com UI e subagentes não mudam. Testes: `test/extensions/headless-lean/parity.test.ts`,
+  `test/extensions/headless-lean/index.test.ts`, `test/extensions/_shared/project/test-files.test.ts`,
+  `test/core/settings/settings-keys.test.ts` e `test/e2e/modes/print-parity.e2e.test.ts`.
+- Reverter: `harness.headless.regressionTest: false` ou `NYCODE_HEADLESS_REGRESSION_TEST=0`; para tirar o item, apagar
+  `REGRESSION_TEST_RULE`, o seu uso em `index.ts`, `test-files.ts`, a chave e o braço.
+
+## ADR-0064: a queda escondida por um pipe aparece no resultado do `bash` (2026-12-23, aceita)
+
+- Contexto: o status de um pipeline é o do último comando, e o Bash não imprime nada quando outro comando dele morre por
+  um sinal: `./app | tail -5` mostra as últimas linhas e sai com 0 depois de uma falha de segmentação. Nas 46 execuções
+  guardadas do Nycode em `custom-memory-heap-crash` (Terminal-Bench 2.1) o primeiro teste do programa foi assim. Quando
+  um comando seguinte mostrou a queda, 20 de 20 passaram; quando nenhum mostrou, 1 de 26
+  ([pesquisa](research/2026-12-22-queda-escondida-por-pipe.md)). A causa já tinha sido vista em 2026-12-09 e deixada de
+  lado, com 2 execuções de dados e o custo da armadilha por medir.
+- Opções: (a) manter; (b) `set -o pipefail` em todo comando; (c) uma armadilha `EXIT` que lê o `PIPESTATUS` do último
+  pipeline; (d) armadilhas `EXIT` e `DEBUG`, que leem o de cada pipeline; (e) o código da (d) num arquivo apontado por
+  `BASH_ENV`; (f) uma frase no prompt.
+- Decisão: (d). `withPipeCrashNote` (`src/process/pipe-crash.ts`) põe `eval "$NYCODE_BASH_PRELUDE";` na frente de um
+  comando do `bash` que tem um `|`, e o corpo vai numa variável de ambiente que some na primeira linha. Se um comando
+  que não é o último morreu por um sinal de falha, sai uma linha no stderr, uma vez por chamada: `[pipeline: command 1
+  of 2 was killed by SIGSEGV (status 139); reported once per call]`. O status, o `$?`, o `PIPESTATUS` e os números de
+  linha não mudam; como o Bash só devolve o `PIPESTATUS` depois de uma armadilha a partir da versão 4.2, as mais antigas
+  recebem só a `EXIT`. A (b) troca o status de `| head` para 141 (ADR-0016) e não diz qual comando caiu. A (c) alcança 8
+  das 46 execuções, porque quase todas seguem com `; echo $?` ou outro comando; a (d) alcança todas. A (e) põe mais um
+  arquivo no pacote e no sandbox. A (f) gasta tokens em toda sessão. `SIGPIPE`, `SIGINT` e `SIGTERM` são fins normais
+  num pipeline e ficam de fora, e também o 124 do `timeout`, sem diferença clara de acerto nas execuções guardadas. O
+  braço de controle é `nycode-pipe-crash-off`. Adotada pela regra da ADR-0060 no A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn10-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)):
+  `custom-memory-heap-crash` 20 de 20 contra 13 de 20, 98 contra 98 de 100 nas cinco tarefas de guarda e US$/acerto
+  0,994. É uma tarefa de 81.
+- Consequências: nenhum token a mais no pedido; menos de 0,5 ms numa chamada curta com pipe, ~35 ms num laço de 100 mil
+  comandos internos e ~0,05 ms por comando externo (5.000 pipelines: de 5,6 para 5,9 s de CPU). A armadilha `DEBUG` sai
+  depois de 5.000 comandos, e daí em diante só o último pipeline é lido. Ficam sem nota: pipelines dentro de funções, `(
+  )`, `$( )` e comandos em segundo plano, um `eval 'a | b'` que não é o último comando, a ferramenta `run`, comandos no
+  sandbox de `sandbox.enabled`, outros shells, o Windows nativo e comandos com `set -x`, `set -v` ou armadilha `DEBUG`
+  própria; no Bash anterior ao 4.2 (o `/bin/bash` do macOS é 3.2), todo pipeline que não é o último da chamada. Efeitos
+  conhecidos: o `$_` lido logo depois da nota muda; um erro de sintaxe na primeira linha mostra o prefixo; um programa
+  que devolve por conta própria um desses status (132 a 139, 152, 153 ou 159) também recebe a nota. Testes:
+  `test/core/tools/shell/pipeline/pipe-crash.test.ts` e o T76 de `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_BASH_PIPE_CRASH=0`; para tirar o item, apagar `src/process/pipe-crash.ts` e o seu uso em `bash.ts`,
+  a variável e o braço.
+
+## ADR-0067: argumento obrigatório ausente em Python ganha uma nota no resultado do `bash` (2026-12-23, aceita)
+
+- Contexto: quando uma biblioteca recusa uma chamada por falta de um argumento obrigatório, o modelo costuma pôr um
+  valor de enfeite, a chamada passa e o resultado sai errado sem erro. Em `mteb-retrieve` (Terminal-Bench 2.1) isso
+  aconteceu nas 42 execuções guardadas do Nycode, com 0 acertos
+  ([pesquisa](research/2026-12-22-argumento-obrigatorio-ausente.md)).
+- Opções: (a) manter; (b) uma regra no prompt; (c) uma nota no resultado do `bash` quando o erro aparece; (d) recusar a
+  próxima chamada até o modelo ler a documentação.
+- Decisão: (c). `withMissingArgumentNote` (`src/core/agent-session/tools/missing-argument-note.ts`) procura, no começo
+  de uma linha do resultado, `TypeError: … missing N required … argument(s): …` e põe no fim um bloco que manda ler o
+  que o argumento e os vizinhos fazem, preencher os que descrevem a entrada e usar o ajuste que a biblioteca tem para
+  ela. A (b), com as mesmas duas ideias, também resolve (9 de 10 execuções da tarefa; uma primeira redação, sem a
+  segunda ideia, 0 de 10), mas soma ~70 tokens a todo pedido para um erro raro (42 das 3.578 execuções guardadas), e a
+  nota não soma nenhum. A (d) trava quem já sabe o valor. A nota fica de fora de chamadas feitas por outra ferramenta,
+  cujo script lê o texto, e dos erros em `lambda`, em função dentro de outra e em `self`, que são do código do próprio
+  agente. O braço de controle é `nycode-arg-note-off`. Adotada pela regra da ADR-0060 no A/B pré-registrado (texto em
+  `docs/bench/goal-2026-12-18/prereg/hn13-ab-prereg.md`, com os dados; [registro](bench/goal-2026-12-18.md)):
+  `mteb-retrieve` 19 de 20 contra 0 de 20 e US$/acerto 0,988. É uma tarefa de 81.
+- Consequências: nenhum token a mais no pedido; ~110 tokens quando o erro aparece. Só o Python é coberto, e só esse
+  erro: uma chamada com o argumento errado, sem erro, continua sem aviso. Fora do Terminal-Bench, em 11 casos escritos
+  para o teste, ela ajudou em 1, não mudou os outros 5 em que podia ajudar e não atrapalhou nos 5 em que podia. Testes:
+  `test/core/agent-session/tools/missing-argument-note.test.ts`, `tool-call-hooks.test.ts` e o T81 de
+  `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_BASH_ARG_NOTE=0`; para tirar o item, apagar `missing-argument-note.ts` e o seu uso em
+  `tool-call-hooks.ts`, a variável e o braço.
+
+## ADR-0068: um processo deixado com caminho relativo traz um lembrete depois do resultado (2026-12-23, aceita)
+
+- Contexto: o pedido escreve um arquivo por caminho absoluto e o modelo o passa, por caminho relativo, a um processo que
+  fica rodando; quem olha o processo não sabe de que arquivo se trata. Em `install-windows-3.11` (Terminal-Bench 2.1)
+  isso aconteceu em 34 de 42 execuções guardadas, com 4 acertos; com o caminho inteiro, 5 de 8. Uma frase na descrição
+  da ferramenta (H-N6) foi medida e reprovada. Sondas em 40 estados guardados mostraram que o canal decide: o mesmo
+  aviso é seguido em 5 de 40 no resultado da ferramenta e em 40 de 40 numa mensagem do usuário depois dele (34 de 40 com
+  o texto final, que também diz quando não reiniciar), como a documentação do provedor recomenda
+  ([pesquisa](research/2026-12-22-canal-dos-avisos.md)).
+- Opções: (a) manter; (b) a frase na descrição da ferramenta; (c) o aviso no resultado; (d) um lembrete depois do
+  resultado; (e) trocar o caminho no comando antes de executar; (f) uma linha no prompt de sistema.
+- Decisão: (d), item 17 da spec 0002 (`src/extensions/headless-lean/processes/left-running.ts`), só no `-p` de topo e no
+  Linux. A (e) muda o que o modelo pediu e erra com aspas e variáveis do shell. A (f) também muda a decisão ("Start a
+  program that you leave running with full paths, as the request writes them.": 40 de 40 sondas, contra 6 de 40) e é
+  mais simples de manter; perde por somar ~20 tokens a todo pedido, numa folga de 165 que outras hipóteses disputam, e
+  por agir em toda execução, o que pede medir também as outras tarefas. É a troca a fazer depois, se sobrar prefixo. O
+  texto pede para reiniciar com o caminho do pedido, a não ser que isso perca ou repita trabalho, e leva só o número do
+  processo e o caminho do pedido: naquele canal um texto de fora da conversa ganharia autoridade de instrução. O script
+  de um interpretador não conta. O braço de controle é `nycode-left-running-off`. Adotada pela regra da ADR-0060 no A/B
+  pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn15-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `install-windows-3.11` 10 de 12 contra 0 de 12; US$/acerto 0,983 no agregado. É
+  uma tarefa de 81, sem tarefa de guarda no A/B: o lembrete quase não aparece fora dela.
+- Consequências: nenhum token a mais no pedido; uma mensagem a mais quando o lembrete aparece (nas execuções guardadas
+  do Terminal-Bench, quase só nessa tarefa). Em três casos escritos para achar dano (estado em memória, trabalho que
+  roda uma vez só, script do usuário) as 24 execuções com o lembrete passaram. O ganho só foi visto numa tarefa. Fica a
+  regra para outros avisos do harness: no resultado da ferramenta, fatos; uma ação que o modelo não pediu, num lembrete
+  depois dele. Testes: `test/extensions/headless-lean/left-running.test.ts`,
+  `test/suite/extensions/headless-left-running.test.ts`, `test/core/settings/settings-keys.test.ts` e o T82 de
+  `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_HEADLESS_LEFT_RUNNING=0` ou `harness.headless.leftRunning: false`; para tirar o item, apagar
+  `left-running.ts`, o uso em `index.ts`, a chave e o braço.
+
+## ADR-0069: no `-p`, a espera que o modelo limitou acima de 120 s devolve a vez em 120 s (2026-12-23, aceita)
+
+- Contexto: o modelo limita um programa que pode não acabar (`timeout 590 node vm.js`) e espera o limite inteiro em
+  primeiro plano. Em 26 de 42 execuções guardadas de `make-doom-for-mips` o prazo da tarefa acabou nessa espera
+  ([pesquisa](research/2026-12-22-espera-que-nao-acaba.md)). No Claude Code a ferramenta devolve a vez em 120 s por
+  padrão. Numa sessão com UI o Nycode já faz isso (ADR-0044); no `-p` o comando para no timeout.
+- Opções: (a) manter; (b) 120 s para todo comando, como o Claude Code: medido antes, −3,1 pp (H9), porque corta
+  compilações que o modelo queria esperar; (c) parar o programa aos 120 s; (d) deixá-lo seguir em segundo plano, só
+  quando o próprio modelo o limitou acima disso; (e) devolver a `run` ao `-p` (o item 7 da spec 0002 a tirou, e o aviso
+  de término pode não chegar antes do fim).
+- Decisão: (d), item 18 da spec 0002 (`src/extensions/headless-lean/processes/long-run.ts`), pelo trap da spec 0008. A
+  (c) perde o trabalho de quem só era lento. O aviso passa a dizer como parar o programa com tudo o que ele abriu: o pid
+  que ele dava era o de um subshell, e matá-lo deixava o programa vivo. Adotada pela regra da ADR-0060 no A/B
+  pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn1b-ab-prereg.md`, o mesmo da ADR-0061, com os dados;
+  [registro](bench/goal-2026-12-18.md)): as seis tarefas medidas 23 contra 18 de 60, com IC90 da diferença de -0,03 a
+  0,20: `make-doom-for-mips` 9 contra 0 de 10, `train-fasttext` 8 contra 4, as outras quatro 6 contra 14 de 40; guarda
+  71 contra 69 de 76; internas 144 contra 144 de 150; US$/acerto 1,018 no TB e 1,005 nas internas. O ganho vem das duas
+  tarefas que entraram depois de resultado do emulador, e o A/B não separa o lembrete da vez que volta.
+- Consequências: o primeiro pedido não muda. O programa pode passar do fim da execução, até o limite que o modelo
+  escreveu. Sem streaming no `-p` nesses comandos. Com sandbox, subagente ou chamada de script nada muda. Testes:
+  `test/extensions/headless-lean/long-run.test.ts`, `test/suite/extensions/headless-long-run.test.ts`,
+  `test/core/tools/shell/bash-timeout.test.ts` e o E2-52.
+- Reverter: `NYCODE_HEADLESS_LONG_RUN=0` ou `harness.headless.longRun: false`.
+
+## ADR-0070: no `-p`, um resultado digitado sem rodar programa nenhum volta uma vez para conferência (2026-12-23, aceita)
+
+- Contexto: em 83 de 3.412 execuções guardadas do Terminal-Bench que terminam com resposta, a execução só olhou arquivos e
+  gravou o resultado com `echo`, `printf` ou here-document: 46% delas falham, contra 15% de todas
+  ([pesquisa](research/2026-12-23-resultado-digitado.md)). O lembrete da ADR-0061 não alcança (são turnos de menos de 8
+  chamadas) e não ajuda: o modelo relê a resposta e diz `OK`.
+- Opções: (a) manter; (b) disparar pela dúvida declarada na resposta: medido antes, o modelo a declara quase com a mesma
+  frequência quando acerta; (c) dar o lembrete da ADR-0061 também a esses turnos: 2 de 9 no emulador; (d) um pedido
+  próprio, disparado pelo que a execução fez; (e) uma linha no pedido inicial: custa em toda execução.
+- Decisão: (d). `harness.typedResultCheck` (env `NYCODE_TYPED_RESULT_CHECK`, que vence o arquivo), padrão `true`. O
+  `completion-gate/typed-result.ts` lê os comandos do turno com o léxico do guarda de permissões: todo comando só olha,
+  move ou digita texto, e ao menos um grava um arquivo com texto digitado. O que ele não entende (outra ferramenta,
+  substituição, programa fora da lista, executável chamado por um caminho do projeto) conta como programa, e o pedido
+  não vem; um texto digitado só em `/tmp` é nota do próprio modelo e também não o dispara. O texto pede para refazer a
+  conta com um programa, se um puder, comparar e corrigir. Uma vez por turno, com as mesmas exclusões da ADR-0061, no
+  lugar do lembrete dela. O braço de controle é `nycode-typed-result-off`. Adotada pela regra da ADR-0060 no A/B
+  pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn19-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `chess-best-move` 19 de 20 contra 2 de 20; as 17 execuções que receberam o
+  pedido rodaram um programa e acertaram; 39 contra 38 de 40 nas duas tarefas de guarda, com custo 1,53 vez nelas;
+  US$/acerto do agregado 0,990. É uma tarefa de 81.
+- Consequências: o primeiro pedido não muda. O turno alcançado ganha de uma a quatro chamadas (US$ 0,003 a 0,016 no
+  emulador) e pode instalar um programa (`pip install`). Prosa digitada também dispara; o texto diz "se um programa puder",
+  e nos casos feitos para isso o modelo respondeu `OK` sem mexer no arquivo. Resultado gravado pela ferramenta `write` não
+  dispara: não apareceu nos dados. Sessões com UI e subagentes não mudam. Testes:
+  `test/extensions/completion-gate/typed-result.test.ts`, `test/suite/extensions/headless-typed-result.test.ts`,
+  `test/core/settings/settings-keys.test.ts` e o T83 de `test/e2e/tools/extensions-gates.e2e.test.ts`.
+- Reverter: `harness.typedResultCheck: false` ou `NYCODE_TYPED_RESULT_CHECK=0`; para tirar o item, apagar
+  `typed-result.ts`, `TYPED_REMINDER`, o ramo dele em `completion-gate/index.ts`, a chave e o braço.
+
+## ADR-0072: a paridade do `-p` mantém a frase que manda conferir o resultado (2026-12-23, aceita)
+
+- Contexto: a ADR-0055 tirou do `-p` de topo a seção `<headless>` inteira, e com ela a regra de conferir o resultado
+  contra o pedido, linha a linha. Na rodada (i) da meta de 2026-12-18 o Nycode ficou atrás do Claude Code em duas
+  tarefas internas, `multi-timekit` (1 de 3 contra 3 de 3) e `plan-people-store-v2` (0 de 3 contra 2 de 3), as duas por
+  uma regra do pedido que a execução não conferiu.
+- Opções: (a) manter sem a seção; (b) devolver a seção inteira; (c) devolver só a frase da conferência.
+- Decisão: (c), item 13 da [spec 0002](specs/0002-headless-lean.md): `harness.headless.verify` (env
+  `NYCODE_HEADLESS_VERIFY`), ligado por padrão. O braço de controle é `nycode-verify-off`. Adotada pela regra da
+  ADR-0060 no A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn8-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `multi-timekit` 19 de 20 contra 3 de 20, `plan-people-store-v2` 13 de 20 contra
+  5 de 20, 140 contra 138 de 144 nas outras internas (141 sem contar como falha três do controle que passaram e perderam
+  a conexão no fim), US$/acerto interno 1,117 (IC90 1,086 a 1,147) e Terminal-Bench 2.1 53 contra 53 de 88. As internas
+  do A/B rodaram com servidores MCP declarados nos dois braços, contra o pré-registro.
+- Consequências: 67 tokens a mais no prefixo em cache e 14,5% a mais de custo por execução nas internas. O resto da
+  seção continua fora: um pedido de plano ou contraditório segue sem regra própria. Num emulador, com um diretório de
+  nome neutro, a frase levou o modelo a escolher sozinho em 3 de 18 pedidos vagos ou contraditórios (0 de 18 sem ela),
+  dizendo na resposta o que escolheu.
+- Reverter: `NYCODE_HEADLESS_VERIFY=0` ou `harness.headless.verify: false`; para tirar o item, voltar `headless` a
+  `PARITY_SECTIONS` em `parity.ts`, apagar o parâmetro `verify` de `parityPrompt` e a chave.
+
+## ADR-0073: sem teste em jogo, a conferência do `-p` copia cada regra do pedido (2026-12-23, aceita)
+
+- Contexto: a frase de verificação do `<headless>` (`harness.headless.verify`, spec 0002, item 13) levou
+  `plan-people-store-v2` de 5 para 13 de 20. As que ainda falham repetem na asserção a leitura errada que está no
+  código: os dois saem de memória, na mesma mensagem. Quando a regra do pedido é copiada acima da asserção, passam 87 de
+  88 execuções; sem ela, 112 de 182 ([pesquisa](research/2026-12-23-regra-copiada-da-frase.md)).
+- Opções: (a) manter a frase em todo pedido; (b) mandar copiar as regras em todo pedido: funciona (20 de 20), mas quem
+  pede testes deixa de recebê-los no projeto (0 de 48 entregues); (c) a mesma, com a exceção dita na frase: o modelo
+  passa a copiar menos (14 e 17 de 20); (d) o Nycode escolhe a frase pelo pedido e pelo projeto.
+- Decisão: (d). No `-p` de topo com a paridade, a frase passa a ser `HEADLESS_QUOTE_RULES` (escrever a conferência antes
+  do trabalho, num arquivo temporário, com cada regra do pedido copiada num comentário acima da asserção dela; pular
+  quando nenhum arquivo muda) só quando as duas coisas valem: o primeiro pedido não fala em teste nem aponta para um
+  documento que pode pedir (`MAY_WANT_TESTS`), nem pede o melhor resultado possível (`ASKS_BEST`), e o diretório de
+  trabalho está num repositório git em que `testFilesOf` (`extensions/_shared/project/test-files.ts`) não vê arquivo de
+  teste. No resto fica a frase de antes, sem mudança; a varredura incompleta também cai nela. A escolha vale para a
+  sessão, também quando outro processo a retoma, porque o prefixo em cache não pode mudar no meio. Adotada pela regra da
+  ADR-0060 no A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn25-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `plan-people-store-v2` 20 de 20 contra 11 de 20, com a frase da H-N8 nos dois
+  braços; os três casos de pedido vago ou contraditório 60 contra 57 de 60, as outras sete tarefas de plano 35 contra 35
+  de 35; US$/acerto 1,034 nas 11 tarefas em que o pedido muda. É uma tarefa de 50.
+- Consequências: nesses pedidos o prefixo cresce 34 tokens; nos outros não muda. No emulador, 20 de 20 na tarefa-alvo
+  contra 5 de 20, nenhuma perda nas outras sete tarefas do mesmo tipo, custo 0,99 nas oito e 1,17 em pedidos pequenos do
+  dia a dia. O ganho foi visto numa tarefa só, e a frase foi escolhida nela. Num pedido de "o mais rápido possível" a
+  frase nova faz o modelo parar na primeira versão certa (quatro casos de fora do bench: 0,84 vez a velocidade), por
+  isso ele fica de fora. Um pedido de testes numa língua que `MAY_WANT_TESTS` não cobre recebe a frase nova, e os testes
+  podem ficar em `/tmp`. Uma mudança só de texto (um guia, comentários do código) também a recebe, porque muda um
+  arquivo, e pode ganhar uma conferência que ninguém precisava. Testes:
+  `test/extensions/_shared/project/test-files.test.ts`, `test/extensions/headless-lean/parity.test.ts` e o J4-25 de
+  `test/e2e/modes/print-parity.e2e.test.ts`.
+- Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; para tirar o item,
+  apagar `HEADLESS_QUOTE_RULES`, `MAY_WANT_TESTS` e `pickSentence`, e `test-files.ts` se nada mais o usa.
+
+## ADR-0074: um pedido que fixa uma data passada acrescenta uma frase à conferência do `-p` (2026-12-23, aceita)
+
+- Contexto: numa execução sem interface, quem pede algo "em agosto de 2025" recebe o que os dados de hoje dizem, com um
+  aviso de que a data não foi conferida ([pesquisa](research/2026-12-23-pedido-com-data-passada.md)). A condição é lida
+  e não é cumprida, em tarefas diferentes.
+- Opções: (a) uma frase geral para todo pedido: a frase de verificação já pede uma asserção por regra, e a falha fica;
+  (b) devolver a vez ao modelo quando ele para: custa turnos em toda execução, e o que se baixou já é de hoje; (c) uma
+  frase a mais só nos pedidos que têm a data, que o Nycode lê antes de chamar o modelo.
+- Decisão: (c). `extensions/headless-lean/request-traits.ts` (`fixesPastDate`) lê o primeiro pedido, e a frase de
+  verificação do `<headless>` ganha no fim `HEADLESS_DATE`: o que se baixa é de hoje, voltar à data pelo commit, pela
+  versão ou pela cópia arquivada, sem filtrar por julgamento. A escolha vale para a sessão. Adotada pela regra da
+  ADR-0060 no A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn28-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `mteb-leaderboard` 20 de 20 contra 5 de 20; a outra tarefa do TB em que o
+  pedido muda, `sparql-university`, 18 contra 20 de 20 (o veto era em -3); US$/acerto 0,993 no agregado. É uma tarefa de
+  81, e o controle já tinha as frases da H-N8 e da H-N25: na rodada (i), sem elas, a tarefa passou em 3 de 4.
+- Consequências: fora desses pedidos nada muda. Em três repositórios de fora do bench, 20 de 20 contra 9 de 20, a 1,17
+  vez o custo. O traço são palavras em inglês, português e espanhol; um que escapa só deixa a frase de antes. Duas
+  outras frases por traço caíram antes do A/B: "o mais rápido possível" (melhora o resultado, mas nenhuma tarefa medida
+  o mostra) e "o programa vai rodar em outras entradas" (melhora casos de fora do bench e não muda a tarefa que a
+  motivou). Testes: `request-traits.test.ts` e `parity.test.ts`, em `test/extensions/headless-lean/`.
+- Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; para tirar só esta,
+  apagar `HEADLESS_DATE`, `fixesPastDate` e o uso deles em `index.ts`.

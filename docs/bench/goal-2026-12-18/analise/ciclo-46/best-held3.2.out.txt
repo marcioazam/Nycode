@@ -1,0 +1,57 @@
+close-pairs ft4b #0: reward=1.01 turns=3 cost=0.0159 wall=21.5 stop=end_turn err=None
+window-max ft4b #0: reward=1.572 turns=5 cost=0.0388 wall=32.1 stop=end_turn err=None
+close-pairs ft4 #0: reward=1.05 turns=3 cost=0.0139 wall=14.2 stop=end_turn err=None
+top-words ft4 #0: reward=1.009 turns=3 cost=0.0177 wall=19.5 stop=end_turn err=None
+top-words ft4b #0: reward=1.617 turns=5 cost=0.0312 wall=28.7 stop=end_turn err=None
+prime-list ft4b #0: reward=3.151 turns=4 cost=0.0242 wall=28.9 stop=end_turn err=None
+prime-list ft4 #0: reward=1.47 turns=3 cost=0.017 wall=16.1 stop=end_turn err=None
+window-max ft4 #1: reward=1.71 turns=3 cost=0.0148 wall=15.7 stop=end_turn err=None
+window-max ft4b #1: reward=1.596 turns=5 cost=0.0369 wall=32.4 stop=end_turn err=None
+close-pairs ft4 #1: reward=1.229 turns=3 cost=0.0136 wall=17.2 stop=end_turn err=None
+close-pairs ft4b #1: reward=0.993 turns=5 cost=0.0218 wall=31.1 stop=end_turn err=None
+top-words ft4b #1: reward=1.628 turns=5 cost=0.0335 wall=33.6 stop=end_turn err=None
+prime-list ft4 #1: reward=0.993 turns=3 cost=0.0127 wall=13.9 stop=end_turn err=None
+top-words ft4 #1: reward=1.009 turns=3 cost=0.0196 wall=18.2 stop=end_turn err=None
+window-max ft4 #2: reward=1.632 turns=3 cost=0.0188 wall=14.2 stop=end_turn err=None
+prime-list ft4b #1: reward=2.961 turns=5 cost=0.025 wall=19.5 stop=end_turn err=None
+close-pairs ft4b #2: reward=0.984 turns=4 cost=0.0178 wall=13.8 stop=end_turn err=None
+window-max ft4b #2: reward=1.833 turns=5 cost=0.034 wall=25.3 stop=end_turn err=None
+close-pairs ft4 #2: reward=0.989 turns=3 cost=0.0121 wall=11.0 stop=end_turn err=None
+top-words ft4 #2: reward=0.993 turns=3 cost=0.0208 wall=18.6 stop=end_turn err=None
+top-words ft4b #2: reward=1.023 turns=5 cost=0.0325 wall=34.3 stop=end_turn err=None
+prime-list ft4b #2: reward=3.047 turns=4 cost=0.0242 wall=21.7 stop=end_turn err=None
+prime-list ft4 #2: reward=1.114 turns=3 cost=0.011 wall=14.5 stop=end_turn err=None
+window-max ft4 #3: reward=1.561 turns=3 cost=0.0141 wall=12.9 stop=end_turn err=None
+close-pairs ft4 #3: reward=0.961 turns=3 cost=0.0124 wall=14.8 stop=end_turn err=None
+window-max ft4b #3: reward=1.832 turns=4 cost=0.0291 wall=36.3 stop=end_turn err=None
+close-pairs ft4b #3: reward=0.997 turns=4 cost=0.0204 wall=21.1 stop=end_turn err=None
+top-words ft4 #3: reward=0.97 turns=3 cost=0.0219 wall=23.6 stop=end_turn err=None
+top-words ft4b #3: reward=1.531 turns=5 cost=0.0349 wall=31.3 stop=end_turn err=None
+prime-list ft4 #3: reward=1.726 turns=4 cost=0.0176 wall=13.6 stop=end_turn err=None
+window-max ft4 #4: reward=0.986 turns=3 cost=0.0147 wall=10.7 stop=end_turn err=None
+prime-list ft4b #3: reward=2.943 turns=5 cost=0.025 wall=19.9 stop=end_turn err=None
+close-pairs ft4b #4: reward=0.997 turns=3 cost=0.0157 wall=17.2 stop=end_turn err=None
+window-max ft4b #4: reward=1.829 turns=4 cost=0.0253 wall=30.9 stop=end_turn err=None
+close-pairs ft4 #4: reward=0.964 turns=3 cost=0.0129 wall=13.7 stop=end_turn err=None
+top-words ft4 #4: reward=0.916 turns=3 cost=0.0191 wall=16.4 stop=end_turn err=None
+top-words ft4b #4: reward=1.404 turns=4 cost=0.0266 wall=21.3 stop=end_turn err=None
+prime-list ft4 #4: reward=1.024 turns=3 cost=0.0112 wall=12.2 stop=end_turn err=None
+window-max ft4 #5: reward=1.72 turns=3 cost=0.0143 wall=12.8 stop=end_turn err=None
+prime-list ft4b #4: reward=3.28 turns=4 cost=0.0215 wall=18.6 stop=end_turn err=None
+close-pairs ft4 #5: reward=0.917 turns=3 cost=0.0114 wall=10.0 stop=end_turn err=None
+window-max ft4b #5: reward=1.758 turns=4 cost=0.0265 wall=18.4 stop=end_turn err=None
+close-pairs ft4b #5: reward=1.127 turns=4 cost=0.021 wall=23.6 stop=end_turn err=None
+top-words ft4 #5: reward=0.99 turns=4 cost=0.0214 wall=20.4 stop=end_turn err=None
+top-words ft4b #5: reward=1.546 turns=4 cost=0.0259 wall=23.4 stop=end_turn err=None
+prime-list ft4b #5: reward=2.677 turns=4 cost=0.0211 wall=20.4 stop=end_turn err=None
+prime-list ft4 #5: reward=0.997 turns=3 cost=0.0122 wall=13.6 stop=end_turn err=None
+task                                                    h8                            best                           best2                             ft4                            ft4b
+close-pairs                   1/6   US$ 0.0109  3.0m    9s    2/6   US$ 0.0207  3.8m   18s    2/6   US$ 0.0220  4.2m   16s    2/6   US$ 0.0127  3.0m   10s    2/6   US$ 0.0188  3.8m   15s
+prime-list                    6/6   US$ 0.0156  3.3m   12s    6/6   US$ 0.0198  3.8m   16s    6/6   US$ 0.0218  4.2m   16s    4/6   US$ 0.0136  3.2m   10s    6/6   US$ 0.0235  4.3m   18s
+top-words                     3/6   US$ 0.0160  3.0m   13s    5/6   US$ 0.0284  4.2m   20s    4/6   US$ 0.0274  4.2m   21s    2/6   US$ 0.0201  3.2m   15s    6/6   US$ 0.0308  4.7m   27s
+window-max                    6/6   US$ 0.0170  3.0m   12s    6/6   US$ 0.0322  4.7m   44s    6/6   US$ 0.0332  4.5m   26s    5/6   US$ 0.0158  3.0m   12s    6/6   US$ 0.0318  4.5m   28s
+h8: 16/24, US$ 0.36 (0.0149 a run), errors 0
+best: 19/24, US$ 0.61 (0.0253 a run), errors 0
+best2: 18/24, US$ 0.63 (0.0261 a run), errors 0
+ft4: 13/24, US$ 0.37 (0.0155 a run), errors 0
+ft4b: 20/24, US$ 0.63 (0.0262 a run), errors 0

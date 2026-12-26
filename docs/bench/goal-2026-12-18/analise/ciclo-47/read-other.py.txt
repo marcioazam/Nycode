@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Cycle 47, H-N29: reads the cases outside the bench by the rule of the note. Score of a run = share of the 8 hidden inputs right. For each arm against `h8`: the
+mean over the five sensor cases, its difference with a bootstrap of the runs inside each case (20,000, seed 47), the cost ratio over all cases, the case that lost
+most, and the two guards. Usage: read-other.py <label> [<label>...] [--base h8]"""
+
+import json
+import random
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+SENSOR, GUARD = ("lift", "plate", "beeps", "steps", "marks"), ("strip", "statement")
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else "h8"
+args = [a for a in args if a != base]
+rows = defaultdict(list)
+for label in args:
+    for r in map(json.loads, (Path(__file__).resolve().parent / f"out/{label}/results.jsonl").read_text().splitlines()):
+        if r["reward"] is not None:
+            rows[r["task"], r["config"]].append(r)
+arms = [base, *sorted({a for _, a in rows} - {base})]
+mean = lambda v: sum(v) / len(v)  # noqa: E731
+got = {k: [r["reward"] for r in v] for k, v in rows.items()}
+print(f"{'case':11}" + "".join(f"{a:>28}" for a in arms))
+for t in (*SENSOR, *GUARD):
+    print(f"{t:11}" + "".join(f"{mean(got[t, a]):8.3f} n {len(got[t, a])} all {sum(x == 1 for x in got[t, a])} US$ {mean([r['cost'] for r in rows[t, a]]):.3f}" if got.get((t, a)) else f"{'-':>28}" for a in arms))
+rng = random.Random(47)
+for a in arms[1:]:
+    have = [t for t in SENSOR if got.get((t, a)) and got.get((t, base))]
+    if len(have) < len(SENSOR):
+        print(a, "incomplete")
+        continue
+    diff = lambda g: mean([mean(g[t, a]) - mean(g[t, base]) for t in SENSOR])  # noqa: B023, E731
+    b = sorted(diff({k: rng.choices(v, k=len(v)) for k, v in got.items() if k[0] in SENSOR and k[1] in (a, base)}) for _ in range(20_000))
+    worst = min((mean(got[t, a]) - mean(got[t, base]), t) for t in SENSOR)
+    guard = mean([mean(got[t, a]) - mean(got[t, base]) for t in GUARD if got.get((t, a))]) if any(got.get((t, a)) for t in GUARD) else float("nan")
+    cost = {x: sum(mean([r["cost"] for r in rows[t, x]]) for t in (*SENSOR, *GUARD) if rows.get((t, a)) and rows.get((t, base))) for x in (a, base)}
+    print(f"{a} - {base}: {diff(got):+.3f} (10th percentile {b[2000]:+.3f}, 90th {b[18000]:+.3f}, P(> 0) {mean([x > 0 for x in b]):.3f}); worst case {worst[1]} {worst[0]:+.3f}; guards {guard:+.3f}; "
+          f"cost {cost[a] / cost[base]:.2f}")  # fmt: skip

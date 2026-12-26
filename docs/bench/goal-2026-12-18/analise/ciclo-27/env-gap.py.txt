@@ -1,0 +1,75 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): round (i) and the 2026-12-08 panorama split by what the task image lacks.
+The Claude Code arm's container always has python3, a C compiler, make, git, node and ps (Harbor's installer adds them); the
+Nycode and Pi containers have only what the image has. For each split: pass rate, US$/run and wall of the three arms in
+round (i), and pass rates over all stored runs.
+Usage: env-gap.py <repo> <image-programs.jsonl> <calls.jsonl>"""
+
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+repo, images, calls = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+has = {}
+for line in open(images, encoding="utf-8"):
+    r = json.loads(line)
+    if r["rc"] == 0:
+        has[r["task"]] = set(r["has"])
+bench = repo / "docs/bench"
+ri: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for line in (bench / f"goal-2026-12-18/round-i/tb21/arms/{arm}/runs.jsonl").open(encoding="utf-8"):
+        r = json.loads(line)
+        ri[r["task_id"].split("/")[-1]][arm].append(r)
+pool: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+for arm, f in (("cc-vanilla", "tb21-cc336"), ("pi-vanilla", "tb21-pi180")):
+    for line in (bench / f"panorama-2026-12-08/{f}/arms/{arm}/runs.jsonl").open(encoding="utf-8"):
+        r = json.loads(line)
+        pool[r["task_id"].split("/")[-1]][arm].append(int(bool(r.get("passed"))))
+for t in ri:
+    for arm in ("cc-vanilla", "pi-vanilla"):
+        pool[t][arm] += [int(bool(r.get("passed"))) for r in ri[t][arm]]
+seen = {}
+for line in open(calls, encoding="utf-8"):
+    c = json.loads(line)
+    seen.setdefault(c["r"], (c["task"], int(c["ok"])))
+for t, ok in seen.values():
+    pool[t]["nycode"].append(ok)
+REFUSED = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+
+
+def mean(xs: list[float]) -> float:
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
+def show(name: str, tasks: list[str]) -> None:
+    acc = {a: mean([float(bool(r.get("passed"))) for t in tasks for r in ri[t][a]]) for a in ("nycode", "cc-vanilla", "pi-vanilla")}
+    usd = {a: mean([float(r.get("cost_usd") or 0) for t in tasks for r in ri[t][a]]) for a in acc}
+    pooled = {a: mean([mean([float(x) for x in pool[t][a]]) for t in tasks]) for a in acc}
+
+    def wall(a: str) -> float:
+        ok = [t for t in tasks if t not in REFUSED]
+        return math.exp(
+            mean([math.log(mean([min(float(r["wall_s"]), 3600.0) for r in ri[t]["nycode"]]) / mean([min(float(r["wall_s"]), 3600.0) for r in ri[t][a]])) for t in ok])
+        )
+
+    print(
+        f"{name:34} {len(tasks):3d} tasks | round (i) acc ny {acc['nycode']:.3f} cc {acc['cc-vanilla']:.3f} pi {acc['pi-vanilla']:.3f}"
+        f" | all stored ny {pooled['nycode']:.3f} cc {pooled['cc-vanilla']:.3f} pi {pooled['pi-vanilla']:.3f}"
+        f" | US$/run ny {usd['nycode']:.4f} cc {usd['cc-vanilla']:.4f} pi {usd['pi-vanilla']:.4f}"
+        f" | wall geo ny/cc {wall('cc-vanilla'):.3f} ny/pi {wall('pi-vanilla'):.3f}"
+    )
+
+
+tasks = sorted(t for t in ri if t in has)
+print("tasks with an image here", len(tasks))
+for p in ("python3", "gcc", "git", "ps", "make"):
+    show(f"image lacks {p}", [t for t in tasks if p not in has[t]])
+    show(f"image has {p}", [t for t in tasks if p in has[t]])
+lack = [t for t in tasks if "python3" not in has[t]]
+print(f"{'lacks python3':36} ny(i) cc(i) pi(i) | ny all  cc all pi all")
+for t in lack:
+    cell = " ".join(f"{sum(bool(r.get('passed')) for r in ri[t][a])}/4  " for a in ("nycode", "cc-vanilla", "pi-vanilla"))
+    al = " ".join(f"{sum(pool[t][a])}/{len(pool[t][a])}".rjust(6) for a in ("nycode", "cc-vanilla", "pi-vanilla"))
+    print(f"{t:36} {cell}| {al}")

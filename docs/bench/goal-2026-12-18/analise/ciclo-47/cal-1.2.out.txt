@@ -1,0 +1,15 @@
+statement h8 #1: reward=1.0 turns=3 cost=0.0131 wall=15.1 stop=end_turn err=None
+lift #2: under 4 GB available, not run
+strip #2: under 4 GB available, not run
+statement #2: under 4 GB available, not run
+plate #2: under 4 GB available, not run
+slowest #2: under 4 GB available, not run
+plate h8 #1: reward=0.75 turns=4 cost=0.0167 wall=15.4 stop=end_turn err=None
+slowest h8 #1: reward=1.0 turns=3 cost=0.0162 wall=16.3 stop=end_turn err=None
+task                                                    h8
+lift                          0/2   US$ 0.0281  5.0m   22s
+plate                         0/2   US$ 0.0183  4.0m   12s
+slowest                       2/2   US$ 0.0171  3.0m   14s
+statement                     2/2   US$ 0.0161  3.5m   14s
+strip                         2/2   US$ 0.0398  5.5m   30s
+h8: 6/10, US$ 0.24 (0.0239 a run), errors 0

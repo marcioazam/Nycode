@@ -1,0 +1,133 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): first-note2.py for a line in the prompt (next to `<cwd>`) that names
+missing programs and Python modules, so the failures of the first bash turn count too. A turn F is avoidable when every call
+of it failed, and each failed only because a program or module of the lists is not installed and no earlier result had said so. If the model had known, F and the next turn N become one turn: the saving is at most cost(F) and
+about min(cost(F), cost(N)) when the script of F is used again.
+Usage: prompt-note.py <round (i) TB dir> [--arm nycode] [--no-modules] [--mods a,b] [--list a,b] [--show]"""
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+ap.add_argument("--list", default="python3,python,pip,pip3,git,gcc,cc,g++,make,file,xxd,strings,curl,wget,jq,unzip,sqlite3,ps,bc,perl,rg")
+ap.add_argument("--mods", default="numpy,pandas,scipy,PIL,matplotlib,requests,sklearn,cv2,torch,yaml")
+ap.add_argument("--no-modules", action="store_true")
+ap.add_argument("--show", action="store_true")
+a = ap.parse_args()
+L = set(a.list.split(","))
+M = set() if a.no_modules else {"py:" + x for x in a.mods.split(",")}
+IN, OUT, CR, CW = 2.0, 10.0, 0.10, 2.50
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"ModuleNotFoundError: No module named '([A-Za-z0-9_]+)")
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+def missed(t: str) -> set[str]:
+    out = set()
+    for line in t.split("\n"):
+        if "not found" in line:
+            m = CMD.search(line)
+            if m:
+                out.add(m.group(1).split("/")[-1])
+        elif "ModuleNotFoundError" in line:
+            m = MOD.search(line)
+            if m:
+                out.add("py:" + m.group(1))
+    return out
+
+
+kinds: Counter[str] = Counter()
+names_n: Counter[str] = Counter()
+allnames: Counter[str] = Counter()
+tot = Counter()
+cost, wall = defaultdict(list), defaultdict(list)
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    ms = messages(Path(r["trial_dir"]))
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    turns = []
+    for m in ms:
+        if m.get("role") != "assistant" or not m.get("usage"):
+            continue
+        u = m["usage"]
+        usd = (u.get("input", 0) * IN + u.get("output", 0) * OUT + u.get("cacheRead", 0) * CR + u.get("cacheWrite", 0) * CW) / 1e6
+        calls = [b for b in m.get("content") or [] if isinstance(b, dict) and b.get("type") == "toolCall"]
+        fails, names, tool, bash = 0, set(), 0.0, 0
+        for b in calls:
+            x = res.get(b.get("id")) or {}
+            tool += float(x.get("durationMs") or 0) / 1000
+            if str(b.get("name")).lower() != "bash":
+                continue
+            bash += 1
+            t = text(x)
+            mm = missed(t)
+            if mm and (x.get("isError") or len(t) < 250):
+                fails += 1
+                names |= mm
+        turns.append((usd, 1.0 + 0.0077 * u.get("output", 0) + tool, bash, len(calls), fails, names))
+    known: set[str] = set()
+    seen = False
+    c_run = sum(t[0] for t in turns)
+    hi = lo = whi = wlo = 0.0
+    for i, (usd, sec, bash, n, fails, names) in enumerate(turns):
+        if bash and fails == n and names:
+            new = names - known
+            when = "later" if seen else "first bash turn"
+            if not new:
+                kinds["already reported"] += 1
+            elif new <= (L | M):
+                kinds[f"{when}, new and in the lists"] += 1
+                names_n.update(new)
+                hi += usd
+                whi += sec
+                nxt = turns[i + 1] if i + 1 < len(turns) else (usd, sec)
+                lo += min(usd, nxt[0])
+                wlo += min(sec, nxt[1])
+                if a.show:
+                    print("   ", task, Path(r["trial_dir"]).name[-7:], "turn", i, sorted(new))
+            else:
+                kinds[f"{when}, new, not in the lists"] += 1
+                allnames.update(new - L - M)
+        known |= names
+        seen = seen or bash > 0
+    tot["turns"] += len(turns)
+    tot["runs"] += 1
+    tot["runs hit"] += hi > 0
+    cost[task].append((c_run, hi, lo))
+    wall[task].append((float(r["wall_s"]), whi, wlo))
+print(f"arm {a.arm}: {dict(tot)}; turns in which every call failed only for something missing: {dict(kinds)}")
+print("  named:", ", ".join(f"{p} {n}" for p, n in names_n.most_common()))
+print("  not in the lists:", ", ".join(f"{p} {n}" for p, n in allnames.most_common(14)))
+
+
+def geo(d: dict, k: int, keep: set[str] | None = None) -> float:
+    v = [math.log(sum(x[0] - x[k] for x in w) / sum(x[0] for x in w)) for t, w in d.items() if keep is None or t in keep]
+    return math.exp(sum(v) / len(v))
+
+
+full = sum(x[0] for w in cost.values() for x in w)
+for k, name in ((1, "upper: cost(F)"), (2, "lower: min(F, N)")):
+    s = sum(x[k] for w in cost.values() for x in w)
+    print(f"{name:18} US$ {s:.2f} of {full:.2f} ({100*s/full:.1f}%); per-task geometric mean cost x{geo(cost, k):.4f} wall x{geo(wall, k):.4f}")
+hit = {t for t, w in cost.items() if any(x[1] > 0 for x in w)}
+print(f"{len(hit)} tasks hit: cost x{geo(cost, 1, hit):.4f} (upper) x{geo(cost, 2, hit):.4f} (lower); wall x{geo(wall, 1, hit):.4f} x{geo(wall, 2, hit):.4f}")
+for t in sorted(hit, key=lambda t: -sum(x[2] for x in cost[t]) / sum(x[0] for x in cost[t])):
+    w = cost[t]
+    f = sum(x[0] for x in w)
+    print(f"    {t:34} {sum(x[1] > 0 for x in w)}/{len(w)} cost -{100*sum(x[1] for x in w)/f:4.1f}% / -{100*sum(x[2] for x in w)/f:4.1f}%  wall -{100*sum(x[1] for x in wall[t])/sum(x[0] for x in wall[t]):4.1f}% / -{100*sum(x[2] for x in wall[t])/sum(x[0] for x in wall[t]):4.1f}%")

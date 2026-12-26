@@ -1,0 +1,285 @@
+NO NOTE './crash-static | tail -5; echo $?'
+NO NOTE './crash-static | tail -1; echo ${PIPESTATUS[0]}'
+NO NOTE './crash-static | tail -1; echo "${PIPESTATUS[@]}"'
+NO NOTE './crash-static | tail -1 && echo ok || echo no'
+NO NOTE 'cd . && ./crash-static | tail -5; echo $?'
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+NO NOTE 'echo one two; ./crash-static | cat; echo "$_"'
+NO NOTE 'set -e; ./crash-static | cat; echo reached'
+NO NOTE 'IFS=,; ./crash-static | cat; echo $?'
+NO NOTE 'IFS=; ./crash-static | cat; echo $?'
+NO NOTE "trap 'echo bye' EXIT; ./crash-static | cat; echo mid"
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE 'for i in 1 2 3; do ./crash-static | tail -1; done; echo end'
+NO NOTE '{ ./crash-static | tail -1; }; echo $?'
+NO NOTE 'if ./crash-static | grep -q done; then echo yes; else echo no; fi'
+NO NOTE '! ./crash-static | grep -q done; echo $?'
+NO NOTE 'timeout -s KILL 0.1 sleep 2 | cat; echo $?'
+NO NOTE './crash-static | cat; x=1'
+NO NOTE './crash-static | cat; echo mid; ./crash-static | cat; echo end'
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE './crash-static | cat; [[ a == b ]]; ((0)); echo $?'
+NO NOTE './crash-static | cat; if [[ a == b ]]; then echo x; fi; case x in x) echo m;; esac'
+NO NOTE "trap 'echo bye $?' EXIT; ./crash-static | cat; exit 4"
+NO NOTE 'IFS=1; ./crash-static | cat; echo $?'
+NO NOTE 'IFS=0123456789; ./crash-static | cat; echo a | cat; echo $?'
+NO NOTE 'set -e; ./crash-static | cat; false | cat; echo ok; false; echo no'
+NO NOTE 'set -eu; echo a | cat; for i in 1 2 3; do ./crash-static | cat; done; echo end'
+NO NOTE 'set -o posix; ./crash-static | cat; echo $?'
+NO NOTE 'shopt -s extdebug; ./crash-static | cat; echo a; echo b'
+NO NOTE 'set -f; ./crash-static | cat; echo *'
+NO NOTE 'echo a | cat; ./crash-static 24 | cat; echo $?'
+NO NOTE './crash-static |& cat; echo $?'
+NO NOTE 'set -m; ./crash-static | cat; echo $?'
+NO NOTE 'sleep 0.05 & ./crash-static | cat; wait; echo $?'
+NO NOTE "eval './crash-static | cat'; echo $?"
+NO NOTE "command eval './crash-static | cat; echo in'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+NO NOTE 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?'
+TOTAL bash:3.2 | GNU bash, version 3.2.57(1)-release (x86_64-pc-linux-musl) | 116 cases, 4 changed, 35 without the note, 0 extra
+NO NOTE './crash-static | tail -5; echo $?'
+NO NOTE './crash-static | tail -1; echo ${PIPESTATUS[0]}'
+NO NOTE './crash-static | tail -1; echo "${PIPESTATUS[@]}"'
+NO NOTE './crash-static | tail -1 && echo ok || echo no'
+NO NOTE 'cd . && ./crash-static | tail -5; echo $?'
+CHANGED 'cat /dev/null | ./crash-static' 
+   base ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   167 Broken pipe             cat /dev/null\n       PID Segmentation fault      | ./crash-static\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Done                    cat /dev/null\n       PID Segmentation fault      | ./crash-static\n')
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+NO NOTE 'echo one two; ./crash-static | cat; echo "$_"'
+NO NOTE 'set -e; ./crash-static | cat; echo reached'
+NO NOTE 'IFS=,; ./crash-static | cat; echo $?'
+NO NOTE 'IFS=; ./crash-static | cat; echo $?'
+NO NOTE "trap 'echo bye' EXIT; ./crash-static | cat; echo mid"
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE 'for i in 1 2 3; do ./crash-static | tail -1; done; echo end'
+NO NOTE '{ ./crash-static | tail -1; }; echo $?'
+NO NOTE 'if ./crash-static | grep -q done; then echo yes; else echo no; fi'
+NO NOTE '! ./crash-static | grep -q done; echo $?'
+NO NOTE 'timeout -s KILL 0.1 sleep 2 | cat; echo $?'
+NO NOTE './crash-static | cat; x=1'
+NO NOTE './crash-static | cat; echo mid; ./crash-static | cat; echo end'
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE './crash-static | cat; [[ a == b ]]; ((0)); echo $?'
+NO NOTE './crash-static | cat; if [[ a == b ]]; then echo x; fi; case x in x) echo m;; esac'
+NO NOTE "trap 'echo bye $?' EXIT; ./crash-static | cat; exit 4"
+NO NOTE 'IFS=1; ./crash-static | cat; echo $?'
+NO NOTE 'IFS=0123456789; ./crash-static | cat; echo a | cat; echo $?'
+NO NOTE 'set -e; ./crash-static | cat; false | cat; echo ok; false; echo no'
+NO NOTE 'set -eu; echo a | cat; for i in 1 2 3; do ./crash-static | cat; done; echo end'
+NO NOTE 'set -o posix; ./crash-static | cat; echo $?'
+NO NOTE 'shopt -s extdebug; ./crash-static | cat; echo a; echo b'
+NO NOTE 'set -f; ./crash-static | cat; echo *'
+NO NOTE 'echo a | cat; ./crash-static 24 | cat; echo $?'
+NO NOTE './crash-static |& cat; echo $?'
+NO NOTE 'set -m; ./crash-static | cat; echo $?'
+NO NOTE 'sleep 0.05 & ./crash-static | cat; wait; echo $?'
+NO NOTE "eval './crash-static | cat'; echo $?"
+NO NOTE "command eval './crash-static | cat; echo in'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+NO NOTE 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?'
+TOTAL bash:4.0 | GNU bash, version 4.0.44(1)-release (x86_64-pc-linux-musl) | 116 cases, 5 changed, 35 without the note, 0 extra
+NO NOTE './crash-static | tail -5; echo $?'
+NO NOTE './crash-static | tail -1; echo ${PIPESTATUS[0]}'
+NO NOTE './crash-static | tail -1; echo "${PIPESTATUS[@]}"'
+NO NOTE './crash-static | tail -1 && echo ok || echo no'
+NO NOTE 'cd . && ./crash-static | tail -5; echo $?'
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+NO NOTE 'echo one two; ./crash-static | cat; echo "$_"'
+NO NOTE 'set -e; ./crash-static | cat; echo reached'
+NO NOTE 'IFS=,; ./crash-static | cat; echo $?'
+NO NOTE 'IFS=; ./crash-static | cat; echo $?'
+NO NOTE "trap 'echo bye' EXIT; ./crash-static | cat; echo mid"
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE 'for i in 1 2 3; do ./crash-static | tail -1; done; echo end'
+NO NOTE '{ ./crash-static | tail -1; }; echo $?'
+NO NOTE 'if ./crash-static | grep -q done; then echo yes; else echo no; fi'
+NO NOTE '! ./crash-static | grep -q done; echo $?'
+NO NOTE 'timeout -s KILL 0.1 sleep 2 | cat; echo $?'
+NO NOTE './crash-static | cat; x=1'
+NO NOTE './crash-static | cat; echo mid; ./crash-static | cat; echo end'
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE './crash-static | cat; [[ a == b ]]; ((0)); echo $?'
+NO NOTE './crash-static | cat; if [[ a == b ]]; then echo x; fi; case x in x) echo m;; esac'
+NO NOTE "trap 'echo bye $?' EXIT; ./crash-static | cat; exit 4"
+NO NOTE 'IFS=1; ./crash-static | cat; echo $?'
+NO NOTE 'IFS=0123456789; ./crash-static | cat; echo a | cat; echo $?'
+NO NOTE 'set -e; ./crash-static | cat; false | cat; echo ok; false; echo no'
+NO NOTE 'set -eu; echo a | cat; for i in 1 2 3; do ./crash-static | cat; done; echo end'
+NO NOTE 'set -o posix; ./crash-static | cat; echo $?'
+NO NOTE 'shopt -s extdebug; ./crash-static | cat; echo a; echo b'
+NO NOTE 'set -f; ./crash-static | cat; echo *'
+NO NOTE 'echo a | cat; ./crash-static 24 | cat; echo $?'
+NO NOTE './crash-static |& cat; echo $?'
+NO NOTE 'set -m; ./crash-static | cat; echo $?'
+NO NOTE 'sleep 0.05 & ./crash-static | cat; wait; echo $?'
+NO NOTE "eval './crash-static | cat'; echo $?"
+NO NOTE "command eval './crash-static | cat; echo in'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+NO NOTE 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?'
+TOTAL bash:4.1 | GNU bash, version 4.1.17(2)-release (x86_64-pc-linux-musl) | 116 cases, 4 changed, 35 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:4.2 | GNU bash, version 4.2.53(2)-release (x86_64-pc-linux-musl) | 116 cases, 5 changed, 2 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:4.3 | GNU bash, version 4.3.48(1)-release (x86_64-pc-linux-musl) | 116 cases, 5 changed, 2 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:4.4 | GNU bash, version 4.4.23(1)-release (x86_64-pc-linux-musl) | 116 cases, 5 changed, 2 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+CHANGED 'echo one two | cat; echo $_' 
+   base ('0', 'one two\n/usr/local/bin/bash\n', '') 
+   new  ('0', 'one two\nunset NYCODE_BASH_PRELUDE __nycode_n=0 __nycode_pipe() { local i=0 n=$# while ((i += 1, i < n)); do case $1 in 13[2-9] | 15[239]) echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2 __nycode_pipe() { :; } return ;; esac shift done } __nycode_t=\'case "${PIPESTATUS[*]-}" in *13[2-9]?* | *15[239]?*) __nycode_pipe "${PIPESTATUS[@]}" ;; esac\' trap "$__nycode_t" EXIT ((BASH_VERSINFO[0] crash-static src.sh 100 + BASH_VERSINFO[1] < 402)) || trap "$__nycode_t; ((__nycode_n += 1, __nycode_n < 5000)) || trap - DEBUG" DEBUG\n', '')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\ntwo\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:5.0 | GNU bash, version 5.0.18(1)-release (x86_64-pc-linux-musl) | 116 cases, 6 changed, 2 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+CHANGED 'echo one two | cat; echo $_' 
+   base ('0', 'one two\n/usr/local/bin/bash\n', '') 
+   new  ('0', 'one two\nunset NYCODE_BASH_PRELUDE __nycode_n=0 __nycode_pipe() { local i=0 n=$# while ((i += 1, i < n)); do case $1 in 13[2-9] | 15[239]) echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2 __nycode_pipe() { :; } return ;; esac shift done } __nycode_t=\'case "${PIPESTATUS[*]-}" in *13[2-9]?* | *15[239]?*) __nycode_pipe "${PIPESTATUS[@]}" ;; esac\' trap "$__nycode_t" EXIT ((BASH_VERSINFO[0] crash-static src.sh 100 + BASH_VERSINFO[1] < 402)) || trap "$__nycode_t; ((__nycode_n += 1, __nycode_n < 5000)) || trap - DEBUG" DEBUG\n', '')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\ntwo\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 1: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:5.1 | GNU bash, version 5.1.16(1)-release (x86_64-pc-linux-musl) | 116 cases, 6 changed, 2 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n')
+CHANGED 'echo one two | cat; echo $_' 
+   base ('0', 'one two\n/usr/local/bin/bash\n', '') 
+   new  ('0', 'one two\nunset NYCODE_BASH_PRELUDE __nycode_n=0 __nycode_pipe() { local i=0 n=$# while ((i += 1, i < n)); do case $1 in 13[2-9] | 15[239]) echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2 __nycode_pipe() { :; } return ;; esac shift done } __nycode_t=\'case "${PIPESTATUS[*]-}" in *13[2-9]?* | *15[239]?*) __nycode_pipe "${PIPESTATUS[@]}" ;; esac\' trap "$__nycode_t" EXIT ((BASH_VERSINFO[0] crash-static src.sh 100 + BASH_VERSINFO[1] < 402)) || trap "$__nycode_t; ((__nycode_n += 1, __nycode_n < 5000)) || trap - DEBUG" DEBUG\n', '')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\ntwo\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 1: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:5.2 | GNU bash, version 5.2.37(1)-release (x86_64-pc-linux-musl) | 116 cases, 6 changed, 2 without the note, 0 extra
+CHANGED './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault         ./crash-static\n')
+CHANGED 'echo one two | cat; echo $_' 
+   base ('0', 'one two\n/usr/local/bin/bash\n', '') 
+   new  ('0', 'one two\nunset NYCODE_BASH_PRELUDE __nycode_n=0 __nycode_pipe() { local i=0 n=$# while ((i += 1, i < n)); do case $1 in 13[2-9] | 15[239]) echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2 __nycode_pipe() { :; } return ;; esac shift done } __nycode_t=\'case "${PIPESTATUS[*]-}" in *13[2-9]?* | *15[239]?*) __nycode_pipe "${PIPESTATUS[@]}" ;; esac\' trap "$__nycode_t" EXIT ((BASH_VERSINFO[0] crash-static src.sh 100 + BASH_VERSINFO[1] < 402)) || trap "$__nycode_t; ((__nycode_n += 1, __nycode_n < 5000)) || trap - DEBUG" DEBUG\n', '')
+CHANGED 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\ntwo\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '')
+CHANGED "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '')
+NO NOTE './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end'
+CHANGED 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '')
+NO NOTE "eval './crash-static | cat'; echo $?"
+CHANGED 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 1: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '')
+TOTAL bash:5.3 | GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-musl) | 116 cases, 6 changed, 2 without the note, 0 extra

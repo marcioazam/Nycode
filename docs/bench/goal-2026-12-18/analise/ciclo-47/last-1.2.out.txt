@@ -1,0 +1,14 @@
+beeps #2: none 0.750 (4 msgs, US$ 0.032, 19 s, end_turn), last 0.750 (3 msgs, US$ 0.017, 12 s, end_turn)
+lift #3: none 0.625 (4 msgs, US$ 0.023, 15 s, end_turn), last 0.750 (3 msgs, US$ 0.022, 15 s, end_turn)
+steps #2: none 0.625 (5 msgs, US$ 0.034, 24 s, end_turn), last 0.750 (6 msgs, US$ 0.034, 25 s, end_turn)
+beeps #3: none 0.500 (5 msgs, US$ 0.035, 21 s, end_turn), last 0.500 (3 msgs, US$ 0.026, 16 s, end_turn)
+plate #3: none 0.750 (4 msgs, US$ 0.016, 12 s, end_turn), last 1.000 (5 msgs, US$ 0.042, 24 s, end_turn)
+marks #2: none 0.750 (7 msgs, US$ 0.054, 33 s, end_turn), last 1.000 (4 msgs, US$ 0.069, 54 s, end_turn)
+steps #3: none 0.500 (5 msgs, US$ 0.029, 19 s, end_turn), last 0.500 (5 msgs, US$ 0.039, 26 s, end_turn)
+marks #3: none 0.625 (8 msgs, US$ 0.061, 47 s, end_turn), last 0.875 (5 msgs, US$ 0.090, 62 s, end_turn)
+beeps last                   n 4  before 0.594  after 0.625  better 1  worse 0  all right 0 -> 0
+lift last                    n 4  before 0.656  after 0.812  better 2  worse 0  all right 1 -> 1
+marks last                   n 4  before 0.719  after 0.781  better 3  worse 1  all right 0 -> 1
+plate last                   n 4  before 0.750  after 1.000  better 4  worse 0  all right 0 -> 4
+steps last                   n 4  before 0.594  after 0.656  better 2  worse 0  all right 0 -> 0
+mean of the tasks: +0.113 (10th percentile +0.069, 90th +0.156, P(> 0) 0.999); cost of the run 0.0324, of the reminder 0.0449

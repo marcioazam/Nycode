@@ -1,0 +1,20 @@
+"""Saves the results of the cycle 26 web calls (they exist only in the session file) to C26/sources/."""
+import json
+from pathlib import Path
+S = Path.home() / ".nycode/agent/sessions/--home-marcio-source-nycode-e65cacc52bd7--/2026-12-19T12-48-57-491Z_01a28e59-2893-74e3-81f3-6a7adc59f86f.jsonl"
+D = Path.home() / ".local/state/bench/goal18-tools/research/cycle26/sources"
+IDS = {"toolu_01SPS5zGw2uJBjMXZaiqpwhQ": "perplexity-1", "toolu_01Y1Bm3D1XQ1ARSdVmGuiZvX": "parallel-agents", "toolu_01GxJQBWzamCaziHDU7uAhzh": "parallel-bash"}
+calls, results = {}, {}
+with S.open("rb") as f:
+    f.seek(S.stat().st_size - 12_000_000); f.readline()
+    for raw in f:
+        if not any(i.encode() in raw for i in IDS): continue
+        m = json.loads(raw).get("message") or {}
+        if m.get("role") == "assistant":
+            for b in m["content"]:
+                if b.get("type") == "toolCall" and b["id"] in IDS: calls[b["id"]] = b["arguments"]
+        elif m.get("role") == "toolResult" and m.get("toolCallId") in IDS:
+            results[m["toolCallId"]] = "\n".join(b.get("text", "") for b in m["content"])
+for i, name in IDS.items():
+    text = "# Pergunta\n\n" + json.dumps(calls.get(i), ensure_ascii=False, indent=1) + "\n\n# Resposta\n\n" + results.get(i, "MISSING")
+    (D / f"{name}.md").write_text(text); print(name, len(text))

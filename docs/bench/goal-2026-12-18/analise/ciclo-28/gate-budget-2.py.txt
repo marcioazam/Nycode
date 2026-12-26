@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Cycle 28 (2026-12-22, exploratory, decides nothing by itself; read-only on stored data; before any H-N1' A/B data): the
+cycle 25 table (gate-budget.py, imported unchanged) with the base that the queue has today: H-N6 rejected (out of the base),
+H-N10 at its prediction (custom-memory-heap-crash 0.95) next to H-N9's, and cost scales that include H-N11's saving. A scale
+is the cost of everything else in the stack: H-N11 alone 0.96; with H-N8 at 1.03, 0.99; without the saving, 1.02 and 1.05.
+Only the triggers still in play are simulated: none, 6 calls (today), 8 calls, 6 calls and last step up to 15%, and the `ok`
+variants (the model may answer OK and the harness keeps the first final answer).
+The header line of gate-budget.py still says "base with H-N6 and H-N9": read it as "H-N10 and H-N9".
+Usage: gate-budget-2.py <the arguments of gate-budget.py>"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "cycle25"))
+spec = importlib.util.spec_from_file_location("gb", HERE.parent / "cycle25/gate-budget.py")
+assert spec and spec.loader
+gb = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gb)
+gb.HN6 = {"custom-memory-heap-crash": 0.95}
+KEEP = ("none", "G6", "G6 ok", "G8", "G8 ok", "G6&L15", "G6&L15 ok")
+plain = gb.triggers
+
+
+def triggers(f: dict, cost: float, mx: bool) -> dict[str, float]:
+    out = plain(f, cost, mx)
+    out["G8 ok"] = gb.OK_ONLY * out["G8"]
+    return {k: out[k] for k in KEEP}
+
+
+gb.triggers = triggers
+gb.main()

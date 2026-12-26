@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Cycle 12 (read-only): per-task median turns of round (i) Nycode internal runs in the bench-pr groups (s1-sec, s4,
+s5), as a histogram, and whether `turns` equals the assistant message count of the agent stdout (sample check).
+Usage: int-turns-hist.py <round (i) internal dir>"""
+
+import json
+import statistics
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+root = Path(sys.argv[1]) / "nycode"
+per = defaultdict(list)
+match = mism = 0
+for runs in sorted(root.glob("*/runs.jsonl")):
+    g = runs.parent.name
+    for line in runs.open():
+        r = json.loads(line)
+        if r.get("turns"):
+            per[(g, r["task_id"])].append(r["turns"])
+        out = runs.parent / "artifacts" / f"{g}-{r['task_id']}-{r['rep']}.agent.out"
+        if out.exists() and r.get("turns"):
+            n = sum(1 for ln in out.open(errors="replace") if '"type":"message_end"' in ln and '"role":"assistant"' in ln)
+            match += n == r["turns"]
+            mism += n != r["turns"]
+print(f"turns == assistant message_end count: {match} runs, differs: {mism}")
+for gs in (("s1-sec",), ("s4",), ("s5",), ("s1-sec", "s4", "s5")):
+    meds = [statistics.median(v) for (g, _), v in per.items() if g in gs]
+    print(f"{'+'.join(gs):14} tasks {len(meds):2}: per-task median turns histogram {sorted(Counter(meds).items())}")

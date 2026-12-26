@@ -1,0 +1,6 @@
+beeps last                   n 4  before 0.594  after 0.625  better 1  worse 0  all right 0 -> 0
+lift last                    n 4  before 0.656  after 0.812  better 2  worse 0  all right 1 -> 1
+marks last                   n 4  before 0.719  after 0.781  better 3  worse 1  all right 0 -> 1
+plate last                   n 4  before 0.750  after 1.000  better 4  worse 0  all right 0 -> 4
+steps last                   n 4  before 0.594  after 0.656  better 2  worse 0  all right 0 -> 0
+mean of the tasks: +0.113 (10th percentile +0.069, 90th +0.156, P(> 0) 0.999); cost of the run 0.0324, of the reminder 0.0449

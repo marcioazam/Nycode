@@ -1,0 +1,13 @@
+video-processing h8 #8: reward=0.0 turns=5 cost=0.0363 wall=52.6 stop=end_turn err=None
+video-processing oth2 #8: reward=1.0 turns=6 cost=0.0495 wall=57.5 stop=end_turn err=None
+video-processing oth2 #9: reward=0.0 turns=6 cost=0.0494 wall=58.0 stop=end_turn err=None
+video-processing h8 #10: reward=0.0 turns=5 cost=0.0336 wall=31.8 stop=end_turn err=None
+video-processing h8 #9: reward=1.0 turns=5 cost=0.0365 wall=43.6 stop=end_turn err=None
+video-processing oth2 #7: reward=0.0 turns=10 cost=0.1017 wall=97.0 stop=end_turn err=None
+video-processing oth2 #10: reward=1.0 turns=10 cost=0.0727 wall=73.9 stop=end_turn err=None
+video-processing oth2 #11: reward=0.0 turns=6 cost=0.0516 wall=51.0 stop=end_turn err=None
+video-processing h8 #11: reward=1.0 turns=6 cost=0.0529 wall=49.6 stop=end_turn err=None
+task                                                    h8                            oth2
+video-processing              4/12  US$ 0.0395  5.5m   30s    7/12  US$ 0.0553  6.8m   37s
+h8: 4/12, US$ 0.47 (0.0395 a run), errors 0
+oth2: 7/12, US$ 0.66 (0.0553 a run), errors 0

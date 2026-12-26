@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Cycle 17 (2026-12-21, read-only, exploratory): which TB 2.1 task prompts ask to fix a failing test or a reported
+bug, the trigger of H-N3 v3 ("When the task asks you to fix a failing test or a reported bug in a project that has its
+own tests")? Reads the first user step of agent/trajectory.json in the Nycode round (i) trials (one prompt per task)
+and prints, per matching task, the matched words and the round (i) passes per arm.
+Usage: tb-fix-prompts.py <round (i) TB dir>"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+FIX = re.compile(r"\b(fix(es|ed|ing)?|bugs?|failing tests?|broken|repair)\b", re.IGNORECASE)
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+
+
+def main() -> None:
+    tb = Path(sys.argv[1])
+    prompts: dict[str, str] = {}
+    for trial in sorted((tb / "arms" / "nycode" / "harbor").glob("*/*__*")):
+        task = trial.name.split("__")[0]
+        traj = trial / "agent" / "trajectory.json"
+        if task in prompts or not traj.is_file():
+            continue
+        steps = json.loads(traj.read_text()).get("steps") or []
+        first = next((s for s in steps if s.get("source") == "user"), None)
+        if first is not None:
+            msg = first.get("message")
+            prompts[task] = msg if isinstance(msg, str) else json.dumps(msg, ensure_ascii=False)
+    passes: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for arm in ARMS:
+        for line in open(tb / "arms" / arm / "runs.jsonl"):
+            r = json.loads(line)
+            passes[str(r["task_id"]).split("/")[-1]][arm] += bool(r.get("passed"))
+    hits = {t: sorted({m.group(0).lower() for m in FIX.finditer(p)}) for t, p in prompts.items()}
+    hits = {t: h for t, h in hits.items() if h}
+    print(f"prompts {len(prompts)}; matching {len(hits)}")
+    for t in sorted(hits):
+        key = next((k for k in passes if k.replace(".", "-") == t.replace(".", "-")), t)
+        c = passes[key]
+        print(f"{t:40} {','.join(hits[t]):30} ny {c['nycode']} cc {c['cc-vanilla']} pi {c['pi-vanilla']}")
+
+
+if __name__ == "__main__":
+    main()

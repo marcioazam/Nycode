@@ -1,0 +1,18 @@
+D2 per task: control calls (pass) | reminder calls (pass)
+  chess-best-move              [2, 2, 2, 2] (0) | [3, 3, 4, 5] (0)
+  configure-git-webserver      [4, 5, 6, 7] (2) | [6, 7, 7, 9] (2)
+  custom-memory-heap-crash     [6, 8, 9, 9] (4) | [6, 9, 10, 13] (4)
+  dna-insert                   [6, 6, 6, 7] (0) | [7, 9, 9, 15] (0)
+  large-scale-text-editing     [2, 2, 2, 2] (2) | [3, 3, 3, 5] (4)
+  largest-eigenval             [4, 4, 5, 10] (4) | [5, 8, 9, 10] (4)
+  overfull-hbox                [9, 10, 14, 14] (4) | [7, 11, 12, 12] (4)
+  polyglot-c-py                [2, 2, 2, 3] (4) | [3, 3, 3, 3] (4)
+  query-optimize               [2, 2, 2, 4] (3) | [3, 3, 3, 3] (4)
+  raman-fitting                [7, 8, 13, 19] (0) | [10, 11, 12, 15] (2)
+  video-processing             [4, 4, 5, 5] (1) | [6, 6, 9, 9] (2)
+round (i) Nycode TB tool calls: n 324 quartiles [3.0, 5.0, 9.0]
+  N>= 3: runs 0.75 cost 0.93 failures 39/44
+  N>= 5: runs 0.50 cost 0.82 failures 26/44
+  N>= 8: runs 0.31 cost 0.61 failures 21/44
+  N>=10: runs 0.23 cost 0.54 failures 18/44
+  N>=15: runs 0.09 cost 0.38 failures 12/44

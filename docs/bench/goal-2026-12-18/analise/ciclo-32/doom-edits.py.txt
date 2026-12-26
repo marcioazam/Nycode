@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Cycle 32 (read-only): in the stored Nycode runs of make-doom-for-mips, does the agent change the provided emulator (vm.js), and how do the
+runs that do and do not end? A run changes it when an `edit`/`write` call targets /app/vm.js or a bash command writes to it (sed -i, tee, >,
+cp/mv onto it, or a script that opens it for writing). Numbers only. Usage: doom-edits.py <calls.jsonl>"""
+
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+
+WRITES = re.compile(
+    r"sed\s+-[a-zA-Z]*i[^\n|;]*\bvm\.js\b|>\s*(?:/app/)?vm\.js\b|\b(?:cp|mv)\s+\S+\s+(?:/app/)?vm\.js\b|tee\s+(?:/app/)?vm\.js\b"
+    r"|open\(['\"](?:/app/)?vm\.js['\"],\s*['\"]w|writeFileSync\(['\"](?:/app/)?vm\.js|patch\s+[^\n]*vm\.js|perl\s+-[a-z]*i[^\n]*vm\.js"
+)
+runs: dict[str, dict] = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    if c["task"] != "make-doom-for-mips":
+        continue
+    r = runs.setdefault(c["r"], {"ok": bool(c["ok"]), "end": c["end"], "src": c["src"], "edit": False, "copy": False, "calls": 0})
+    r["calls"] += 1
+    name, args = str(c["name"]).lower(), c.get("args") or {}
+    if name in ("edit", "write"):
+        path = str(args.get("path") or args.get("file_path") or "")
+        r["edit"] |= path.endswith("/vm.js") or path == "vm.js"
+        r["copy"] |= bool(re.search(r"vm[\w.-]+\.js$", path)) and not path.endswith("/vm.js")
+    elif name == "bash":
+        cmd = str(args.get("command") or "")
+        r["edit"] |= bool(WRITES.search(cmd))
+        r["copy"] |= bool(re.search(r"\b(?:cp|sed)\b[^\n;|]*vm\.js[^\n;|]*vm[\w-]+\.js", cmd))
+tab = defaultdict(Counter)
+for r in runs.values():
+    tab[(r["edit"], r["copy"])]["pass" if r["ok"] else f"fail ({r['end']})"] += 1
+print(f"{len(runs)} runs")
+for (e, c), v in sorted(tab.items()):
+    print(f"changed vm.js: {e!s:5} worked on a copy of it: {c!s:5} -> {dict(v)}")
+print({s: f"{sum(r['ok'] for r in runs.values() if r['src'] == s)}/{sum(r['src'] == s for r in runs.values())}" for s in sorted({r["src"] for r in runs.values()})})

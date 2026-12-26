@@ -1,0 +1,8 @@
+condition 1, P(ratio < 1) >= 0.80, by the effect on cost:
+  x0.865: 1.00
+  x0.93: 1.00
+  x0.97: 0.95
+  x1.0: 0.20
+condition 2 (135 runs per arm in the 27 tasks that pass, gap 2): 0.99 against 0.99: 0.06, 0.98 against 0.98: 0.13, 0.97 against 0.99: 0.52, 0.96 against 0.99: 0.72, 0.94 against 0.99: 0.93
+condition 3 (18 runs per arm, gap 2): 0.95 against 0.95: 0.03, 0.85 against 0.95: 0.33, 0.70 against 0.95: 0.82
+condition 5, the total (40 runs per arm, gap 1): 0.99 against 0.99: 0.04, 0.95 against 0.99: 0.50, 0.90 against 0.99: 0.86

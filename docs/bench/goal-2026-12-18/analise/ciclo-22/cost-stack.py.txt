@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Cycle 22 (2026-12-21, exploratory, decides nothing; read-only on round (i) data): with several hypotheses adopted
+together, how much extra Nycode cost per TB run does the amended US$/solved check of criterion (a) against Pi
+(ratio < 1.25, P >= 0.80) still take? Wraps research/cycle9/power-design.py (imported unchanged); the TB part runs with
+the Nycode cost multiplied by each scale and a TB-wide accuracy delta over round (i); no internal part.
+Usage: cost-stack.py --scales 1.0,1.1,1.2 --wt <checkout> --tb <TB dir> --int <internal dir> --ks-tb 8,16
+       --tb-deltas 0.02,0.03 [--sims 300] [--boot 500]"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+PD = Path(__file__).resolve().parents[1] / "cycle9" / "power-design.py"
+
+
+def main() -> int:
+    i = sys.argv.index("--scales")
+    scales = [float(s) for s in sys.argv[i + 1].split(",")]
+    rest = sys.argv[1:i] + sys.argv[i + 2 :]
+    for s in scales:
+        spec = importlib.util.spec_from_file_location("pd", PD)
+        assert spec and spec.loader
+        pd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pd)
+        original = pd.tb_part
+
+        def scaled(rng, pr2, sp, p_ny, ny_costs, refs, scale, *args, _s=s, _f=original):  # noqa: ANN001, ANN002, ANN202
+            return _f(rng, pr2, sp, p_ny, ny_costs, refs, scale * _s, *args)
+
+        pd.tb_part = scaled
+        print(f"== Nycode TB cost x{s}", flush=True)
+        sys.argv = [str(PD), *rest, "--only-tb"]
+        pd.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

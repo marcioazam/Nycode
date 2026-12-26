@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Ad hoc 2026-12-21 cycle 7 (read-only): per trial of one TB task in round (i), the model's output tokens, stream time
+and number of model calls, for nycode (Pi session format) and cc-vanilla (Claude Code session format; entries sharing a
+message id counted once with the last usage). Also the largest single outputs. Usage: turn-out.py <TB dir> <task>"""
+import json
+import sys
+from pathlib import Path
+
+
+def nycode(trial: Path) -> list[tuple[int, float]]:
+    out = []
+    for f in sorted((trial / "agent/pi/sessions").glob("*.jsonl")):
+        for line in f.read_text(errors="replace").splitlines():
+            o = json.loads(line)
+            m = o.get("message") or {}
+            if o.get("type") == "message" and m.get("role") == "assistant":
+                u = m.get("usage") or {}
+                out.append((int(u.get("output") or 0), float(u.get("streamMs") or m.get("durationMs") or 0) / 1000))
+    return out
+
+
+def cc(trial: Path) -> list[tuple[int, float]]:
+    by: dict[str, int] = {}
+    for f in sorted((trial / "agent/sessions/projects").glob("*/*.jsonl")):
+        for line in f.read_text(errors="replace").splitlines():
+            o = json.loads(line)
+            m = o.get("message") or {}
+            if o.get("type") == "assistant" and isinstance(m, dict) and m.get("id"):
+                by[m["id"]] = int((m.get("usage") or {}).get("output_tokens") or 0)
+    return [(v, 0.0) for v in by.values()]
+
+
+root, task = Path(sys.argv[1]), sys.argv[2]
+for arm, fn in (("nycode", nycode), ("cc-vanilla", cc)):
+    for line in (root / "arms" / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        if not r["task_id"].endswith(task):
+            continue
+        calls = fn(Path(r["trial_dir"]))
+        outs = sorted((o for o, _ in calls), reverse=True)
+        print(f"{arm:10} rep {r['rep']} passed {r['passed']!s:5} wall {r['wall_s']:6.0f} calls {len(calls):3} "
+              f"out {sum(outs):6} stream {sum(s for _, s in calls):6.0f}s top5 {outs[:5]}")

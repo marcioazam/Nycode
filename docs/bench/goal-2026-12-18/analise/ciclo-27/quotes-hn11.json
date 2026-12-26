@@ -1,0 +1,15 @@
+[
+ {"id": "cc-agent-loop", "url": "https://code.claude.com/docs/en/agent-sdk/agent-loop", "quote": "Tools that modify state (like `Edit`, `Write`, and `Bash`) run sequentially to avoid conflicts."},
+ {"id": "cc-parallel-order", "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use", "quote": "Tools with side effects, shared state, or ordering requirements might be better run sequentially."},
+ {"id": "kimi-barrier", "url": "https://github.com/MoonshotAI/kimi-code/commit/132c91a817675805b5a3fdbdd7da7cba52009331", "quote": "edits, writes, and non-read-only shell commands execute exclusively in sequence, while consecutive read-only tools and statically verified read-only shell commands run concurrently"},
+ {"id": "omp-read", "url": "https://raw.githubusercontent.com/can1357/oh-my-pi/main/docs/tools/read.md", "quote": "Every call of a message starts at once. `execute()` first waits for the batch's earlier commands"},
+ {"id": "omp-bash", "url": "https://raw.githubusercontent.com/can1357/oh-my-pi/main/docs/tools/bash.md", "quote": "multiple non-pty bash calls in one message run in parallel"},
+ {"id": "meta-harness", "url": "https://arxiv.org/html/2603.28052v1", "quote": "exploratory turns that agents typically spend discovering what tools and files are available"},
+ {"id": "git-harness-p", "url": "https://arxiv.org/html/2611.40368", "quote": "with zero crashes and one timeout"},
+ {"id": "langchain-ctx", "url": "https://langchain.com/blog/improving-deep-agents-with-harness-engineering", "quote": "LocalContextMiddleware"},
+ {"id": "gemini-acp", "url": "https://github.com/google-gemini/gemini-cli/issues/30235", "quote": "batches each run of consecutive calls for which"},
+ {"id": "cc-cache-write", "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching", "quote": "Cache write tokens with a 5-minute TTL are 1.25 times the base input tokens price"},
+ {"id": "cc-cache-read", "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching", "quote": "Cache read tokens are 0.1 times the base input tokens price"},
+ {"id": "git-harness-cost", "url": "https://arxiv.org/html/2611.40368", "quote": "while median per-task cost is slightly higher"},
+ {"id": "cc-cache-refresh", "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching", "quote": "The cache is refreshed for no additional cost each time the cached content is used."}
+]

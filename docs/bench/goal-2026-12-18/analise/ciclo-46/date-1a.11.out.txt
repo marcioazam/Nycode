@@ -1,0 +1,3 @@
+mteb-leaderboard h8 #5: reward=0.0 turns=14 cost=0.0772 wall=324.6 stop=end_turn err=None
+mteb-leaderboard date #5: reward=1.0 turns=10 cost=0.0777 wall=132.3 stop=end_turn err=None
+mteb-leaderboard date #6: reward=1.0 turns=9 cost=0.1071 wall=941.9 stop=end_turn err=None

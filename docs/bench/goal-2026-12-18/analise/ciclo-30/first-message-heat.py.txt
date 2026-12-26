@@ -1,0 +1,60 @@
+"""Does the residual of a Nycode/Pi/CC message (latency - 7.33 ms/token) depend on how long ago the SAME arm (any run) last sent a request, and on
+how long ago the same session did? usage: heat.py <round TB dir>"""
+import json, sys, statistics as st, bisect
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+import numpy as np
+ROUND = Path(sys.argv[1]); REFUSED = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}; S = 0.00733
+def ts(s): return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+M = defaultdict(list)  # arm -> (start, latency, out, idx, own idle or None, task)
+starts = defaultdict(list)
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for line in (ROUND / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line); task = r["task_id"].split("/")[-1]
+        agent = Path(r["trial_dir"]) / "agent"
+        files = [f for f in sorted(agent.glob("sessions/projects/*/*.jsonl")) if not f.name.startswith("agent-")] if arm == "cc-vanilla" else sorted(agent.glob("**/sessions/**/*.jsonl"))
+        for f in files:
+            prev = None; idx = 0; cur = None; rows = {}; prev_start = None
+            for x in f.read_text(encoding="utf-8").split("\n"):
+                if not x.strip(): continue
+                e = json.loads(x)
+                if e.get("type") not in ("message", "user", "assistant") or e.get("isSidechain"): continue
+                m = e.get("message") or {}; t = ts(e["timestamp"])
+                if m.get("role") == "assistant":
+                    u = m.get("usage") or {}; mid = m.get("id") or e.get("id") or e.get("uuid")
+                    if mid != cur:
+                        cur = mid; idx += 1; base = prev
+                        rows[mid] = [base, None, 0, idx, (base - prev_start) if base and prev_start else None, task, m.get("model"), m.get("stopReason")]
+                        if base: starts[arm].append(base); prev_start = base
+                    w = rows[mid]; w[1] = t - base if base else None; w[2] = u.get("output", u.get("output_tokens", 0))
+                elif m.get("role") in ("user", "toolResult"): prev = t
+            if task not in REFUSED:
+                M[arm] += [w for w in rows.values() if w[0] and w[1] and 0 < w[1] < 900 and 0 < w[2] < 800 and w[6] == "claude-sonnet-5-5" and w[7] not in ("error", "aborted")]
+for arm in M:
+    s = sorted(starts[arm]); 
+    def ago(t):  # seconds since the previous request of the arm by ANY run
+        i = bisect.bisect_left(s, t - 0.001); return t - s[i - 1] if i else 1e9
+    M[arm] = [(*w[:6], ago(w[0])) for w in M[arm]]
+bins = [(0, 2), (2, 5), (5, 10), (10, 20), (20, 40), (40, 80), (80, 200), (200, 1e9)]
+print("FIRST message by seconds since the last request of the same arm (any run): residual median (n)")
+for lo, hi in bins:
+    print(f"  {lo:>4}-{hi:<6.0f}", " | ".join(f"{arm[:6]} {st.median([w[1] - S * w[2] for w in M[arm] if w[3] == 1 and lo <= w[6] < hi] or [float('nan')]):5.2f} ({sum(w[3] == 1 and lo <= w[6] < hi for w in M[arm]):3})" for arm in M))
+print("LATER messages by seconds since the last request of the SAME session")
+for lo, hi in [(0, 5), (5, 10), (10, 20), (20, 40), (40, 80), (80, 200), (200, 1000)]:
+    print(f"  {lo:>4}-{hi:<6.0f}", " | ".join(f"{arm[:6]} {st.median([w[1] - S * w[2] for w in M[arm] if w[3] > 1 and w[4] is not None and lo <= w[4] < hi] or [float('nan')]):5.2f} ({sum(w[3] > 1 and w[4] is not None and lo <= w[4] < hi for w in M[arm]):4})" for arm in M))
+# paired by task: later messages split warm (own gap < 10 s) and cold (>= 20 s)
+for name, pick in (("first", lambda w: w[3] == 1), ("later, own gap < 10 s", lambda w: w[3] > 1 and w[4] is not None and w[4] < 10), ("later, own gap 10-30 s", lambda w: w[3] > 1 and w[4] is not None and 10 <= w[4] < 30), ("later, own gap >= 30 s", lambda w: w[3] > 1 and w[4] is not None and w[4] >= 30)):
+    per = {arm: defaultdict(list) for arm in M}
+    for arm in M:
+        for w in M[arm]:
+            if pick(w): per[arm][w[5]].append(w[1] - S * w[2])
+    for ref in ("pi-vanilla", "cc-vanilla"):
+        d = [st.median(per["nycode"][t]) - st.median(per[ref][t]) for t in per["nycode"] if t in per[ref]]
+        rng = np.random.default_rng(1); bs = [np.median(rng.choice(d, len(d))) for _ in range(3000)]
+        n = sum(len(v) for v in per["nycode"].values())
+        print(f"{name:24} nycode - {ref:10}: median of {len(d):2} tasks {np.median(d):+.2f} s [{np.quantile(bs, .05):+.2f}; {np.quantile(bs, .95):+.2f}], slower in {sum(x > 0 for x in d)}; nycode messages {n}")
+print("first message, medians: other run of the arm within 20 s | longer ago")
+for arm in M:
+    a = [w[1] - S * w[2] for w in M[arm] if w[3] == 1 and w[6] < 20]; b = [w[1] - S * w[2] for w in M[arm] if w[3] == 1 and w[6] >= 20]
+    print(f"  {arm:11} {st.median(a):.2f} s (n {len(a)}) | {st.median(b):.2f} s (n {len(b)})")

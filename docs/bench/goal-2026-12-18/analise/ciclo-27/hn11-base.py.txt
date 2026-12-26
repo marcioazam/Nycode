@@ -1,0 +1,52 @@
+"""Cycle 27 (read-only): constants of the H-N11 A/B from the round (i) TB runs of the nycode arm: per task the pass rate (registered
+scoring), the mean cost_usd and the mean cost with the `cache_warm` refreshes of the session files, which Harbor's adapter leaves
+out of cost_usd. Prints the sums over the tasks outside R and the R rows.
+Usage: hn11-base.py <round (i) TB dir> <ab-hn11-suite.json> <R task,...> [--arm nycode]"""
+
+import argparse
+import json
+from collections import defaultdict
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root", type=Path)
+ap.add_argument("suite", type=Path)
+ap.add_argument("r_set")
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+
+
+def warm_usd(trial: Path) -> tuple[float, int]:
+    usd, n = 0.0, 0
+    for f in sorted((trial / "agent").glob("**/sessions/**/*.jsonl")):
+        for line in f.read_text(encoding="utf-8").split("\n"):
+            if '"cache_warm"' not in line:
+                continue
+            e = json.loads(line)
+            if e.get("type") == "usage" and e.get("kind") == "cache_warm":
+                usd += float(e["usage"]["cost"]["total"])
+                n += 1
+    return usd, n
+
+
+rows = defaultdict(list)
+for line in (a.root / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    w, n = warm_usd(Path(r["trial_dir"]))
+    rows[r["task_id"].split("/")[-1]].append((r.get("passed") is True and not r.get("error"), float(r.get("cost_usd") or 0), w, n))
+r_set = set(a.r_set.split(","))
+suite = [t.split("/")[-1] for t in json.loads(a.suite.read_text())["tasks"]]
+assert r_set <= set(suite), sorted(r_set - set(suite))
+mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+out = [0.0, 0.0, 0.0]
+inn = [0.0, 0.0, 0.0]
+for t, v in sorted(rows.items()):
+    m = (mean([x[0] for x in v]), mean([x[1] for x in v]), mean([x[1] + x[2] for x in v]))
+    acc = inn if t in r_set else out
+    for i in range(3):
+        acc[i] += m[i]
+    if t in suite:
+        print(f"{'R' if t in r_set else 'g'} {t:28} pass {m[0]:.2f}  cost_usd {m[1]:.4f}  with refreshes {m[2]:.4f}  refreshes {sum(x[3] for x in v)}")
+print(f"tasks {len(rows)}; runs {sum(len(v) for v in rows.values())}; refreshes {sum(x[3] for v in rows.values() for x in v)}, US$ {sum(x[2] for v in rows.values() for x in v):.4f}")
+print(f"outside R: sum of rates {out[0]:.3f}, sum of mean cost_usd {out[1]:.4f}, with refreshes {out[2]:.4f}")
+print(f"R:         sum of rates {inn[0]:.3f}, sum of mean cost_usd {inn[1]:.4f}, with refreshes {inn[2]:.4f}")

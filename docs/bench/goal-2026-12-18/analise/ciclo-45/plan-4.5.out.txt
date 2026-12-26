@@ -1,0 +1,11 @@
+task                                                    h8                             ft2                             ft4
+plan-cache-stale              4/4   US$ 0.0307  4.0m   19s    4/4   US$ 0.0282  4.2m   17s    4/4   US$ 0.0285  4.0m   17s
+plan-config-json              4/4   US$ 0.0318  3.2m   20s    4/4   US$ 0.0398  4.2m   25s    4/4   US$ 0.0348  4.0m   54s
+plan-discount-bug             4/4   US$ 0.0235  4.0m   15s    4/4   US$ 0.0216  3.0m   14s    4/4   US$ 0.0196  3.0m   13s
+plan-i18n-messages            4/4   US$ 0.0218  3.2m   14s    4/4   US$ 0.0316  3.5m   20s    4/4   US$ 0.0271  3.5m   18s
+plan-ingest-exceptions        4/4   US$ 0.0369  4.0m   19s    4/4   US$ 0.0470  4.2m   24s    4/4   US$ 0.0413  4.0m   23s
+plan-pagination               4/4   US$ 0.0409  4.2m   22s    4/4   US$ 0.0402  4.5m   24s    4/4   US$ 0.0338  3.5m   22s
+plan-split-helpers            4/4   US$ 0.0258  4.0m   15s    4/4   US$ 0.0242  3.2m   14s    4/4   US$ 0.0221  3.5m   14s
+h8: 28/28, US$ 0.85 (0.0302 a run), errors 0
+ft2: 28/28, US$ 0.93 (0.0332 a run), errors 0
+ft4: 28/28, US$ 0.83 (0.0296 a run), errors 0

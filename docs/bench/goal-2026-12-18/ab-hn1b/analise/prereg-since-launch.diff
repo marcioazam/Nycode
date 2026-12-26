@@ -1,0 +1,27 @@
+420a421,446
+> 
+> - **2026-12-23 14:20, com a parte B em curso (72 de 120 execuções, nenhum acerto nem custo lido) e antes de qualquer
+>   dado da parte C e da parte A: os próximos inícios também aceitam o processador dividido.** O lançamento passa
+>   `SHARED_LIMIT_S=4.6` ao `wait-bench.sh`, pela linha de lançamento; nenhuma ferramenta congelada muda. Revisão de
+>   bancada pendente; se ela recusar, a parte C feita assim cai.
+>   - O que mudou: a máquina reiniciou às 12:39 e levou a reserva de CPU, que o dono já queria desligada. A regra
+>     registrada (carga de 15 minutos abaixo de 20) não se cumpre com as sessões dele: 26 a 77 nas 276 medidas de 22/12,
+>     45 a 76 desde o reinício. A parte C esperaria sem fim.
+>   - **Desvio já ocorrido na parte B:** 41 linhas são de antes do reinício, com a reserva; 6 execuções foram cortadas por
+>     ele e refeitas; da retomada das 12:54 em diante não há reserva. Ela começou pela regra registrada (carga 2,4,
+>     máquina recém-ligada), e as sessões do dono vieram depois. Às 14:06 cada contêiner recebia um núcleo inteiro quando
+>     pedia, 1,7 a 1,9 vez mais lento que numa máquina parada (`research/cycle46/cpu-probe-shared.txt`).
+>   - O custo, dito antes (`research/cycle43/slow-host.out`, todo o tempo de ferramenta 2,14 vezes maior): na guarda, 13
+>     das 330 aprovações guardadas passariam do prazo, 11 delas em `schemelike-metacircular-eval`; em R, as 2 de
+>     `make-doom-for-mips`. O tratamento acrescenta trabalho no fim da execução, então um prazo apertado pesa mais nele: a
+>     favor do controle, contra a adoção.
+>   - Por que aceitar: a rodada (ii) vai rodar nas mesmas condições (emenda da regra de começo dela), e os braços vão
+>     intercalados. Regra de adoção, k, sementes, vetos e previsões não mudam. O relato traz a carga de cada etapa, as
+>     execuções de antes e de depois do reinício em cada braço, e o resultado das duas metades da parte B lado a lado.
+>   - **14:45, falha de infraestrutura na parte B:** às 13:37 o disco da máquina encheu por um ou dois minutos (outras
+>     sessões). Uma execução do tratamento em `dna-insert` ficou com o resultado vazio e derrubou o orquestrador quando a
+>     leva acabou, às 14:41; uma do tratamento em `mteb-leaderboard` e uma do controle em `dna-insert` saíram como
+>     infraestrutura. As três são refeitas pela regra de sempre; nenhuma outra transcrição tem erro de disco. Relançado às
+>     14:45 com 72 execuções válidas (36 por braço) e a regra de começo desta emenda.
+>   - Lido sem querer ao procurar a falha: o campo de erro das linhas, que mostra 4 estouros de tempo do controle em
+>     `make-doom-for-mips` e nenhum do tratamento. Nada do desenho, das regras ou da análise muda depois disso.

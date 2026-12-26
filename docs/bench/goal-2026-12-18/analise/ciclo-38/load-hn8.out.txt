@@ -1,0 +1,81 @@
+sysstat: 1224 samples, 2026-12-14 00:10:01 to 2026-12-22 21:20:00
+runs 3578, with a measured load 2066, outside the days of sysstat 1512
+cell = passes/runs, cut runs, agent s median/max, verifier s median/max, verifier timeouts
+
+chess-best-move
+  load 0-12    3/17 cut 0 agent 17/41 ver 14/17 vto 0
+  load 12-24   2/15 cut 0 agent 20/28 ver 18/50 vto 0
+  load 24-36   -
+  load 36-     -
+
+configure-git-webserver
+  load 0-12    14/17 cut 0 agent 116/239 ver 9/17 vto 0
+  load 12-24   1/1 cut 0 agent 187/187 ver 12/12 vto 0
+  load 24-36   1/4 cut 0 agent 182/245 ver 13/16 vto 0
+  load 36-     1/4 cut 0 agent 199/201 ver 29/30 vto 0
+
+custom-memory-heap-crash
+  load 0-12    11/16 cut 0 agent 34/49 ver 11/21 vto 0
+  load 12-24   4/10 cut 0 agent 29/42 ver 18/20 vto 0
+  load 24-36   -
+  load 36-     -
+
+dna-insert
+  load 0-12    1/11 cut 0 agent 36/97 ver 9/13 vto 0
+  load 12-24   1/14 cut 0 agent 40/129 ver 11/19 vto 0
+  load 24-36   0/1 cut 0 agent 44/44 ver 10/10 vto 0
+  load 36-     -
+
+large-scale-text-editing
+  load 0-12    8/11 cut 0 agent 29/43 ver 28/32 vto 0
+  load 12-24   10/11 cut 0 agent 38/41 ver 33/55 vto 0
+  load 24-36   3/4 cut 0 agent 44/48 ver 45/46 vto 0
+  load 36-     -
+
+largest-eigenval
+  load 0-12    11/11 cut 0 agent 41/105 ver 5/6 vto 0
+  load 12-24   10/11 cut 0 agent 46/100 ver 6/13 vto 0
+  load 24-36   -
+  load 36-     2/4 cut 0 agent 113/137 ver 7/8 vto 0
+
+overfull-hbox
+  load 0-12    9/10 cut 0 agent 47/123 ver 33/41 vto 0
+  load 12-24   15/15 cut 0 agent 58/84 ver 45/61 vto 0
+  load 24-36   1/1 cut 0 agent 65/65 ver 56/56 vto 0
+  load 36-     -
+
+polyglot-c-py
+  load 0-12    15/16 cut 0 agent 15/18 ver 7/12 vto 0
+  load 12-24   9/10 cut 0 agent 17/24 ver 12/24 vto 0
+  load 24-36   -
+  load 36-     -
+
+query-optimize
+  load 0-12    14/17 cut 0 agent 151/222 ver 281/330 vto 0
+  load 12-24   3/9 cut 0 agent 202/372 ver 427/453 vto 0
+  load 24-36   -
+  load 36-     -
+
+raman-fitting
+  load 0-12    2/11 cut 0 agent 54/101 ver 5/7 vto 0
+  load 12-24   2/11 cut 0 agent 67/154 ver 6/10 vto 0
+  load 24-36   1/4 cut 0 agent 77/107 ver 9/10 vto 0
+  load 36-     -
+
+video-processing
+  load 0-12    7/21 cut 0 agent 27/53 ver 8/23 vto 0
+  load 12-24   1/5 cut 0 agent 30/62 ver 14/17 vto 0
+  load 24-36   -
+  load 36-     -
+
+all tasks
+  load 0-12    pass 0.850 of 1198, cut 0.033
+  load 12-24   pass 0.795 of 650, cut 0.038
+  load 24-36   pass 0.816 of 114, cut 0.009
+  load 36-     pass 0.721 of 104, cut 0.135
+same task, load 12-24 minus 0-12: 79 cells; ok -0.0036 (se 0.0164); cut +0.0052 (se 0.0058); agent s x1.08; ver s x1.26
+same task, load 24- minus 0-24: 53 cells; ok -0.0709 (se 0.0285); cut +0.0191 (se 0.0216); agent s x1.23; ver s x1.40
+same task, load 24- minus 0-12: 53 cells; ok -0.0677 (se 0.0315); cut +0.0228 (se 0.0202); agent s x1.23; ver s x1.54
+same task and source arm, load 12-24 minus 0-12: 267 cells; ok -0.0074 (se 0.0202); cut +0.0133 (se 0.0106); agent s x1.06; ver s x1.19
+same task and source arm, load 24- minus 0-24: 168 cells; ok -0.0746 (se 0.0273); cut +0.0058 (se 0.0153); agent s x1.11; ver s x1.22
+same task and source arm, load 24- minus 0-12: 116 cells; ok -0.0911 (se 0.0336); cut +0.0369 (se 0.0163); agent s x1.12; ver s x1.41

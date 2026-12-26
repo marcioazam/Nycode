@@ -1,0 +1,175 @@
+bash:3.2 bash@sha256:cf0cad9724a4ef6abc3a94e83bb3b7622770ed3063f4a4827339c0ab62d2b643
+BAD './crash-static | tail -1; echo ${PIPESTATUS[0]}' 
+   base ('0', 'done\n139\n', '') 
+   new  ('0', 'done\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD './crash-static | tail -1; echo "${PIPESTATUS[@]}"' 
+   base ('0', 'done\n139 0\n', '') 
+   new  ('0', 'done\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n') 
+   notes [] want False
+BAD 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end' 
+   base ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   new  ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   notes [] want True
+BAD 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '') 
+   notes [] want False
+BAD './crash-static |& cat; echo $?' 
+   base ('2', '', "/usr/local/bin/bash: -c: line 0: syntax error near unexpected token `&'\n/usr/local/bin/bash: -c: line 0: `./crash-static |& cat; echo $?'\n") 
+   new  ('2', '', "/usr/local/bin/bash: -c: line 0: syntax error near unexpected token `&'\n/usr/local/bin/bash: -c: line 0: `./crash-static |& cat; echo $?'\n") 
+   notes [] want True
+BAD "eval './crash-static | cat'; echo $?" 
+   base ('0', 'line 1\ndone\n0\n', '') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes [] want True
+BAD 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+bash:3.2 | GNU bash, version 3.2.57(1)-release (x86_64-pc-linux-musl) | 116 cases, 10 bad
+bash:4.0 bash@sha256:216eb8415eb5082a4b86e186b438702f4dab9136f0a0c31fc2dc04dff0cf3bd7
+BAD './crash-static | tail -1; echo ${PIPESTATUS[0]}' 
+   base ('0', 'done\n139\n', '') 
+   new  ('0', 'done\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD './crash-static | tail -1; echo "${PIPESTATUS[@]}"' 
+   base ('0', 'done\n139 0\n', '') 
+   new  ('0', 'done\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n') 
+   notes [] want False
+BAD 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end' 
+   base ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   new  ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   notes [] want True
+BAD 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '') 
+   notes [] want False
+BAD "eval './crash-static | cat'; echo $?" 
+   base ('0', 'line 1\ndone\n0\n', '') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes [] want True
+BAD 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+bash:4.0 | GNU bash, version 4.0.44(1)-release (x86_64-pc-linux-musl) | 116 cases, 9 bad
+bash:4.2 bash@sha256:7390140b4332aba874476b726202722c28f14bf49cd6d8678ba258421aec5bd8
+BAD './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n') 
+   notes [] want False
+BAD 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end' 
+   base ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   new  ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   notes [] want True
+BAD 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '') 
+   notes [] want False
+BAD "eval './crash-static | cat'; echo $?" 
+   base ('0', 'line 1\ndone\n0\n', '') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes [] want True
+BAD 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+bash:4.2 | GNU bash, version 4.2.53(2)-release (x86_64-pc-linux-musl) | 116 cases, 7 bad
+bash:4.4 bash@sha256:cee9e2fed0b558a7b41ef4afe2427390556bb87b260bd01e5359b0fb84f00551
+BAD './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n') 
+   notes [] want False
+BAD 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\n\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end' 
+   base ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   new  ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   notes [] want True
+BAD 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '') 
+   notes [] want False
+BAD "eval './crash-static | cat'; echo $?" 
+   base ('0', 'line 1\ndone\n0\n', '') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes [] want True
+BAD 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+bash:4.4 | GNU bash, version 4.4.23(1)-release (x86_64-pc-linux-musl) | 116 cases, 7 bad
+bash:5.0 bash@sha256:3a11b47919567411d691565a53f4e9edd4439f0b50789f04fcd8a470e10f2e5a
+BAD './crash-static' 
+   base ('139', 'line 1\ndone\n', 'Segmentation fault\n') 
+   new  ('139', 'line 1\ndone\n', '/usr/local/bin/bash: line 1:   PID Segmentation fault      ./crash-static\n') 
+   notes [] want False
+BAD 'echo one two | cat; echo $_' 
+   base ('0', 'one two\n/usr/local/bin/bash\n', '') 
+   new  ('0', 'one two\nunset NYCODE_BASH_PRELUDE __nycode_n=0 __nycode_pipe() { local i=0 n=$# while ((i += 1, i < n)); do case $1 in 13[2-9] | 15[239]) echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2 __nycode_pipe() { :; } return ;; esac shift done } __nycode_t=\'case "${PIPESTATUS[*]-}" in *13[2-9]?* | *15[239]?*) __nycode_pipe "${PIPESTATUS[@]}" ;; esac\' trap "$__nycode_t" EXIT trap "$__nycode_t; ((__nycode_n += 1, __nycode_n < 5000)) || trap - DEBUG" DEBUG\n', '') 
+   notes [] want False
+BAD 'echo one two; ./crash-static | cat; echo "$_"' 
+   base ('0', 'one two\nline 1\ndone\ntwo\n', '') 
+   new  ('0', 'one two\nline 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+BAD "trap 'echo dbg' DEBUG; echo a | cat; echo b" 
+   base ('0', 'dbg\ndbg\na\ndbg\nb\n', '') 
+   new  ('0', 'dbg\ndbg\na\ndbg\nb\ndbg\n', '') 
+   notes [] want False
+BAD './crash-static | cat; (echo a | cat); f() { ./crash-static | cat; }; f; echo end' 
+   base ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   new  ('0', 'line 1\ndone\na\nline 1\ndone\nend\n', '') 
+   notes [] want True
+BAD 'exec 2>&1; ./crash-static | cat' 
+   base ('0', 'line 1\ndone\n', '') 
+   new  ('0', 'line 1\ndone\n[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n', '') 
+   notes [] want False
+BAD "eval './crash-static | cat'; echo $?" 
+   base ('0', 'line 1\ndone\n0\n', '') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes [] want True
+BAD 'alias x=y; ./crash-static | cat; declare -p __nycode_n >/dev/null; echo $?' 
+   base ('0', 'line 1\ndone\n1\n', '/usr/local/bin/bash: line 0: declare: __nycode_n: not found\n') 
+   new  ('0', 'line 1\ndone\n0\n', '') 
+   notes ['[pipeline: command 1 of 2 was killed by SIGSEGV (status 139); reported once per call]\n'] want True
+bash:5.0 | GNU bash, version 5.0.18(1)-release (x86_64-pc-linux-musl) | 116 cases, 8 bad
+02:10:17 done

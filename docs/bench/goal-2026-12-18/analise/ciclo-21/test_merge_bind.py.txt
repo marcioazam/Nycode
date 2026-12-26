@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Self-test of merge-bind.sh with a stub `gh` that answers from fixtures through the system jq (no network)."""
+
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "merge-bind.sh"
+HEAD, MEASURED = "a" * 40, "b" * 40
+STUB = """#!/usr/bin/env bash
+set -euo pipefail
+case "$1 $2" in
+"pr view") f=pr.json ;;
+"api repos/marcioazam/Nycode/compare/main...%s") f=main.json ;;
+"api repos/marcioazam/Nycode/compare/%s...%s") f=measured.json ;;
+*) echo "stub gh: unexpected $*" >&2; exit 9 ;;
+esac
+[[ ${@: -2:1} == --jq ]]
+jq -r "${@: -1}" "$(dirname "$0")/$f"
+""" % (HEAD, MEASURED, HEAD)
+
+
+def files(*names: str) -> list[dict[str, str]]:
+    return [{"filename": n} for n in names]
+
+
+def case(want: str, why: str, *argv: str, pr: object = None, main: object = None, measured: object = None) -> None:
+    d = Path(tempfile.mkdtemp(prefix="merge-bind-test-"))
+    (d / "gh").write_text(STUB)
+    (d / "gh").chmod(0o755)
+    fixtures = {
+        "pr": pr or {"state": "OPEN", "baseRefName": "main", "headRefOid": HEAD},
+        "main": main or {"behind_by": 0, "files": files("packages/x.ts")},
+        "measured": measured or {"behind_by": 0, "files": files("docs/bench/baseline-main/runs.jsonl", "README.md")},
+    }
+    for name, value in fixtures.items():
+        (d / f"{name}.json").write_text(json.dumps(value))
+    env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}"}
+    r = subprocess.run(["bash", str(SCRIPT), *(argv or ("660", MEASURED))], capture_output=True, text=True, env=env)
+    got = r.stdout.split(":")[0] or "ERROR"
+    assert (got, r.returncode) == (want, 0 if want == "BOUND" else r.returncode or -1) and why in r.stdout + r.stderr, (
+        f"want {want} ({why!r}), got {got} rc {r.returncode}: {r.stdout}{r.stderr}")
+    print(f"ok {want}: {why}")
+
+
+case("BOUND", "2 data or record file(s)")
+case("BOUND", "0 data or record file(s)", measured={"behind_by": 0, "files": []})
+case("BOUND", "1 data or record file(s)", measured={"behind_by": 0, "files": files(".leak-allow")})
+case("REFUSED", "is MERGED on base main", pr={"state": "MERGED", "baseRefName": "main", "headRefOid": HEAD})
+case("REFUSED", "is OPEN on base next", pr={"state": "OPEN", "baseRefName": "next", "headRefOid": HEAD})
+case("REFUSED", "lacks 3 commit(s) of main", main={"behind_by": 3, "files": []})
+case("REFUSED", "does not hold the measured", measured={"behind_by": 1, "files": []})
+for path in ("packages/coding-agent/src/x.ts", "packages/coding-agent/docs/x.md", "bench/arms/nycode", "README.md.ts",
+             "xREADME.md", "scripts/build/bundle.sh"):  # fmt: skip
+    case("REFUSED", f"changed after the measured head: {path}",
+         measured={"behind_by": 0, "files": files("docs/ADR.md", path)})  # fmt: skip
+case("REFUSED", "changed after the measured head: packages/a.ts",
+     measured={"behind_by": 0, "files": [{"filename": "docs/a.ts", "previous_filename": "packages/a.ts"}]})  # fmt: skip
+case("REFUSED", "cuts the file list at 300", measured={"behind_by": 0, "files": files(*[f"docs/{i}" for i in range(300)])})
+case("BOUND", "299 data or record file(s)", measured={"behind_by": 0, "files": files(*[f"docs/{i}" for i in range(299)])})
+case("REFUSED", "usage", "660", MEASURED[:12])
+case("REFUSED", "usage", "660")
+case("REFUSED", "usage", "x", MEASURED)
+case("ERROR", "stub gh: unexpected", "660", "c" * 40)
+print("all ok")

@@ -1,0 +1,12 @@
+  configure-git-webserver      n 4 a 0.07F 0.07P 0.10P 0.12F
+  custom-memory-heap-crash     n 4 a 0.45P 0.94P 1.00P 1.44P
+  dna-insert                   n 4 a 0.20F 0.24F 0.39F 0.43F
+  largest-eigenval             n 3 a 0.15P 0.15P 0.23P
+  overfull-hbox                n 4 a 0.14P 0.15P 0.21P 0.27P
+  raman-fitting                n 4 a 0.08F 0.12P 0.12F 0.12P
+  video-processing             n 2 a 0.13F 0.15P
+D2 treated runs 44; no reminder 0; firing with >= 6 calls before it: 25
+  a = post/(wall-post): mean 0.298 median 0.151 p25 0.117 p75 0.331 n 25
+projection a=mean 0.298: TB-wide wall factor f 1.148 (runs with >= 6 steps: 0.50)
+projection a=median 0.151: TB-wide wall factor f 1.077 (runs with >= 6 steps: 0.50)
+projection a=p75 0.331: TB-wide wall factor f 1.164 (runs with >= 6 steps: 0.50)

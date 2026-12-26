@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Cycle 21 (read-only): exact first-request token difference between two arms of a Harbor round (A/B), per task, with
+the transcript parser of goal18-tools/crit-c-prefix.py (its side() and medians(); main() and its log are not called).
+Prints only token counts, never pass/fail. Run from a checkout matching crit-c-prefix.py's pins
+(~/source/nycode-bench-g18). Usage: prefix-arms.py <round-dir> <treatment arm> <control arm> [control round-dir]
+(the optional last argument reads the control arm from another round, e.g. round (i)).
+"""
+
+import importlib.util
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+
+
+def load_tool():
+    spec = importlib.util.spec_from_file_location("crit_c_prefix", T18 / "crit-c-prefix.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def main() -> int:
+    rd, treat, ctrl = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+    rd2 = Path(sys.argv[4]) if len(sys.argv) > 4 else rd
+    cp = load_tool()
+    cp.check_pinned()
+    a, b = cp.side(rd / "arms" / treat / "runs.jsonl"), cp.side(rd2 / "arms" / ctrl / "runs.jsonl")
+    tasks = sorted(set(a.by) & set(b.by))
+    am, bm = cp.medians(a.by, tasks), cp.medians(b.by, tasks)
+    common = [t for t in tasks if t in am and t in bm]
+    diffs = {t: am[t] - bm[t] for t in common}
+    for t in common:
+        print(f"{t}: {treat} {am[t]:.0f} {ctrl} {bm[t]:.0f} diff {diffs[t]:+.0f}")
+    if diffs:
+        print(f"tasks {len(common)}; mean diff {statistics.fmean(diffs.values()):+.1f}; "
+              f"distinct {Counter(diffs.values()).most_common(5)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

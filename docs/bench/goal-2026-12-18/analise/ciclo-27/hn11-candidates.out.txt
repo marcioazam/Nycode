@@ -1,0 +1,32 @@
+task                               hit  cut low/high     US$/run  CV    trial s  round(i)  stored
+polyglot-c-py                      4/4   31.2%  37.9%  0.0175  0.30      59   4/4     11/16
+regex-log                          4/4   27.5%  49.0%  0.0274  0.15      68   4/4     16/16
+write-compressor                   4/4   15.0%  45.5%  0.0662  0.19      96   4/4     16/16
+sparql-university                  2/4   11.9%  21.8%  0.0449  0.15      63   4/4     16/16
+torch-tensor-parallelism           3/4    8.8%  15.2%  0.0311  0.25     149   4/4     13/16
+kv-store-grpc                      2/4    8.8%   8.9%  0.0181  0.12      57   4/4     16/16
+password-recovery                  2/4    8.5%  10.6%  0.0384  0.32      64   4/4     16/16
+merge-diff-arc-agi-task            3/4    6.7%   8.5%  0.0361  0.06     100   4/4     16/16
+dna-assembly                       4/4    6.7%  25.9%  0.1162  0.18     119   2/4     12/16
+polyglot-rust-c                    2/4    6.4%  13.7%  0.0342  0.31      72   4/4     16/16
+torch-pipeline-parallelism         2/4    5.9%   8.0%  0.0308  0.09     170   2/4     11/16
+bn-fit-modify                      2/4    5.9%   7.2%  0.0234  0.11      59   4/4     15/16
+overfull-hbox                      2/4    5.7%   8.8%  0.0659  0.21     120   4/4     15/16
+sqlite-db-truncate                 4/4    3.7%   6.1%  0.0514  0.26      54   4/4     16/16
+crack-7z-hash                      3/4    3.6%  11.5%  0.0540  0.68     153   4/4     14/16
+build-pov-ray                      2/4    3.0%   6.6%  0.0404  0.25     114   4/4     14/16
+dna-insert                         4/4    2.7%  11.8%  0.1282  0.39     118   1/4     1/16
+rstan-to-pystan                    2/4    2.6%   7.7%  0.0895  0.18     666   4/4     13/16
+sqlite-with-gcov                   1/4    2.4%   2.8%  0.0173  0.10     124   4/4     16/16
+build-pmars                        1/4    2.3%   3.6%  0.0382  0.20      87   4/4     15/16
+gpt2-codegolf                      3/4    2.1%   2.1%  0.1750  0.29     145   4/4     13/16
+feal-linear-cryptanalysis          1/4    2.0%   8.9%  0.0965  1.50     988   2/4     7/16
+path-tracing-reverse               4/4    1.9%   3.0%  0.3199  0.26     183   4/4     16/16
+financial-document-processor       4/4    1.2%   1.2%  0.2087  0.07      99   4/4     16/16
+adaptive-rejection-sampler         1/4    1.0%   5.4%  0.1274  0.30     346   4/4     15/16
+raman-fitting                      1/4    0.6%   0.6%  0.0602  0.33      88   2/4     4/16
+make-mips-interpreter              3/4    0.6%   0.6%  0.2429  0.15     306   4/4     15/16
+install-windows-3.11               2/4    0.5%   0.8%  0.4878  0.45    1858   1/4     3/16
+vulnerable-secret                  1/4    0.5%   0.6%  0.0703  0.42      68   4/4     14/16
+extract-moves-from-video           1/4    0.1%   0.1%  0.4491  0.76    1952   1/4     2/16
+81-task sum of mean cost US$ 7.002; sum of low cuts US$ 0.0885 (1.26%), high US$ 0.1923 (2.75%)

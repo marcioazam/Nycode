@@ -1,0 +1,48 @@
+ok PASS: direct add-47
+ok PASS: direct cut-30
+ok PASS: direct add-165
+ok FAIL: direct add-166
+ok REFUSED: direct spread
+ok REFUSED: direct two-tasks
+ok REFUSED: direct bad-arm
+ok REFUSED: direct no-arm
+ok REFUSED: direct bad-tier
+ok REFUSED: direct no-tier
+ok REFUSED: direct bad-git_sha
+ok REFUSED: direct no-git_sha
+ok REFUSED: direct bad-errors
+ok REFUSED: direct no-errors
+ok REFUSED: direct bad-not_verified
+ok REFUSED: direct no-not_verified
+ok REFUSED: direct bad-overlay_sha
+ok REFUSED: direct no-overlay_sha
+ok REFUSED: direct bad-model
+ok REFUSED: direct no-model
+ok REFUSED: direct bad-effort
+ok REFUSED: direct no-effort
+ok REFUSED: direct zero-is-not-false
+ok REFUSED: direct link-runs.jsonl
+ok REFUSED: direct link-meta.json
+ok REFUSED: direct 0000000000000000000000000000000000000000
+ok REFUSED: direct a0f4ea7d9149
+ok REFUSED: direct <tmp>/3150ecd5e0294534a81ae047ddac559de481d774/runs.jsonl
+ok PASS: parts tokens:x:165
+ok FAIL: parts tokens:x:166
+ok FAIL: parts tokens:hn6:47 tokens:hn8:85 tokens:hn3r:79
+ok REFUSED: parts tokens:a:300 tokens:b:-140
+ok REFUSED: parts tokens:a:300 tokens:b:-inf
+ok REFUSED: parts tokens:a:300 tokens:b:inf
+ok REFUSED: parts tokens:a:300 tokens:b:nan
+ok PASS: parts ab:<tmp>/ab:t:c
+ok PASS: parts cut:<tmp>/ab:c:t
+ok PASS: parts tokens:x:200 cut:<tmp>/ab:c:t
+ok REFUSED: parts ab:<tmp>/ab:t:t
+ok REFUSED: parts ab:<tmp>/ab:c:t
+ok REFUSED: parts cut:<tmp>/ab:t:c
+ok REFUSED: parts ab:<tmp>/ab:t:c ab:<tmp>/ab:c:t
+ok REFUSED: parts ab:<tmp>/ab:t
+ok REFUSED: parts nope:1
+ok REFUSED: parts --allow-reduction ab:<tmp>/ab:c:t
+ok REFUSED: parts tokens:x:1
+ok REFUSED: parts tokens:x:1
+all ok

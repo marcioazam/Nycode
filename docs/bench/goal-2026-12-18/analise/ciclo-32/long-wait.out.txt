@@ -1,0 +1,28 @@
+3578 runs; calls wrapped in `timeout N`, N > 120, that ran 120 s or more: {'still running at the end': 45, 'cut by its own timeout': 63, 'ended by itself after 120 s': 62}; seconds beyond 120: {'still running at the end': 0, 'cut by its own timeout': 37461, 'ended by itself after 120 s': 7606}
+  runs with `still running at the end`: 45, passes 13
+  runs with `cut by its own timeout`: 49, passes 33
+  runs with `ended by itself after 120 s`: 49, passes 19
+  make-doom-for-mips                 {'ended by itself after 120 s': 37, 'still running at the end': 26, 'cut by its own timeout': 11}  (runs 42, passes 5)
+  schemelike-metacircular-eval       {'cut by its own timeout': 42, 'still running at the end': 14, 'ended by itself after 120 s': 17}  (runs 42, passes 39)
+  mteb-leaderboard                   {'ended by itself after 120 s': 7, 'cut by its own timeout': 1}  (runs 42, passes 10)
+  make-mips-interpreter              {'cut by its own timeout': 6}  (runs 42, passes 37)
+  extract-moves-from-video           {'still running at the end': 1}  (runs 42, passes 8)
+  chess-best-move                    {'still running at the end': 1}  (runs 46, passes 7)
+  rstan-to-pystan                    {'cut by its own timeout': 1}  (runs 42, passes 23)
+  adaptive-rejection-sampler         {'cut by its own timeout': 1}  (runs 42, passes 40)
+  path-tracing                       {'ended by itself after 120 s': 1}  (runs 42, passes 42)
+make-doom-for-mips by source arm:
+  g18-round-i-tb21-7423f7fe2fa2/nycode                         0/4
+  goal11-final-tb21-5b6cf9751c8a/nycode                        1/2
+  goal11-final-tb21-98d8b53cc188/nycode                        0/2
+  goal11-tb21-h7-20261211/nycode                               1/4
+  goal11-tb21-h7-20261211/nycode-bashbg                        1/2
+  goal11-tb21-h7-20261211/nycode-parity-bashbg                 0/2
+  goal11-tb21-h7-20261211/nycode-verify                        0/4
+  goal11-tb21-h7-20261211/nycode-verify-bashbg                 0/2
+  goal11-tb21-r3-20261212/nycode                               0/4
+  goal11-tb21-r3-20261212/nycode-h11-h16-h23                   1/2
+  goal11-tb21-r3-20261212/nycode-h17                           1/4
+  goal11-tb21-r3-20261212/nycode-h17-placebo                   0/4
+  goal11-tb21-r3-20261212/nycode-h20                           0/4
+  goal11-tb21-r3-20261212/nycode-h22                           0/2

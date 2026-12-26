@@ -1,0 +1,36 @@
+"""Split text into sentences and words."""
+
+import re
+
+_ABBREVIATIONS = {
+    "english": "dr etc inc jr mr mrs ms no prof sr st vs",
+    "portuguese": "art av cia dr dra etc exmo fl ltda n núm p pág prof profa r s.a sr sra tel v",
+    "spanish": "art av cía dr dra etc núm p pág prof sr sra tel ud",
+}
+
+
+def sent_tokenize(text, *, doc_id, language="english"):
+    """Return the sentences of ``text``.
+
+    :param text: the text to split.
+    :param doc_id: identifier of the document, used in the messages of the ``nltk`` logger.
+    :param language: language of the text: ``"english"`` (default), ``"portuguese"`` or ``"spanish"``. It selects the
+        abbreviations whose dot does not end a sentence.
+    """
+    known = set(_ABBREVIATIONS[language].split())
+    sentences, start = [], 0
+    for found in re.finditer(r"[.!?]+[\"')\]]*(?=\s+[A-ZÀ-Ý0-9\"'(])", text):
+        before = re.search(r"(\S+)$", text[start : found.start()])
+        word = before.group(1).lower().lstrip("(\"'") if before else ""
+        if found.group().startswith(".") and word in known:
+            continue
+        sentences.append(text[start : found.end()].strip())
+        start = found.end()
+    if rest := text[start:].strip():
+        sentences.append(rest)
+    return sentences
+
+
+def word_tokenize(text, *, doc_id, language="english"):
+    """Return the words and punctuation marks of ``text``. The parameters are those of ``sent_tokenize``."""
+    return [w for s in sent_tokenize(text, doc_id=doc_id, language=language) for w in re.findall(r"\w+(?:[-']\w+)*|[^\w\s]", s)]

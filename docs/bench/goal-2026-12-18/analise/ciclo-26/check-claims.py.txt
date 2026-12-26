@@ -1,0 +1,53 @@
+"""Checks four claims of the cycle 26 note: final text of the runs that did not see the crash, valgrind in the image, cost by
+outcome in round (i), and hidden or visible signal deaths in the internal suites of round (i)."""
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages  # noqa: E402
+
+rows = [json.loads(x) for x in open("/tmp/goal18/c26/tokens.jsonl")]
+rows = [r for r in rows if r["task"] == "custom-memory-heap-crash"]
+SEEN = re.compile(r"Segmentation fault|SIGSEGV|core dumped")
+NOREP = re.compile(r"(could ?n.t|can.?t|cannot|unable to|did ?n.t|does ?n.t|not|no longer|never) (\w+ ){0,3}(reproduc|crash)|no crash", re.I)
+kinds, vg = Counter(), Counter()
+for r in rows:
+    last, saw = "", False
+    for m in messages(Path(r["trial"])):
+        c = m.get("content")
+        for b in c if isinstance(c, list) else []:
+            if m.get("role") == "assistant" and b.get("type") == "text":
+                last = b["text"]
+            if m.get("role") == "toolResult" and b.get("type") == "text":
+                saw |= bool(SEEN.search(b["text"]))
+                for x in re.findall(r"valgrind: [^\n]{0,110}|ERROR SUMMARY: [^\n]{0,60}|definitely lost[^\n]{0,40}", b["text"]):
+                    vg[x[:90]] += 1
+    k = (("saw" if saw else "blind"), "pass" if r["ok"] else "fail", bool(NOREP.search(last)))
+    kinds[k] += 1
+    if not saw and not k[2]:
+        print("blind without the words:", r["trial"][-28:], "ok" if r["ok"] else "fail", "|", last[:420].replace("\n", " "))
+print(kinds)
+for x, n in vg.most_common(8):
+    print(n, x)
+
+base = Path.home() / "source/nycode/docs/bench/goal-2026-12-18/round-i/tb21/arms/nycode/runs.jsonl"
+for x in open(base):
+    r = json.loads(x)
+    if r["task_id"].endswith("custom-memory-heap-crash"):
+        print("round (i)", r.get("passed"), r.get("error"), f"{float(r['cost_usd']):.4f}")
+
+INT = Path.home() / ".local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode"
+SIG = re.compile(r"Segmentation fault|Aborted \(core|core dumped|Bus error|Floating point exception|Illegal instruction|\bKilled\b|SIG(?:SEGV|ABRT|BUS|KILL|FPE|ILL)")
+n = hits = 0
+for f in INT.rglob("*.jsonl"):
+    if "sessions" not in str(f):
+        continue
+    n += 1
+    for line in open(f, errors="replace"):
+        if '"toolResult"' in line and SIG.search(line):
+            hits += 1
+            print("internal:", str(f)[len(str(INT)) + 1:][:90], SIG.search(line).group(0))
+print("internal session files", n, "tool results with a signal death", hits)

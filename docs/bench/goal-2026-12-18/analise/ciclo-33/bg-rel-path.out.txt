@@ -1,0 +1,6 @@
+3578 runs; the pattern is in 84 runs of 5 tasks
+  kv-store-grpc                      relative 42/42   absolute 0/0   no such command 0/0
+  install-windows-3.11               relative 4/34   absolute 5/8   no such command 0/0
+  rstan-to-pystan                    relative 2/4   absolute 0/0   no such command 21/38
+  adaptive-rejection-sampler         relative 3/3   absolute 0/0   no such command 37/39
+  cobol-modernization                relative 1/1   absolute 0/0   no such command 41/41

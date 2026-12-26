@@ -16,6 +16,12 @@ export function resolveCli(): string {
 export const CLI = resolveCli();
 export const NODE = process.execPath;
 
+/**
+ * The time limits here only stop a hang and prove nothing. On a loaded machine a CLI gets a fraction of a CPU, so each
+ * limit that a caller gives is multiplied by this.
+ */
+const PATIENCE = 3;
+
 export interface CliResult {
 	code: number | null;
 	signal: NodeJS.Signals | null;
@@ -52,7 +58,7 @@ export function runCli(sandbox: Sandbox, args: string[], options: RunOptions = {
 	});
 	child.stdin.on("error", () => {}); // a CLI that exits before reading stdin closes the pipe; the exit code decides
 	child.stdin.end(options.input ?? "");
-	const timeoutMs = options.timeoutMs ?? 60_000;
+	const timeoutMs = (options.timeoutMs ?? 60_000) * PATIENCE;
 	return new Promise((resolve, reject) => {
 		const timer = setTimeout(() => {
 			child.kill("SIGKILL");
@@ -77,9 +83,10 @@ export function runCli(sandbox: Sandbox, args: string[], options: RunOptions = {
 export async function waitFor<T>(
 	what: string,
 	probe: () => T | undefined | null | false,
-	timeoutMs = 20_000,
+	limitMs = 20_000,
 	describe?: () => string,
 ): Promise<T> {
+	const timeoutMs = limitMs * PATIENCE;
 	const deadline = Date.now() + timeoutMs;
 	for (;;) {
 		const value = probe();
@@ -188,7 +195,7 @@ export function spawnCli(sandbox: Sandbox, args: string[], options: Omit<RunOpti
 			),
 		close: async (timeoutMs = 15_000) => {
 			child.stdin?.end();
-			const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+			const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs * PATIENCE);
 			const status = await exited;
 			clearTimeout(timer);
 			return status;

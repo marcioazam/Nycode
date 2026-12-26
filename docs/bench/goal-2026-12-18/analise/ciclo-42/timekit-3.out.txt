@@ -1,0 +1,13 @@
+multi-timekit ft2 #0: reward=1.0 turns=3 cost=0.0347 wall=40.2 stop=end_turn err=None
+multi-timekit ft2 #1: reward=1.0 turns=3 cost=0.0371 wall=40.1 stop=end_turn err=None
+multi-timekit ft2 #3: reward=1.0 turns=3 cost=0.0353 wall=39.9 stop=end_turn err=None
+multi-timekit ft2 #4: reward=1.0 turns=3 cost=0.0337 wall=41.9 stop=end_turn err=None
+multi-timekit ft2 #2: reward=1.0 turns=3 cost=0.0355 wall=43.1 stop=end_turn err=None
+multi-timekit ft2 #5: reward=1.0 turns=3 cost=0.0324 wall=23.7 stop=end_turn err=None
+multi-timekit ft2 #6: reward=1.0 turns=3 cost=0.0359 wall=23.9 stop=end_turn err=None
+multi-timekit ft2 #7: reward=1.0 turns=3 cost=0.0336 wall=25.7 stop=end_turn err=None
+multi-timekit ft2 #9: reward=1.0 turns=3 cost=0.0329 wall=23.1 stop=end_turn err=None
+multi-timekit ft2 #8: reward=1.0 turns=3 cost=0.0387 wall=25.7 stop=end_turn err=None
+task                                                   ft2
+multi-timekit                10/10  US$ 0.0350  3.0m   29s
+ft2: 10/10, US$ 0.35 (0.0350 a run), errors 0

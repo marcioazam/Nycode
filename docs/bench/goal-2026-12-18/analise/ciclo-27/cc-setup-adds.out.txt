@@ -1,0 +1,30 @@
+== regex-log alexgshaw/regex-log@sha256:90101b2e815323a8da20528a1439bebc407eb9761c9c68a3d557730856c878e9
+os ubuntu 24.04
+before: ps pgrep pkill perl 
+rc 0 need: curl nodejs npm seconds 333
+11 upgraded, 667 newly installed, 0 to remove and 40 not upgraded.
+after:  python3 gcc g++ cc make git node npm ps pgrep pkill curl perl strings 
+Python 3.12.3
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+v18.19.1
+git version 2.43.0
+== cobol-modernization alexgshaw/cobol-modernization@sha256:593ab9df3d83f771e927888b2d9436b380cdf7ec4d0af2a9f0802d541edebba0
+os debian 12
+before: python3 pip3 gcc cc perl strings 
+rc 0 need: curl nodejs npm procps seconds 146
+6 upgraded, 585 newly installed, 0 to remove and 56 not upgraded.
+after:  python3 pip3 gcc g++ cc make git node npm ps pgrep pkill curl perl strings 
+Python 3.13.7
+gcc (Debian 12.2.0-14+deb12u1) 12.2.0
+v18.20.4
+git version 2.39.5
+== fix-code-vulnerability alexgshaw/fix-code-vulnerability@sha256:cac325252991f823713b2d0441502972901dd782bd67f66c03d9b1e410dac5c0
+os debian 13
+before: python3 pip3 git perl 
+rc 0 need: curl nodejs npm procps seconds 185
+9 upgraded, 599 newly installed, 0 to remove and 55 not upgraded.
+after:  python3 pip3 gcc g++ cc make git node npm ps pgrep pkill curl perl strings 
+Python 3.11.14
+gcc (Debian 14.2.0-19) 14.2.0
+v20.19.2
+git version 2.47.3

@@ -1,0 +1,20 @@
+wave 0: 243 trials, span 4.57 h (raw 10.17), work/jobs 4.08 h, slots used 0.89
+wave 1: 243 trials, span 5.05 h (raw 5.05), work/jobs 3.91 h, slots used 0.77
+wave 2: 243 trials, span 5.02 h (raw 5.02), work/jobs 3.98 h, slots used 0.79
+wave 3: 243 trials, span 4.33 h (raw 4.33), work/jobs 3.66 h, slots used 0.85
+trials running when the host slept: 8; mean span 4.74 h
+k 8: 38 h (35 to 40)
+k 12: 57 h (52 to 61)
+k 16: 76 h (69 to 81)
+cc-vanilla  agent_execution     4.34 slot hours per wave
+cc-vanilla  agent_setup         5.89 slot hours per wave
+cc-vanilla  environment_setup   0.09 slot hours per wave
+cc-vanilla  verifier            0.62 slot hours per wave
+nycode      agent_execution     4.37 slot hours per wave
+nycode      agent_setup         0.33 slot hours per wave
+nycode      environment_setup   0.09 slot hours per wave
+nycode      verifier            0.66 slot hours per wave
+pi-vanilla  agent_execution     4.85 slot hours per wave
+pi-vanilla  agent_setup         0.66 slot hours per wave
+pi-vanilla  environment_setup   0.09 slot hours per wave
+pi-vanilla  verifier            0.66 slot hours per wave

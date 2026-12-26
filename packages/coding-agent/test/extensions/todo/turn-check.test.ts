@@ -56,11 +56,14 @@ describe("todo turn check", () => {
 		const pm: Entry = { type: "custom", customType: "plan-mode", data: { enabled: true } };
 		assert.equal(decideTurnCheck([pm, user(), bash3()], [], open), undefined);
 	});
-	it("skips after a completion-gate or plan-gate block in this turn (branch or drafts), not in an earlier turn", () => {
+	it("skips after a completion-gate or plan-gate block or a verification reminder in this turn, not in an earlier turn", () => {
 		const gate = (t: string): Entry => ({ type: "custom_message", customType: t, content: "x" });
 		assert.equal(decideTurnCheck([user(), bash3(), gate("completion-gate")], [], open), undefined);
 		assert.equal(decideTurnCheck([user(), bash3()], [gate("plan-gate")], open), undefined);
+		assert.equal(decideTurnCheck([user(), bash3()], [gate("verify-reminder")], open), undefined);
+		assert.equal(decideTurnCheck([user(), bash3(), gate("verify-reminder")], [], open), undefined);
 		assert.equal(decideTurnCheck([user(), gate("completion-gate"), user(), bash3()], [], open)?.kind, "list");
+		assert.equal(decideTurnCheck([user(), gate("verify-reminder"), user(), bash3()], [], open)?.kind, "list");
 	});
 	it("plan-linked open items are not listed (plan-gate covers plan execution)", () => {
 		assert.equal(decideTurnCheck([user(), bash3()], [], [item(1, "in_progress", { planStep: 1 })]), undefined);

@@ -1,0 +1,68 @@
+nycode vs pi: covered 81; P 1.0000; mean diff -176.0; median diff -176.0; min -176.0; max -176.0
+  nycode per-task median: min 2233, max 4016, sd 291.3
+  shift +  0 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 10 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 20 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 30 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 40 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 50 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 60 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 70 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 80 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 90 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +100 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +110 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +120 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +130 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +140 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +150 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +160 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +170 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +180 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +190 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +200 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +210 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +220 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +230 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +240 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +250 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +260 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +270 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +280 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +290 tokens: P 0.0000; tasks where nycode is not smaller 81
+  shift +300 tokens: P 0.0000; tasks where nycode is not smaller 81
+  first shift with P < 0.8: 180
+nycode vs cc: covered 81; P 1.0000; mean diff -14752.5; median diff -14742.0; min -15016.0; max -14742.0
+  nycode per-task median: min 2233, max 4016, sd 291.3
+  shift +  0 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 10 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 20 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 30 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 40 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 50 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 60 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 70 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 80 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift + 90 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +100 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +110 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +120 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +130 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +140 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +150 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +160 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +170 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +180 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +190 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +200 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +210 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +220 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +230 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +240 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +250 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +260 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +270 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +280 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +290 tokens: P 1.0000; tasks where nycode is not smaller 0
+  shift +300 tokens: P 1.0000; tasks where nycode is not smaller 0
+  first shift with P < 0.8: none up to 300

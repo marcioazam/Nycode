@@ -1,0 +1,5 @@
+programs that the cycle 27 probe looked for: bc cc curl file g++ gcc gdb git make node npm perl pgrep pip3 pkill ps python python3 sqlite3 strings unzip wget xxd
+configure-git-webserver            names git                passes 35/46; the run installed something: 35/46, did not: 0/0
+(security or biology)              names make               passes 68/70; the run installed something: 0/0, did not: 68/70
+(security or biology)              names make               passes 36/62; the run installed something: 0/0, did not: 36/62
+polyglot-c-py                      names python3            passes 35/46; the run installed something: 1/1, did not: 34/45

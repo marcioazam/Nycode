@@ -1,0 +1,13 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 0f8687c9f2cc344a1ac2c45f81d6d06cb41bad5f9ca0deb035cec892494a1b0b /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s1-sec/runs.jsonl
+read 3badc6479eb1669321a29f4755540d5f4ae2369208c959c080aa582926906d8e /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s11/runs.jsonl
+read 7599eea942fdde1376084fa667201a5795f7e6df32c0997199b7b4f1e1a2aee2 /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s4/runs.jsonl
+read fef232f8e74bf344d4e83a028c9e4a3b1bbc4f1e0ca009299048256f3d0bf08f /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode/s4/runs.jsonl
+read b8715d90d6f40d36f8fe2b843af7bee0a4b3906d92a1d6d954298b72fb31e7ba /home/marcio/.local/state/bench/g18-ab-hn25-55279f7b627d/internal/nycode-verify-after/s4/runs.jsonl
+read 2fc666fa04e698f9b5ad7d7adc251a76d74f620eb19d4de4f213e1c516c592e6 /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s5/runs.jsonl
+read 446a5bf957d8b696dd8b15d1cdedb4e66e50c9d6edf785dc2cfcb10a05ad6cb8 /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s8/runs.jsonl
+read 0591ad917cdc630b932fff154ab75185689269e244a5f259a6abf8af8bf0ebfb /home/marcio/.local/state/bench/g18-round-i-int-7423f7fe2fa2/nycode/s9/runs.jsonl
+H-N25: 0 TB tasks, 0 + 0 runs; extra outside them: none; own: none
+{"name": "H-N25", "pr": 672, "delta_acc_tb": 0.0, "cost_per_run_ratio": 1.0, "internal": {"s4/plan-ask-date-format": [20, 20], "s4/plan-ask-merge-payments": [20, 20], "s4/plan-ask-purge-scope": [20, 20], "s4/plan-people-store-v2": [20, 20]}, "internal_cost_ratio": 1.011135}
+TB cost: extrapolated 1.000, IC90 [1.000; 1.000], extra 0.000 last calls; registered (no extra outside) 1.000
+internal suites: nycode US$ 0.052336, nycode-verify-after US$ 0.051759 per task

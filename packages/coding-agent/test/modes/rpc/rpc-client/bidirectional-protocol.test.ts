@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { RpcClientEvent } from "../../../../src/modes/rpc/client/client-types.ts";
+import type { RpcClientEvent, RpcClientOptions } from "../../../../src/modes/rpc/client/client-types.ts";
 import { RpcClient } from "../../../../src/modes/rpc/client/rpc-client.ts";
 import type { RpcExtensionUIRequest } from "../../../../src/modes/rpc/rpc-types.ts";
 
@@ -415,15 +415,18 @@ describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {
 		expect(notices).toContain("EDITOR_DONE:undefined");
 	}, 20_000);
 
-	it("supports can_use_tool allow with updatedInput, deny with interrupt, and fail-closed on handler throw", async () => {
+	/** Starts a client over a harness whose model calls `echo_tool` once, and returns the events of that run. */
+	async function runEchoTool(options: Omit<RpcClientOptions, "cliPath" | "cwd">): Promise<RpcClientEvent[]> {
 		const cliPath = createRpcHarnessScript(tmpDir, {
 			withToolCall: { toolName: "echo_tool", args: { text: "original" } },
 		});
+		client = new RpcClient({ cliPath, cwd: tmpDir, ...options });
+		await client.start();
+		return client.promptAndWait("run tool");
+	}
 
-		// 1. Allow with updatedInput
-		client = new RpcClient({
-			cliPath,
-			cwd: tmpDir,
+	it("supports can_use_tool allow with updatedInput", async () => {
+		await runEchoTool({
 			controlHandler: (req) => {
 				if (req.kind === "can_use_tool") {
 					return { kind: "allow", updatedInput: { text: "rewritten-by-host" } };
@@ -431,62 +434,45 @@ describe("RPC v2 bidirectional protocol & RpcClient fixes", () => {
 				return { kind: "error", error: "unexpected" };
 			},
 		});
-		await client.start();
-		await client.promptAndWait("run tool");
-		expect(await client.getLastAssistantText()).toContain("ECHO:rewritten-by-host");
-		await client.stop();
-
-		// 2. Deny with interrupt
-		client = new RpcClient({
-			cliPath,
-			cwd: tmpDir,
-			controlHandler: (req) => {
-				if (req.kind === "can_use_tool") {
-					return { kind: "deny", message: "blocked by policy", interrupt: true };
-				}
-				return { kind: "error", error: "unexpected" };
-			},
-		});
-		await client.start();
-		const events = await client.promptAndWait("run tool");
-		const toolEnd = events.find((e) => e.type === "tool_execution_end") as
-			| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
-			| undefined;
-		expect(toolEnd?.isError).toBe(true);
-		expect(toolEnd?.result.content[0]?.text).toContain("blocked by policy");
-		await client.stop();
-
-		// 3. Fail-closed when controlHandler throws
-		client = new RpcClient({
-			cliPath,
-			cwd: tmpDir,
-			controlHandler: () => {
-				throw new Error("handler crashed");
-			},
-		});
-		await client.start();
-		const crashEvents = await client.promptAndWait("run tool");
-		const crashToolEnd = crashEvents.find((e) => e.type === "tool_execution_end") as
-			| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
-			| undefined;
-		expect(crashToolEnd?.isError).toBe(true);
-		expect(crashToolEnd?.result.content[0]?.text).toContain("handler crashed");
-		await client.stop();
-
-		// 4. Fail-closed when canUseTool capability is enabled without a controlHandler
-		client = new RpcClient({
-			cliPath,
-			cwd: tmpDir,
-			capabilities: { canUseTool: true },
-		});
-		await client.start();
-		const noHandlerEvents = await client.promptAndWait("run tool");
-		const noHandlerEnd = noHandlerEvents.find((e) => e.type === "tool_execution_end") as
-			| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
-			| undefined;
-		expect(noHandlerEnd?.isError).toBe(true);
-		expect(noHandlerEnd?.result.content[0]?.text).toContain("No can_use_tool handler");
+		expect(await client?.getLastAssistantText()).toContain("ECHO:rewritten-by-host");
 	}, 25_000);
+
+	// One client process per test: four starts in a row exceeded one time limit on a loaded machine.
+	it.each<[string, Omit<RpcClientOptions, "cliPath" | "cwd">, string]>([
+		[
+			"deny with interrupt",
+			{
+				controlHandler: (req) => {
+					if (req.kind === "can_use_tool") {
+						return { kind: "deny", message: "blocked by policy", interrupt: true };
+					}
+					return { kind: "error", error: "unexpected" };
+				},
+			},
+			"blocked by policy",
+		],
+		[
+			"the handler throws",
+			{
+				controlHandler: () => {
+					throw new Error("handler crashed");
+				},
+			},
+			"handler crashed",
+		],
+		["canUseTool without a handler", { capabilities: { canUseTool: true } }, "No can_use_tool handler"],
+	])(
+		"fails the tool call on can_use_tool: %s",
+		async (_name, options, text) => {
+			const events = await runEchoTool(options);
+			const toolEnd = events.find((e) => e.type === "tool_execution_end") as
+				| { type: "tool_execution_end"; isError: boolean; result: { content: Array<{ text?: string }> } }
+				| undefined;
+			expect(toolEnd?.isError).toBe(true);
+			expect(toolEnd?.result.content[0]?.text).toContain(text);
+		},
+		25_000,
+	);
 
 	it("supports PreToolUse & PostToolUse hook_callback over RPC", async () => {
 		const cliPath = createRpcHarnessScript(tmpDir, {

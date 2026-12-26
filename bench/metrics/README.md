@@ -180,9 +180,8 @@ The Todo table shows them as `bloqueios de fim de turno` and `lembretes de event
 `packages/coding-agent/src/extensions/todo/` (`test_trace.py`), so a wording change there fails a test instead of
 zeroing a column.
 
-The arms reach Harbor containers through `bench/harbor/nycode_agent.py`, which forwards `NYCODE_TODO_SYNC_V2`,
-`NYCODE_MCP_TOOL_SEARCH`, `NYCODE_MCP_AUTO_CODEMODE`, `NYCODE_HEADLESS_TRIM` and `PONYTAIL_HEADLESS_MODE` from the host
-env (allowlist; nothing else).
+The arms reach Harbor containers through `bench/harbor/nycode_agent.py`, which forwards the variables of its `_ARM_ENV`
+allowlist from the host env (nothing else).
 
 These arm variants in `bench/arms.toml` share the stage of `nycode` and differ only in env:
 
@@ -193,8 +192,15 @@ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ o
 | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | MCP `autoEnableToolSearch` (`tool_search` next to `codemode`) |
 | `nycode-mcp-toolsearch` | `NYCODE_MCP_TOOL_SEARCH=1`, `NYCODE_MCP_AUTO_CODEMODE=0` | MCP tools only through `tool_search` (codemode not auto-enabled); compare with `nycode-mcp-hybrid` |
 | `nycode-opencode-b` | the 16 `NYCODE_EXP_*` flags of the OpenCode audit | smoke of the bundle (case suites only: the Harbor allowlist does not pass these) |
+| `nycode-pipe-crash-off` | `NYCODE_BASH_PIPE_CRASH=0` | `bash` without the note for a pipeline command killed by a signal; control: `nycode` |
+| `nycode-arg-note-off` | `NYCODE_BASH_ARG_NOTE=0` | `bash` without the note for a Python call refused for a missing argument; control: `nycode` |
+| `nycode-left-running-off` | `NYCODE_HEADLESS_LEFT_RUNNING=0` | headless runs without the reminder for a process left running with a relative path; control: `nycode` |
 | `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
 | `nycode-missing-tool-off` | `NYCODE_HEADLESS_MISSING_TOOL=0` | headless runs without the missing-tool note; control: `nycode` |
+| `nycode-verify-off` | `NYCODE_HEADLESS_VERIFY=0` | parity requests without the `<headless>` verification sentence; control: `nycode` |
+| `nycode-verify-reminder-off` | `NYCODE_VERIFY_REMINDER=0`, `NYCODE_HEADLESS_LONG_RUN=0` | headless runs without the check before the final answer, and with a wait bounded over 120 s that holds the turn; control: `nycode` |
+| `nycode-typed-result-off` | `NYCODE_TYPED_RESULT_CHECK=0` | headless runs that typed their result and ran no program end without the request to check it with one; control: `nycode` |
+| `nycode-regression-off` | `NYCODE_HEADLESS_REGRESSION_TEST=0` | headless runs without the regression-test rule in the working contract (candidate H-N3r); control: `nycode` |
 
 ```bash
 # same tasks, tier and k for every arm; add --model etc. as for any round

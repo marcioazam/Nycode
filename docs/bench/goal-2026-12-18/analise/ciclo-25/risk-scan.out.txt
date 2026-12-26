@@ -1,0 +1,51 @@
+3412 runs, 520 failures (0.152), 81 tasks; tasks with both outcomes 42
+feature      AUC all  AUC within task (weighted by pairs)
+n            0.563    0.426
+calls        0.561    0.429
+cost         0.525    0.443
+last_cost    0.546    0.477
+ctx          0.488    0.463
+out_last     0.613    0.509
+out_all      0.551    0.430
+out_max      0.505    0.447
+wall         0.564    0.404
+errs         0.615    0.453
+writes       0.575    0.443
+after_write  0.514    0.532
+prompt       0.428    0.500
+paths        0.375    0.500
+digits       0.524    0.500
+text         0.607    0.491
+hedges       0.554    0.501
+tail_out     0.568    0.468
+res_last     0.444    0.469
+err_last3    0.552    0.492
+err_final    0.499    0.505
+decl         0.584    0.513
+
+model on left-out tasks: AUC 0.601
+round (i), n >= 6: 153 runs, 20 failures, extra US$ 3.10 = 0.129 of the cost of the runs with an answer
+   risk / extra failures reached at 25/50/75% of the extra: 0.55  0.80  0.90
+   risk         failures reached at 25/50/75% of the extra: 0.45  0.80  0.90
+   cheapest     failures reached at 25/50/75% of the extra: 0.40  0.60  0.90
+   random       failures reached at 25/50/75% of the extra: 0.25  0.40  0.75
+all stored, n >= 6: 1704 runs, 295 failures, extra US$ 33.18
+   risk / extra failures reached at 25/50/75% of the extra: 0.42  0.73  0.88
+   risk         failures reached at 25/50/75% of the extra: 0.44  0.70  0.87
+   cheapest     failures reached at 25/50/75% of the extra: 0.33  0.62  0.87
+   random       failures reached at 25/50/75% of the extra: 0.26  0.55  0.79
+tasks with most failures: failures / runs, mean predicted risk
+   dna-insert                           44/46  0.36
+   mteb-retrieve                        42/42  0.13
+   filter-js-from-html                  40/42  0.17
+   chess-best-move                      38/45  0.12
+   raman-fitting                        37/46  0.31
+   video-processing                     34/46  0.10
+   train-fasttext                       33/36  0.15
+   install-windows-3.11                 32/41  0.41
+   mteb-leaderboard                     32/42  0.24
+   custom-memory-heap-crash             25/46  0.03
+   query-optimize                       16/46  0.02
+   dna-assembly                         14/42  0.29
+   configure-git-webserver              11/46  0.49
+   polyglot-c-py                        11/46  0.18

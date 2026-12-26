@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# The decision reading of cycle 36: the task's official verifier, once, on each kept state (images g18c36:*), on a calm machine, one at a time.
+# Refuses while the 1-minute load is MAX_LOAD (default 14) or more; waits up to WAIT_H hours for it. Usage: reverify.sh <out.jsonl>
+set -uo pipefail
+out=$1
+max=${MAX_LOAD:-14}
+deadline=$(($(date +%s) + ${WAIT_H:-10} * 3600))
+task=$(find "$HOME/.cache/harbor/tasks/packages/terminal-bench/make-doom-for-mips" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+for image in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep '^g18c36:' | sort); do
+  grep -q "\"$image\"" "$out" 2>/dev/null && continue
+  until awk -v m="$max" '{exit !($1 < m)}' /proc/loadavg; do
+    [ "$(date +%s)" -lt "$deadline" ] || {
+      echo "no calm minute before the deadline"
+      exit 3
+    }
+    sleep 15
+  done
+  name=g18rv-$RANDOM$RANDOM
+  docker run -d --rm --name "$name" --cpus=1 --memory=2048m --entrypoint "" -w /app "$image" sleep infinity >/dev/null || continue
+  docker exec "$name" rm -rf /tests /logs/verifier
+  docker exec "$name" mkdir -p /logs/verifier /tests
+  docker cp "$task/tests/." "$name:/tests/" >/dev/null
+  load=$(cut -d' ' -f1 /proc/loadavg)
+  timeout 900 docker exec -w /app "$name" bash /tests/test.sh >"/tmp/$name.log" 2>&1
+  reward=$(docker exec "$name" cat /logs/verifier/reward.txt 2>/dev/null)
+  fixed=$(docker exec -w /app "$name" bash -c 'grep -c "| 0) [!=]==" vm.js; true')
+  failed=$(grep -aoE '^FAILED [^ ]+' "/tmp/$name.log" | sed 's/.*:://' | tr '\n' ' ')
+  printf '{"image": "%s", "reward": "%s", "vm_js_fixed": "%s", "failed": "%s", "load1": %s, "at": "%s"}\n' "$image" "$reward" "$fixed" "$failed" "$load" "$(date '+%F %T')" | tee -a "$out"
+  docker rm -f "$name" >/dev/null
+done

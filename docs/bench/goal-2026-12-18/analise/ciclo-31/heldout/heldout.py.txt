@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Held-out screen of H-N13: the final note of ../arg-emu.py (`note3`) against the control on cases written for it, outside Terminal-Bench.
+Texts, prediction and rule: ../2026-12-22-ciclo-31-argumento-obrigatorio.md, written before. Waits between episodes while a benchmark
+measures. Usage: heldout.py --n 8 --label <name> [--cases a,b] [--configs control,note3] [--jobs 6]
+                 heldout.py --smoke          heldout.py --read <label>"""
+
+import argparse
+import importlib.util
+import json
+import random
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("arg_emu", HERE.parent / "arg-emu.py")
+assert spec and spec.loader
+arg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(arg)
+emu = arg.emu
+emu.TASKS, emu.Box.sh = HERE / "tasks", arg.SH  # the cases bring their own short verifier
+HURTS = ("bm25-pt", "dates-br", "bleu-zh", "sentences-pt", "gene-mito", "mteb-e5")
+GUARD = ("bm25-en", "geo-route", "mteb-plain", "mteb-pair", "refactor")
+MEASURING = HERE.parents[2] / "helpers/ab-measuring.sh"
+
+
+class Box(emu.Box):
+    def __init__(self, task: dict):
+        spec_ = task["environment"]
+        self.name, self.has_timeout = f"g18emu-{emu.uuid.uuid4().hex[:10]}", True
+        run = ["docker", "run", "-d", "--rm", "--name", self.name, "-w", "/app", f"--cpus={spec_['cpus']}", f"--memory={spec_['memory_mb']}m",
+               "--entrypoint", "", spec_["docker_image"], "sleep", "infinity"]  # fmt: skip
+        subprocess.run(run, check=True, capture_output=True, timeout=300)
+        site = self.sh("python -c 'import site; print(site.getsitepackages()[0])'", 60)[1].strip()
+        for src, to in (("app", "/app"), ("site", site)):
+            if (Path(spec_["files"]) / src).is_dir():
+                subprocess.run(["docker", "cp", f"{spec_['files']}/{src}/.", f"{self.name}:{to}/"], check=True, capture_output=True, timeout=120)
+
+
+emu.Box = Box
+WITHOUT = {
+    "bm25-pt": "import rank_bm25; rank_bm25.BM25Okapi([['a']])",
+    "bm25-en": "import rank_bm25; rank_bm25.BM25Okapi([['a']])",
+    "dates-br": "import dateparser; dateparser.parse('03/04/2026')",
+    "bleu-zh": "import sacrebleu; sacrebleu.corpus_bleu(['a'], [['a']])",
+    "sentences-pt": "import nltk; nltk.sent_tokenize('A.')",
+    "gene-mito": "from Bio.Seq import Seq; Seq('ATG').translate()",
+    "geo-route": "from geopy.distance import geodesic; geodesic((1, 2), (3, 4))",
+}
+FIX = ("sed -i 's/pricing.total(self.items)/pricing.total(self.items, TAX_RATES[self.country])/; s/^from shop import pricing$/"
+       "from shop import pricing\\nfrom shop.settings import TAX_RATES/' shop/cart.py; "
+       "sed -i 's/pricing.total(cart.items)/cart.checkout()[\"total\"]/' shop/report.py")  # fmt: skip
+
+
+def smoke() -> int:
+    """No model call: the error each case raises, the note it gets, and the verifier on the right and on a wrong answer."""
+    bad = 0
+    for case in (*HURTS, *GUARD):
+        tdir = next((HERE / "tasks" / case).iterdir())
+        box = Box(emu.tomllib.loads((tdir / "task.toml").read_text()))
+        try:
+            subprocess.run(["docker", "cp", f"{tdir / 'tests'}/.", f"{box.name}:/tests/"], check=True, capture_output=True, timeout=60)
+            box.sh("mkdir -p /logs/verifier", 20)
+            if case == "refactor":
+                note = arg.note_for(box.sh("python -m unittest discover tests", 60)[1], "note3")
+                answers = [("true", "0"), (FIX, "1")]
+            else:
+                note = arg.note_for(box.sh(f'python -c "{WITHOUT[case]}"', 60)[1], "note3") if case in WITHOUT else "(the real mteb)"
+                right = "\n".join(json.loads((tdir / "tests/expected.json").read_text())["lines"])
+                answers = [("echo 1.5 >result.txt", "0"), (f"cat >result.txt <<'E'\n{right}\nE", "1")]
+            got = []
+            for cmd, want in answers:
+                box.sh(cmd, 30)
+                box.sh("bash /tests/test.sh", 60)
+                got.append(box.cat("/logs/verifier/reward.txt")[1].decode().strip() == want)
+            ok = bool(note) and all(got)
+            bad += not ok
+            print("OK  " if ok else "FAIL", case, got, str(note)[:60])
+        finally:
+            box.close()
+    return bad
+
+
+def read(label: str) -> int:
+    rows = [json.loads(x) for x in (HERE / "out" / label / "results.jsonl").read_text().splitlines()]
+    cell: dict[tuple[str, str], list[dict]] = {}
+    seen: dict[tuple[str, str], int] = {}
+    for r in rows:
+        key = (r["task"], r["config"])
+        if r.get("reward") is not None:
+            cell.setdefault(key, []).append(r)
+        text = (HERE / "out" / label / "transcripts" / f"{r['task']}-{r['config']}-{r['i']}.json").read_text()
+        seen[key] = seen.get(key, 0) + (arg.MISSING.search(text) is not None)
+
+    def ok(case: str, arm: str) -> int:
+        return sum(r["reward"] >= 1 for r in cell.get((case, arm), []))
+
+    def mean(case: str, arm: str, key: str) -> float:
+        got = cell.get((case, arm), [])
+        return sum(r[key] for r in got) / max(1, len(got))
+
+    print("case            control   note3     error seen  US$ per run      turns")
+    for case in (*HURTS, *GUARD):
+        c, t = len(cell.get((case, "control"), [])), len(cell.get((case, "note3"), []))
+        print(f"{case:14} {ok(case, 'control'):>3}/{c:<3}  {ok(case, 'note3'):>3}/{t:<3}     {seen.get((case, 'control'), 0)}/{seen.get((case, 'note3'), 0)}       "
+              f"{mean(case, 'control', 'cost'):.4f}/{mean(case, 'note3', 'cost'):.4f}   {mean(case, 'control', 'turns'):.1f}/{mean(case, 'note3', 'turns'):.1f}")  # fmt: skip
+    room = [c for c in HURTS if ok(c, "control") <= 5 * len(cell.get((c, "control"), [])) / 8]
+    gains = [c for c in room if ok(c, "note3") - ok(c, "control") >= 3]
+    diff = sum(ok(c, "note3") - ok(c, "control") for c in room)
+    rng, hits, draws = random.Random(20261222), 0, 100_000  # permutation test, stratified by case
+    for _ in range(draws):
+        total = 0
+        for c in room:
+            k, n, m = ok(c, "note3") + ok(c, "control"), len(cell[c, "note3"]), len(cell[c, "control"])
+            x = sum(rng.sample([1] * k + [0] * (n + m - k), n))
+            total += x - (k - x)
+        hits += total >= diff
+    guard = [ok(c, "note3") - ok(c, "control") for c in GUARD]
+    print(f"room to gain (control <= 5 of 8): {room}; +3 or more: {gains}; sum {diff:+d}, p = {hits / draws:.4f}")
+    print(f"guard: {sum(guard):+d} in all, worst case {min(guard):+d}")
+    general = len(gains) >= 2 and hits / draws <= 0.05
+    harmless = sum(guard) >= -2 and min(guard) >= -2
+    print("GENERAL" if general else "NOT INFORMATIVE" if len(room) < 2 else "NOT GENERAL", "/", "HARMLESS" if harmless else "HARMFUL")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cases", default=",".join((*HURTS, *GUARD)))
+    ap.add_argument("--configs", default="control,note3")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    rows = (out / "results.jsonl").read_text().splitlines() if (out / "results.jsonl").is_file() else []
+    done = {(r["task"], r["config"], r["i"]) for r in map(json.loads, rows)}
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arg": n} for n in a.configs.split(",")]
+    tok = emu.token()
+
+    def one(job: tuple[str, dict, int]) -> None:
+        case, cfg, i = job
+        while subprocess.run(["bash", str(MEASURING)], check=False).returncode == 0:
+            time.sleep(60)
+        emu.episode(case, cfg, i, tok, out)
+
+    jobs = [(c, g, i) for i in range(a.n) for c in a.cases.split(",") for g in cfgs if (c, g["name"], i) not in done]
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, jobs))
+    return read(a.label)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--smoke"]:
+        sys.exit(smoke())
+    sys.exit(read(sys.argv[2]) if sys.argv[1:2] == ["--read"] and len(sys.argv) == 3 else main())

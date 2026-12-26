@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Cycle 33 screen (H-N15): when a `bash` call leaves a process running that got, by a relative path, a file the request names by its absolute
+path, does a note in the result make the agent start it with the path of the request? Emulator of ../../emu/emu.py (real API, tools in the
+task's image, the task's verifier and time limit). Arms: `control` and `path` (the note). The note looks at the live processes of the container
+after each call: arguments, cut at `=` `,` and `:`, that are relative, exist in the process's directory and resolve to a path of the request.
+Texts, prediction and rule: 2026-12-22-ciclo-33-processo-que-fica.md. Usage: bg-emu.py --n 6 --label <name> [--task install-windows-3.11]
+[--configs control,path] [--jobs 6]   |   bg-emu.py --self-test"""
+
+import argparse
+import json
+import posixpath
+import re
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "emu"))
+import emu  # noqa: E402
+
+PATH = re.compile(r"(?<![\w.$~/])/(?:[\w.+-]+/)*[\w.+-]*[\w+-]")
+# pid, directory and arguments of every live process of the container, one JSON-free record per line (fields split by \x01, arguments by \x02)
+LIST = r"""for p in /proc/[0-9]*; do n=${p#/proc/}; [ "$n" = 1 ] && continue; [ "$n" = $$ ] && continue
+c=$(readlink "$p/cwd" 2>/dev/null) || continue; a=$(tr '\0' '\002' <"$p/cmdline" 2>/dev/null); [ -n "$a" ] && printf '%s\001%s\001%s\n' "$n" "$c" "$a"; done"""
+NOTE = ("[Left running by this call: pid {pid}, `{command}`, started in {cwd}. The request writes the path of `{given}` as {full}. Restart "
+        "the process with that path: whoever inspects or restarts it later sees only its command line.]")  # fmt: skip
+BASH = emu.bash_tool
+LOCAL = threading.local()  # the request of the episode that this thread runs
+
+
+def named_paths(text: str) -> set[str]:
+    return set(PATH.findall(text))
+
+
+def find(listing: str, named: set[str], told: set[str]) -> tuple[str, str] | None:
+    """(key, note) of the first live process with a relative argument that resolves to a named path and was not told yet."""
+    for line in listing.splitlines():
+        try:
+            pid, cwd, args = line.split("\x01")
+        except ValueError:
+            continue
+        argv = [x for x in args.split("\x02") if x]
+        for word in argv[1:]:
+            for part in re.split(r"[=,:]", word):
+                if not part or part.startswith(("/", "-")):
+                    continue
+                full = posixpath.normpath(posixpath.join(cwd, part))
+                key = " ".join(argv)
+                if full in named and key not in told:
+                    shown = key if len(key) <= 120 else f"{key[:120]}…"
+                    return key, NOTE.format(pid=pid, command=shown, cwd=cwd, given=part, full=full)
+    return None
+
+
+def bash_tool(box, inp, cfg, remaining):
+    content, err = BASH(box, inp, cfg, remaining)
+    if cfg.get("arm") == "path":
+        if not hasattr(box, "named"):
+            box.named, box.told = named_paths(LOCAL.request), set()
+        if hit := find(box.sh(LIST, 20)[1], box.named, box.told):
+            box.told.add(hit[0])
+            content = [{"type": "text", "text": f"{content[0]['text'].rstrip()}\n\n{hit[1]}"}]
+    return content, err
+
+
+emu.bash_tool = bash_tool
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--task", default="install-windows-3.11")
+    ap.add_argument("--configs", default="control,path")
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=6)
+    ap.add_argument("--label", required=True)
+    a = ap.parse_args()
+    cfgs = [{**emu.parse_config("nycode"), "name": n, "arm": n} for n in a.configs.split(",")]
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    tok = emu.token()
+    request = (next((emu.TASKS / a.task).iterdir()) / "instruction.md").read_text()
+
+    def one(job):
+        LOCAL.request = request
+        emu.episode(a.task, job[0], job[1], tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(one, [(c, i) for i in range(a.n) for c in cfgs]))
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    for c in cfgs:
+        rs = [r for r in rows if r["config"] == c["name"] and r["task"] == a.task]
+        ok = [r for r in rs if r.get("reward") is not None]
+        print(f"SUMMARY {a.task} [{c['name']}]: pass {sum(r['reward'] >= 1 and r['stop'] != 'agent_timeout' for r in ok)}/{len(ok)} (errors "
+              f"{len(rs) - len(ok)}), US$ {sum(r['cost'] for r in rs):.2f}, turns {sum(r['turns'] for r in rs) / max(1, len(rs)):.1f}, wall "
+              f"{sum(r['wall_s'] for r in rs) / max(1, len(rs)):.0f} s, timeouts {sum(r['stop'] == 'agent_timeout' for r in rs)}")  # fmt: skip
+    return 0
+
+
+def self_test() -> int:
+    named = named_paths("Your image is in `/app/isos/win311.img`. A socket at `/tmp/qemu-monitor.sock`, see /app.")
+    assert named == {"/app/isos/win311.img", "/tmp/qemu-monitor.sock", "/app"}, named
+    line = "812\x01/app/isos\x01qemu-system-i386\x02-m\x0232\x02-drive\x02file=win311.img,format=raw\x02"
+    key, note = find(line, named, set())
+    assert "pid 812" in note and "`win311.img` as /app/isos/win311.img." in note
+    assert find(line, named, {key}) is None and find(line.replace("win311.img", "/app/isos/win311.img"), named, set()) is None
+    assert find("9\x01/app\x01bash\x02-c\x02ls win311.img\x02", named, set()) is None
+    print("self-test ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(self_test() if sys.argv[1:] == ["--self-test"] else main())

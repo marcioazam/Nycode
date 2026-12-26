@@ -1,0 +1,97 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): runs in which a program or a Python module was missing, whether the run
+got it later, and the pass difference within the task.
+A miss = a bash output line "<shell>: line N: X: command not found", "sh: N: X: not found", "X: not found" from env/xargs, or
+"No module named 'X'". "Got it later" = X appears in a later bash command whose output does not miss it again.
+Numbers and program names only, no trajectory text.
+Usage: missing-program.py <calls.jsonl> [--task NAME] [--min 3]"""
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+
+ap = argparse.ArgumentParser()
+ap.add_argument("calls")
+ap.add_argument("--task")
+ap.add_argument("--min", type=int, default=3)
+a = ap.parse_args()
+CMD = re.compile(r"(?:^|: )([A-Za-z0-9_.+/-]+): (?:command )?not found\s*$")
+MOD = re.compile(r"No module named '?([A-Za-z0-9_.]+)'?")
+INST = re.compile(
+    r"\b(?:pip3?|uv pip|apt-get|apt|npm|cargo|gem|conda|pipx|apk|dnf|yum)\s+(?:-\S+\s+)*(?:install|add)\b|\buv run --with\b|\buvx\b"
+)
+
+runs: dict[int, list[dict]] = defaultdict(list)
+for line in open(a.calls, encoding="utf-8"):
+    c = json.loads(line)
+    if a.task and c["task"] != a.task:
+        continue
+    if c["name"] == "bash":
+        runs[c["r"]].append(c)
+
+
+def misses(out: str) -> set[str]:
+    got: set[str] = set()
+    for ln in out.split("\n"):
+        if len(ln) > 400:
+            continue
+        if "not found" in ln:
+            m = CMD.search(ln)
+            if m and not m.group(1).isdigit():
+                got.add(m.group(1).split("/")[-1])
+        if "No module named" in ln:
+            m = MOD.search(ln)
+            if m:
+                got.add("py:" + m.group(1).split(".")[0])
+    return got
+
+
+rows = []
+for r, cs in runs.items():
+    cs.sort(key=lambda c: c["i"])
+    miss: dict[str, int] = {}
+    fixed: set[str] = set()
+    inst_after = False
+    for k, c in enumerate(cs):
+        cmd = str((c["args"] or {}).get("command") or "")
+        now = misses(c["out"] or "")
+        for p in list(miss):
+            name = p.removeprefix("py:")
+            if p not in now and k > miss[p] and re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", cmd):
+                if not re.search(rf"\b(?:which|command -v|type|apt-cache|dpkg)\b[^\n;&|]*{re.escape(name)}", cmd):
+                    fixed.add(p)
+        if miss and INST.search(cmd):
+            inst_after = True
+        for p in now:
+            miss.setdefault(p, k)
+    rows.append((cs[0]["task"], int(cs[0]["ok"]), set(miss), fixed, inst_after, r))
+
+by_task = defaultdict(list)
+for row in rows:
+    by_task[row[0]].append(row)
+prog = Counter(p for row in rows for p in row[2])
+never = Counter(p for row in rows for p in row[2] - row[3])
+print("runs", len(rows), "with a miss", sum(bool(r[2]) for r in rows), "with a miss never fixed", sum(bool(r[2] - r[3]) for r in rows))
+print("programs missed (runs / never got it):", ", ".join(f"{p} {n}/{never[p]}" for p, n in prog.most_common(45)))
+
+
+def rate(xs: list) -> str:
+    return f"{sum(x[1] for x in xs)}/{len(xs)}"
+
+
+num = den = 0.0
+print(f"{'task':36} {'no miss':>8} {'fixed':>8} {'never':>8}   programs never got")
+for t in sorted(by_task):
+    xs = by_task[t]
+    none = [x for x in xs if not x[2]]
+    fixed = [x for x in xs if x[2] and not (x[2] - x[3])]
+    nev = [x for x in xs if x[2] - x[3]]
+    rest = none + fixed
+    if nev and rest:
+        w = len(nev) * len(rest) / len(xs)
+        num += w * (sum(x[1] for x in nev) / len(nev) - sum(x[1] for x in rest) / len(rest))
+        den += w
+    if len(nev) >= a.min:
+        top = Counter(p for x in nev for p in x[2] - x[3]).most_common(5)
+        print(f"{t:36} {rate(none):>8} {rate(fixed):>8} {rate(nev):>8}   {', '.join(f'{p} {n}' for p, n in top)}")
+print("within-task difference (never got it minus the rest):", round(num / den, 3) if den else None)

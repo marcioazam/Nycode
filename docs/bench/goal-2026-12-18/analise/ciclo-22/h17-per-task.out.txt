@@ -1,0 +1,42 @@
+runs per arm: {'nycode': 324, 'nycode-h17': 324, 'nycode-h17-placebo': 324, 'nycode-h20': 324}  trials on disk: {'nycode': 324, 'nycode-h17': 324, 'nycode-h17-placebo': 324, 'nycode-h20': 324}
+passes: {'nycode': 258, 'nycode-h17': 265, 'nycode-h17-placebo': 263, 'nycode-h20': 267}
+
+task                               ctl h17 plc h20 (passes)   install share where on disk
+sam-cell-seg                       2/4  4/4  4/4  4/4   0/4  1/4  0/4  0/4
+configure-git-webserver            1/4  3/4  3/4  2/4   4/4  4/4  4/4  4/4
+large-scale-text-editing           3/4  4/4  4/4  3/4   0/4  0/4  0/4  0/4
+feal-linear-cryptanalysis          2/4  3/4  2/4  3/4   0/4  1/4  0/4  1/4
+video-processing                   1/4  2/4  1/4  0/4   0/4  0/4  0/4  0/4
+filter-js-from-html                0/4  1/4  0/4  0/4   0/4  0/4  0/4  0/4
+torch-tensor-parallelism           3/4  4/4  4/4  4/4   0/4  2/4  0/4  0/4
+dna-assembly                       3/4  4/4  2/4  1/4   1/4  4/4  0/4  2/4
+gpt2-codegolf                      3/4  4/4  3/4  4/4   0/4  0/4  0/4  0/4
+extract-moves-from-video           0/4  1/4  0/4  2/4   4/4  4/4  4/4  4/4
+polyglot-c-py                      3/4  4/4  3/4  4/4   0/4  1/4  0/4  0/4
+make-doom-for-mips                 0/4  1/4  0/4  0/4   4/4  4/4  4/4  4/4
+db-wal-recovery                    3/4  4/4  4/4  4/4   0/4  0/4  0/4  0/4
+make-mips-interpreter              3/4  3/4  4/4  3/4   0/4  0/4  0/4  0/4
+custom-memory-heap-crash           1/4  1/4  2/4  2/4   0/4  0/4  0/4  0/4
+train-fasttext                     0/4  0/4  0/4  1/4   4/4  4/4  4/4  4/4
+winning-avg-corewars               4/4  4/4  3/4  4/4   0/4  0/4  0/4  0/4
+mailman                            4/4  4/4  4/4  3/4   0/4  0/4  0/4  0/4
+raman-fitting                      2/4  2/4  1/4  1/4   4/4  4/4  4/4  4/4
+largest-eigenval                   3/4  3/4  4/4  4/4   1/4  4/4  2/4  3/4
+build-pov-ray                      4/4  4/4  4/4  3/4   4/4  4/4  4/4  4/4
+schemelike-metacircular-eval       1/4  1/4  2/4  1/4   0/4  0/4  0/4  0/4
+compile-compcert                   3/4  3/4  3/4  2/4   4/4  4/4  4/4  4/4
+torch-pipeline-parallelism         3/4  3/4  3/4  4/4   0/4  0/4  0/4  0/4
+dna-insert                         0/4  0/4  0/4  1/4   0/4  4/4  0/4  0/4
+llm-inference-batching-scheduler   4/4  4/4  3/4  4/4   0/4  0/4  0/4  0/4
+build-pmars                        4/4  4/4  3/4  4/4   4/4  4/4  4/4  4/4
+sanitize-git-repo                  4/4  3/4  4/4  4/4   0/4  0/4  0/4  0/4
+rstan-to-pystan                    2/4  1/4  2/4  3/4   4/4  4/4  4/4  4/4
+query-optimize                     2/4  1/4  1/4  2/4   0/4  0/4  0/4  0/4
+install-windows-3.11               1/4  0/4  1/4  1/4   4/4  4/4  4/4  4/4
+model-extraction-relu-logits       4/4  3/4  4/4  3/4   0/4  0/4  0/4  0/4
+sparql-university                  4/4  3/4  4/4  4/4   0/4  1/4  1/4  1/4
+chess-best-move                    1/4  0/4  1/4  0/4   1/4  0/4  1/4  0/4
+mteb-leaderboard                   1/4  0/4  1/4  3/4   0/4  0/4  0/4  0/4
+nycode-h17 vs nycode: +15 -8 = 7 runs of 324
+nycode-h17 vs nycode-h17-placebo: +13 -11 = 2 runs of 324
+nycode-h17-placebo vs nycode: +11 -6 = 5 runs of 324

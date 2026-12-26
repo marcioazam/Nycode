@@ -1,0 +1,41 @@
+"""Cycle 27 (read-only, exploratory): per task, runs with and without a kind of call and their pass rates.
+Usage: kind-by-task.py <calls.jsonl> <image|timed|pending|guard-rm|cut>"""
+
+import json
+import re
+import sys
+from collections import defaultdict
+
+KIND = sys.argv[2]
+
+
+def has(c: dict) -> bool:
+    out = c["out"] or ""
+    if KIND == "image":
+        return any(x.startswith("Read image file") for x in out.split("\n"))
+    if KIND == "timed":
+        return any(x.startswith("Command timed out after") for x in out.split("\n"))
+    if KIND == "pending":
+        return c["pending"]
+    if KIND == "guard-rm":
+        return "rm recursivo" in out
+    if KIND == "cut":
+        return "Full output: /" in out
+    raise SystemExit("kind?")
+
+
+runs: dict[int, dict] = {}
+hit: dict[int, int] = defaultdict(int)
+for line in open(sys.argv[1], encoding="utf-8"):
+    c = json.loads(line)
+    runs.setdefault(c["r"], c)
+    if has(c):
+        hit[c["r"]] += 1
+per: dict[str, list[list[int]]] = defaultdict(lambda: [[], []])
+for r, c in runs.items():
+    per[c["task"]][0 if r in hit else 1].append(int(c["ok"]))
+rate = lambda xs: f"{sum(xs):3d}/{len(xs):<3d} {sum(xs) / len(xs):.2f}" if xs else "   -        "
+print(f"{'task':38} {'with':>14} {'without':>14}")
+for task, (w, wo) in sorted(per.items(), key=lambda kv: -len(kv[1][0])):
+    if w:
+        print(f"{task:38} {rate(w):>14} {rate(wo):>14}")

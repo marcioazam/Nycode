@@ -1,0 +1,9 @@
+exploratory: decides nothing
+central tk .45->.93, pp .30->.30   k16 0.891  k20 0.946  k24 0.960
+tk .45->.93, pp .30->.45           k16 0.972  k20 0.988  k24 0.995
+weak tk .55->.90, pp .30->.30      k16 0.742  k20 0.819  k24 0.843
+tk .60->.85, pp .30->.30           k16 0.564  k20 0.639  k24 0.668
+null tk .45, pp .30                k16 0.193  k20 0.180  k24 0.161
+null tk .75, pp .50                k16 0.173  k20 0.184  k24 0.175
+int guard q=0.01: V4: null 0.024 broad-4pp 0.775 one->.5 0.145 | V5: null 0.007 broad-4pp 0.652 one->.5 0.059 | V6: null 0.002 broad-4pp 0.514 one->.5 0.020 | V7: null 0.000 broad-4pp 0.378 one->.5 0.006
+int guard q=0.03: V4: null 0.111 broad-4pp 0.724 one->.5 0.241 | V5: null 0.059 broad-4pp 0.624 one->.5 0.150 | V6: null 0.029 broad-4pp 0.516 one->.5 0.086 | V7: null 0.013 broad-4pp 0.408 one->.5 0.045

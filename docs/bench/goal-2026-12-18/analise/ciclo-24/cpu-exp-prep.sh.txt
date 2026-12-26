@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Cycle 24, CPU experiment, preparation only: one container of the TB 2.1 extract-moves image with the task's own limits
+# (1 CPU of quota, 2 GB), pinned to cores 22 and 23 at the lowest weight while an A/B runs, with tesseract, ffmpeg, gcc,
+# numpy and Node 22 (the version Harbor's nvm installs), and 12 frames of the task's video. cpu-exp.sh measures later, without
+# the pin. No model call, no token.
+set -euo pipefail
+NAME=g18-c24-exp
+IMAGE=alexgshaw/extract-moves-from-video:20260403
+NODE=v22.24.0
+W=/tmp/goal18/c24/exp
+mkdir -p "$W"
+docker rm -f "$NAME" >/dev/null 2>&1 || true
+docker run -d --name "$NAME" --cpus=1 --memory=2g --cpuset-cpus=22,23 --cpu-shares=2 "$IMAGE" sleep infinity
+docker exec "$NAME" bash -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq \
+  --no-install-recommends tesseract-ocr ffmpeg gcc libc6-dev python3-numpy libopenblas0-pthread time >/dev/null 2>&1; \
+  tesseract --version 2>&1 | head -1'
+[ -f "$W/node.tar.xz" ] || curl -fsSL --retry 3 "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz" -o "$W/node.tar.xz"
+tar -xJf "$W/node.tar.xz" -C "$W" "node-$NODE-linux-x64/bin/node"
+docker cp "$W/node-$NODE-linux-x64/bin/node" "$NAME:/usr/local/bin/node"
+docker exec "$NAME" bash -c 'mkdir -p /tmp/f && ffmpeg -v error -y -ss 60 -i /app/video.mp4 -vf fps=1 -frames:v 12 /tmp/f/%03d.png && \
+  ls /tmp/f | wc -l'
+docker cp "$(dirname "$0")/cpu-exp-loop.c" "$NAME:/tmp/loop.c"
+docker cp "$(dirname "$0")/cpu-exp-blas.py" "$NAME:/tmp/blas.py"
+docker exec "$NAME" gcc -O2 -fopenmp -o /tmp/loop /tmp/loop.c
+echo "prep ok: $NAME"

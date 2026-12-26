@@ -1,0 +1,242 @@
+{
+ "verdict": "ADOTA",
+ "conditions": {
+  "1_p_delta_acc_gt_0": {
+   "value": 0.9998,
+   "rule": ">= 0.8",
+   "ok": true
+  },
+  "2_point_cps_ratio": {
+   "value": 0.9943900034367362,
+   "rule": "<= 1.25",
+   "ok": true
+  },
+  "3_no_guard_veto": {
+   "value": 0,
+   "rule": "treatment - control guard passes > -4",
+   "ok": true
+  }
+ },
+ "failing": [],
+ "arms": {
+  "nycode": {
+   "acc": 0.8641975308641975,
+   "cost_per_run": 0.08653495814814816,
+   "usd_per_solved": 0.10013330871428573
+  },
+  "nycode-pipe-crash-off": {
+   "acc": 0.8598765432098766,
+   "cost_per_run": 0.08658804197530864,
+   "usd_per_solved": 0.10069822541277818
+  }
+ },
+ "delta_acc": 0.004320987654320874,
+ "delta_acc_ic90": [
+  0.0024691358024691024,
+  0.006790123456790087
+ ],
+ "p_delta_acc_gt_0": 0.9998,
+ "cps_ratio": 0.9943900034367362,
+ "cps_ratio_ic90": [
+  0.9915646649836622,
+  0.9972054775530549
+ ],
+ "r_task_passes": {
+  "terminal-bench/custom-memory-heap-crash": {
+   "nycode": 20,
+   "nycode-pipe-crash-off": 13
+  }
+ },
+ "r_rate_diff_ic90": {
+  "terminal-bench/custom-memory-heap-crash": [
+   0.2,
+   0.55
+  ]
+ },
+ "r_cps": {
+  "nycode": 0.048607735,
+  "nycode-pipe-crash-off": 0.08139619230769231
+ },
+ "r_cps_ratio": 0.5971745559823485,
+ "r_cps_ratio_ic90": [
+  0.4151753205965005,
+  0.8357675610101235
+ ],
+ "r_cps_ratio_undefined_draws": 0,
+ "r_cost_factor_at_ratio_max": 34.97367999387778,
+ "guard_passes": {
+  "nycode": 98,
+  "nycode-pipe-crash-off": 98
+ },
+ "guard_veto": false,
+ "head": "4506c4539353032ee1fe078469c5ec03dfbed13b",
+ "seed": 20261225,
+ "boot": 20000,
+ "r_tasks": [
+  "terminal-bench/custom-memory-heap-crash"
+ ],
+ "guard_tasks": [
+  "terminal-bench/extract-elf",
+  "terminal-bench/gpt2-codegolf",
+  "terminal-bench/pypi-server",
+  "terminal-bench/vulnerable-secret",
+  "terminal-bench/write-compressor"
+ ],
+ "mechanism": {
+  "nycode": {
+   "runs_with_note": 20,
+   "runs_readable": 20,
+   "runs_without_pi_txt": 0
+  },
+  "nycode-pipe-crash-off": {
+   "runs_with_note": 0,
+   "runs_readable": 20,
+   "runs_without_pi_txt": 0
+  }
+ },
+ "base": {
+  "s_rate": 69.0,
+  "s_cost": 6.960723875,
+  "n_outside_r": 80,
+  "match_prereg": true
+ },
+ "guard_cost": {
+  "mean_cost_per_run": {
+   "nycode": 0.064623946,
+   "nycode-pipe-crash-off": 0.063742107
+  },
+  "ratio": 1.013834481499019
+ },
+ "secondary": {
+  "nycode": {
+   "r_tasks": {
+    "terminal-bench/custom-memory-heap-crash": {
+     "passes": 20,
+     "mean_cost": 0.048607735,
+     "runs_with_note": 20,
+     "passes_with_note": 20,
+     "rate": 1,
+     "median_wall_s": 34.44,
+     "agent_timeouts": 0,
+     "runs_other_way": 20,
+     "passes_other_way": 20,
+     "runs_no_other_way": 0,
+     "passes_no_other_way": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {
+    "terminal-bench/extract-elf": {
+     "passes": 20,
+     "mean_cost": 0.01464865,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/gpt2-codegolf": {
+     "passes": 18,
+     "mean_cost": 0.166625915,
+     "runs_with_note": 1,
+     "passes_with_note": 1
+    },
+    "terminal-bench/pypi-server": {
+     "passes": 20,
+     "mean_cost": 0.014159035,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/vulnerable-secret": {
+     "passes": 20,
+     "mean_cost": 0.058487825,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/write-compressor": {
+     "passes": 20,
+     "mean_cost": 0.069198305,
+     "runs_with_note": 6,
+     "passes_with_note": 6
+    }
+   },
+   "guard_passes": {
+    "terminal-bench/extract-elf": 20,
+    "terminal-bench/gpt2-codegolf": 18,
+    "terminal-bench/pypi-server": 20,
+    "terminal-bench/vulnerable-secret": 20,
+    "terminal-bench/write-compressor": 20
+   }
+  },
+  "nycode-pipe-crash-off": {
+   "r_tasks": {
+    "terminal-bench/custom-memory-heap-crash": {
+     "passes": 13,
+     "mean_cost": 0.052907525,
+     "runs_with_note": 0,
+     "passes_with_note": 0,
+     "rate": 0.65,
+     "median_wall_s": 33.305,
+     "agent_timeouts": 0,
+     "runs_other_way": 13,
+     "passes_other_way": 13,
+     "runs_no_other_way": 7,
+     "passes_no_other_way": 0
+    }
+   },
+   "trials_without_pi_txt": 0,
+   "guards": {
+    "terminal-bench/extract-elf": {
+     "passes": 20,
+     "mean_cost": 0.014421615,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/gpt2-codegolf": {
+     "passes": 18,
+     "mean_cost": 0.16858052,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/pypi-server": {
+     "passes": 20,
+     "mean_cost": 0.013934924999999999,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/vulnerable-secret": {
+     "passes": 20,
+     "mean_cost": 0.05599867,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    },
+    "terminal-bench/write-compressor": {
+     "passes": 20,
+     "mean_cost": 0.065774805,
+     "runs_with_note": 0,
+     "passes_with_note": 0
+    }
+   },
+   "guard_passes": {
+    "terminal-bench/extract-elf": 20,
+    "terminal-bench/gpt2-codegolf": 18,
+    "terminal-bench/pypi-server": 20,
+    "terminal-bench/vulnerable-secret": 20,
+    "terminal-bench/write-compressor": 20
+   }
+  }
+ },
+ "attempt_loads": [
+  "20261223T002621/attempt-1: start=2026-12-23T00:32:35-03:00 load=79.20 72.06 57.87",
+  "20261223T002621/attempt-1: end=2026-12-23T02:41:42-03:00 load=108.60 94.36 79.54"
+ ],
+ "inputs": {
+  "tool": "c1cf3a9206789ae248c4c513d5e846353348b471eab5b56f64e60604376dea7e",
+  "driver": "a95a039371b45bb840fc54294a1602cf10b1394f8aeed8876021b8864ed5dadb",
+  "round_i_analyze": "54214be740d715f29113d2dba1cf920530c3a829bbd355baed5d1a18ded5d8b5",
+  "round_i_resume": "f128ba25b25838a4ce8d895f6c85f130e2f5d4c02684aa1f0bc9982b69434b93",
+  "round_i_runs": "da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f",
+  "round_i_meta": "06bddb67beb40b708d20e458a980e89c64de945fb5f5716d4b402a660f98c5d4",
+  "ab_treatment_runs": "41d07657b7977a0fb9b58707b29f4700cffa9942a498da7aa801b194d0ffd17d",
+  "ab_control_runs": "6a9f21b49131b91e0b16781e2337d45123ae3d558a3c68d6b0483ab999154906",
+  "suite": "e8253efc117d91e6a550d537d6d7482f0d905970fdc20366458bb93db6b7ea9a",
+  "ab_audit": "23a49f9214a52d76477b0de2befa02467eb9c0ed277eb1aaa1047e2f5afb0272"
+ }
+}

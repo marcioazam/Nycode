@@ -1,0 +1,3 @@
+Fora do registro público, com o motivo. As cópias ficam na máquina do dono e no arquivo privado dele.
+
+cc704cd9df546baf784176a55f8b7d4e8386ff2d5c33224e533bcfa33ace025f  missing-tool-decl.out.txt  (5253 bytes; comandos dos modelos em execuções guardadas)

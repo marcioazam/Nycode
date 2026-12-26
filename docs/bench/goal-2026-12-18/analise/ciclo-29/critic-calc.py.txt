@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Cycle 29 (2026-12-22, read-only, exploratory, decides nothing by itself): what an independent critic would do to the round (i) Terminal-Bench
+runs of Nycode, by arithmetic: accuracy, cost and wall. No model call. Rates measured by others:
+  Haiku 5.5, high effort, 90 Django patches (arXiv 2611.33639, Table 1): rejects 26 of 51 wrong, 5 of 39 correct; US$ 0.0078 per review
+  GPT-5.6 Luna critic with a fork of the state (arXiv 2610.21088, 4.2 and Appendix J): rejects 76% of failing first claims, the actor repairs
+  42% of those; rejects 21% of passing ones, 5% of those are lost; the probe takes 33 s at the median (Sonnet 5 as critic: 138 s; GLM-5: 102 s)
+A run is reviewed when it ended with an answer (no timeout, no infra row) and has at least T model messages. A rejection sends the work back to
+the agent: the cost and the time of that round are the ones of the reminder in the D2 screen (US$ 0.026, 15 s), a low guess, because a repair
+does more than a check. Wall factor as in the wall rule of criterion (b): exp of the mean over the tasks of log(mean wall after / before).
+Usage: critic-calc.py <round (i) TB dir>"""
+
+import json
+import math
+import statistics as st
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+ROUND = Path(sys.argv[1])
+FIX_USD, FIX_S = 0.026, 15.0
+SCENARIOS = {  # sensitivity, repair rate, false rejection, loss after it, review US$, review seconds
+    "Haiku rates, repair 42%": (0.51, 0.42, 0.13, 0.05, 0.0078, 33),
+    "Haiku rates, repair 20%": (0.51, 0.20, 0.13, 0.05, 0.0078, 33),
+    "Luna rates": (0.76, 0.42, 0.21, 0.05, 0.0078, 33),
+    "Haiku rates, probe of 100 s": (0.51, 0.42, 0.13, 0.05, 0.0078, 100),
+}
+rows = []
+for line in (ROUND / "arms/nycode/runs.jsonl").open():
+    r = json.loads(line)
+    files = sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl"))
+    n = 0
+    for f in files:
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            if x.strip() and (json.loads(x).get("message") or {}).get("role") == "assistant":
+                n += 1
+    rows.append({"task": r["task_id"], "ok": bool(r["passed"]), "end": not r.get("error"), "n": n, "wall": float(r["wall_s"]), "usd": float(r["cost_usd"])})
+N = len(rows)
+usd = sum(r["usd"] for r in rows)
+print(f"{N} runs, pass {sum(r['ok'] for r in rows) / N:.3f}, mean US$ {usd / N:.4f}, median wall {st.median(r['wall'] for r in rows):.0f} s; "
+      f"failures that ended with an answer {sum(not r['ok'] and r['end'] for r in rows)}")  # fmt: skip
+for t in (0, 8):
+    hit = [r for r in rows if r["end"] and r["n"] >= t]
+    bad = [r for r in hit if not r["ok"]]
+    print(f"\nreviewed: at least {t} messages: {len(hit)} runs, {len(bad)} of them failures")
+    for name, (s, fix, f, loss, r_usd, r_s) in SCENARIOS.items():
+        gain = (len(bad) * s * fix - (len(hit) - len(bad)) * f * loss) / N
+        extra = sum(r_usd + (s if not r["ok"] else f) * FIX_USD for r in hit)
+        by = defaultdict(lambda: [0.0, 0.0])
+        for r in rows:
+            add = r_s + (s if not r["ok"] else f) * FIX_S if r["end"] and r["n"] >= t else 0.0
+            by[r["task"]][0] += r["wall"]
+            by[r["task"]][1] += r["wall"] + add
+        wall = math.exp(st.mean(math.log(b / a) for a, b in by.values()))
+        print(f"  {name:28} accuracy {100 * gain:+5.2f} pp   cost x{1 + extra / usd:.3f}   wall x{wall:.3f}")

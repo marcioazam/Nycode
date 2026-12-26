@@ -1,0 +1,14 @@
+"""trial dirs of custom-memory-heap-crash whose outcome disagrees with "saw the crash" """
+import json, re, sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+rows=[json.loads(x) for x in open("/tmp/goal18/c26/tokens.jsonl")]
+for r in rows:
+    if r["task"]!="custom-memory-heap-crash": continue
+    seen=False
+    for m in messages(Path(r["trial"])):
+        if m.get("role")=="toolResult":
+            for b in m["content"]:
+                if b.get("type")=="text" and re.search(r"Segmentation fault|SIGSEGV|\b139\b|core dumped", b["text"]): seen=True
+    if seen != r["ok"]: print(r["ok"], seen, r["trial"])

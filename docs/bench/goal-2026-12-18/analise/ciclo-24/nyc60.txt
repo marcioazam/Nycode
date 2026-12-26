@@ -1,0 +1,34 @@
+nycode: 324 runs, 42667 s of bash; calls >= 60 s by sign (calls, seconds, timed out)
+  other          95    19776    4
+  build          37     8447    3
+  tesseract      17     5532    4
+  xargs -P       12     4770    5
+  nproc          10     3854    3
+  install        24     3766    0
+  ffmpeg          7     3395    3
+  make -j        11     2469    0
+  blas/torch      7     1237    1
+  omp-env         6      869    0
+by task (calls, seconds, timed out, never returned, passes)
+  train-fasttext                         15    5861   0   0   0/4
+  extract-moves-from-video               19    5532   4   3   1/4
+  compile-compcert                       18    3968   0   0   4/4
+  regex-chess                             5    3816   1   0   4/4
+  install-windows-3.11                   34    3102   0   0   1/4
+  schemelike-metacircular-eval            5    2705   0   1   4/4
+  rstan-to-pystan                         7    2699   0   0   4/4
+  feal-linear-cryptanalysis               7    2006   1   2   2/4
+  fix-ocaml-gc                            4     982   0   0   4/4
+  make-doom-for-mips                      9     866   0   4   0/4
+  adaptive-rejection-sampler              4     848   0   0   4/4
+  query-optimize                          4     586   0   0   4/4
+  mailman                                 4     440   3   0   4/4
+  configure-git-webserver                 4     434   0   0   4/4
+  make-mips-interpreter                   7     420   0   1   4/4
+  crack-7z-hash                           4     298   0   0   4/4
+  mteb-leaderboard                        2     264   0   0   3/4
+  feal-differential-cryptanalysis         1     217   0   0   4/4
+  pytorch-model-cli                       2     173   1   0   4/4
+  gpt2-codegolf                           1     100   1   0   4/4
+  sqlite-with-gcov                        1      61   0   0   4/4
+  vulnerable-secret                       2       0   0   2   4/4

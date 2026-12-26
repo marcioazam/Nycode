@@ -1,0 +1,21 @@
+## arm nycode
+arm nycode: {'turns': 2582, 'raced reads, missing': 48, 'avoidable: missing': 27, 'raced reads, may be old content': 42}
+avoidable turns 27 (1.0%), US$ 0.123 of 27.82 (0.44%), 50 s of 83114 s of wall (0.06%)
+per-task geometric mean: cost x0.9981, wall x0.9989
+  install-windows-3.11           {'missing': 13} cost -3.1% (US$/run 0.488) wall -0.3%
+  path-tracing                   {'missing': 4} cost -1.6% (US$/run 0.183) wall -1.3%
+  video-processing               {'missing': 3} cost -4.9% (US$/run 0.056) wall -4.9%
+  extract-moves-from-video       {'missing': 3} cost -1.1% (US$/run 0.449) wall -0.1%
+  gcode-to-text                  {'missing': 2} cost -2.7% (US$/run 0.063) wall -2.1%
+  make-mips-interpreter          {'missing': 2} cost -1.4% (US$/run 0.243) wall -0.0%
+## arm pi-vanilla
+arm pi-vanilla: {'turns': 2413, 'raced reads, missing': 41, 'avoidable: missing': 24, 'raced reads, may be old content': 83}
+avoidable turns 24 (1.0%), US$ 0.093 of 26.71 (0.35%), 44 s of 90048 s of wall (0.05%)
+per-task geometric mean: cost x0.9985, wall x0.9991
+  install-windows-3.11           {'missing': 10} cost -1.3% (US$/run 0.766) wall -0.2%
+  path-tracing                   {'missing': 6} cost -1.7% (US$/run 0.321) wall -0.1%
+  gcode-to-text                  {'missing': 2} cost -3.2% (US$/run 0.058) wall -2.3%
+  video-processing               {'missing': 2} cost -2.9% (US$/run 0.047) wall -2.9%
+  raman-fitting                  {'missing': 2} cost -2.3% (US$/run 0.125) wall -1.1%
+  path-tracing-reverse           {'missing': 1} cost -0.3% (US$/run 0.310) wall -0.3%
+  extract-moves-from-video       {'missing': 1} cost -0.5% (US$/run 0.116) wall -0.0%

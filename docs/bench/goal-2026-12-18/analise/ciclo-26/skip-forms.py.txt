@@ -1,0 +1,28 @@
+"""H-N10 review M1: how often the stored Nycode TB runs use `set -v`/`verbose`, `set -x` or a DEBUG trap in a bash command with a pipe,
+and whether the wider skip regex changes the guard pool of hn10-suite.py (no redraw; a check only)."""
+import importlib.util, re, sys
+from collections import Counter
+from pathlib import Path
+T18 = Path.home() / ".local/state/bench/goal18-tools"
+spec = importlib.util.spec_from_file_location("hn10_suite", T18 / "hn10-suite.py")
+s = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)
+NEW = re.compile(r"\bset\s[^;|&\n]*(?:-\w*[vx]|\bverbose\b)|\bxtrace\b|\btrap\b[\s\S]*\bDEBUG\b")
+repo, round_i = Path(sys.argv[1]), Path(sys.argv[2])
+pooled = s.pooled_rates(repo / "docs/bench")
+old = s.guard_pool(repo / "docs/bench", round_i, pooled)
+n = Counter()
+for r in s.rows_of(round_i / "arms/nycode/runs.jsonl"):
+    for m in s.transcript.messages(Path(str(r["trial_dir"])).expanduser()) or []:
+        blocks = m.get("content")
+        for b in blocks if m.get("role") == "assistant" and isinstance(blocks, list) else []:
+            if b.get("type") == "toolCall" and b.get("name") == "bash":
+                c = str((b.get("arguments") or {}).get("command") or "")
+                n["bash"] += 1
+                if s.PIPE.search(c):
+                    n["pipe"] += 1
+                    n["old skip"] += bool(s.SKIP.search(c)); n["new skip"] += bool(NEW.search(c))
+                    if bool(s.SKIP.search(c)) != bool(NEW.search(c)):
+                        print("DIFF", r["task_id"], repr(NEW.search(c).group(0))[:160])
+s.SKIP = NEW
+new = s.guard_pool(repo / "docs/bench", round_i, pooled)
+print(dict(n)); print("pool", len(old), len(new), "same" if old == new else sorted(set(old) ^ set(new)))

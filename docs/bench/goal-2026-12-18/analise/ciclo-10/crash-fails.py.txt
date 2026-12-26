@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Cycle 10 scouting (read-only): failed round (i) TB runs per arm whose verifier output names a crash (negative
+returncode, Segmentation fault, core dumped, crashed). Usage: crash-fails.py <round dir>"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1]) / "arms"
+CRASH = re.compile(r"returncode=-\d+|Segmentation fault|core dumped|crashed|SIGSEGV|SIGABRT")
+for arm_dir in sorted(root.iterdir()):
+    rows = [json.loads(x) for x in (arm_dir / "runs.jsonl").open()]
+    hits = []
+    for r in rows:
+        if r.get("passed") or not r.get("trial_dir"):
+            continue
+        out = Path(r["trial_dir"]) / "verifier" / "test-stdout.txt"
+        if out.is_file() and CRASH.search(out.read_text(errors="replace")):
+            hits.append(str(r["task_id"]).split("/")[-1])
+    print(f"{arm_dir.name:12} failed {sum(not r.get('passed') for r in rows)} crash-named {len(hits)}: {sorted(hits)}")

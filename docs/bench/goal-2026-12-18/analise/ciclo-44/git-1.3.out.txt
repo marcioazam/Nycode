@@ -1,0 +1,5 @@
+task                                                    h8                             h8r                            none
+configure-git-webserver       9/16  US$ 0.0359  6.1m  200s    5/16  US$ 0.0355  6.4m  200s    6/16  US$ 0.0312  6.6m  200s
+h8: 9/16, US$ 0.57 (0.0359 a run), errors 0
+h8r: 5/16, US$ 0.57 (0.0355 a run), errors 0
+none: 6/16, US$ 0.50 (0.0312 a run), errors 0

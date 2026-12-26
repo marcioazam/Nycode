@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Cycle 50, exploratory: raman-fitting in the A/B of H-N1'. For each treated run, the reward, how many of the last fitted centres printed before the reminder and in the final file are
+those of the two peaks (1580.3 and 2670.1 cm-1, within 1), and whether a call after the reminder wrote or ran something. Numbers only. Usage: raman-before-after.py"""
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+spec = importlib.util.spec_from_file_location("ar", Path(__file__).with_name("after-reminder.py"))
+sys.argv, keep = ["x", "part-b", "none"], sys.argv
+ar = importlib.util.module_from_spec(spec)
+sys.stdout, out = open("/dev/null", "w"), sys.stdout
+spec.loader.exec_module(ar)
+sys.stdout, sys.argv = out, keep
+num = re.compile(r"\d{4}\.\d+")
+
+
+def hits(text: str) -> int:
+    v = [float(x) for x in num.findall(text)]
+    return any(abs(x - 1580.3) < 1 for x in v) + any(abs(x - 2670.1) < 1 for x in v)
+
+
+for t in sorted((ar.AB / "part-b/arms/nycode/harbor").glob("*/raman-fitting__*")):
+    before, after, seen, works = "", "", False, 0
+    for f in sorted((t / "agent/pi/sessions").rglob("*.jsonl")):
+        for line in f.read_text().splitlines():
+            d = json.loads(line)
+            m = d.get("message") or d
+            if d.get("customType") == "verify-reminder":
+                seen = True
+            elif m.get("role") in ("toolResult", "assistant"):
+                s = " ".join(c.get("text", "") for c in (m.get("content") or []) if isinstance(c, dict))
+                before, after = (before, after + s) if seen else (before + s, after)
+                if seen:
+                    works += any(isinstance(c, dict) and c.get("type") == "toolCall" and not ar.only_reads(str((c.get("arguments") or {}).get("command", ""))) for c in m.get("content") or [])
+    print((t / "verifier/reward.txt").read_text().strip(), t.name[-7:], "peaks before", hits(before), "after", hits(after), "worked after", bool(works))

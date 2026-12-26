@@ -5,6 +5,18 @@ import { TuiMainScreen } from "../../../src/tui/tui-main-screen.ts";
 import { VirtualTerminal } from "../../virtual-terminal.ts";
 import { BoundedWriteTerminal, InputComponent } from "./render-test-support.ts";
 
+/** Waits for `text` on the terminal: the frame comes on a timer, which a loaded machine runs late. */
+async function written(terminal: BoundedWriteTerminal, text: string): Promise<void> {
+	const deadline = Date.now() + 10_000;
+	while (!terminal.writes.join("").includes(text)) {
+		assert.ok(
+			Date.now() < deadline,
+			`no ${JSON.stringify(text)} on the terminal, got: ${JSON.stringify(terminal.writes)}`,
+		);
+		await new Promise((resolve) => setTimeout(resolve, 5));
+	}
+}
+
 describe("TUI render scheduling", () => {
 	it("renders keyboard input without waiting for a throttled frame", async () => {
 		const terminal = new VirtualTerminal(40, 10);
@@ -38,8 +50,7 @@ describe("TUI render scheduling", () => {
 		tui.addChild(component);
 
 		tui.start();
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		assert.ok(terminal.writes.join("").includes("initial frame"), "initial frame should render");
+		await written(terminal, "initial frame");
 		const rendersAfterStart = component.renderCount;
 
 		tui.stop();
@@ -49,13 +60,8 @@ describe("TUI render scheduling", () => {
 
 		terminal.writes.length = 0;
 		tui.start();
-		await new Promise((resolve) => setTimeout(resolve, 40));
-
+		await written(terminal, "restarted frame");
 		assert.ok(component.renderCount > rendersAfterStart, "restart should render the component tree");
-		assert.ok(
-			terminal.writes.join("").includes("restarted frame"),
-			`expected restarted frame to be written after start(), got: ${JSON.stringify(terminal.writes)}`,
-		);
 		tui.stop();
 	});
 
@@ -67,8 +73,7 @@ describe("TUI render scheduling", () => {
 		tui.addChild(component);
 
 		tui.start();
-		await new Promise((resolve) => setTimeout(resolve, 40));
-		assert.ok(terminal.writes.join("").includes("before stop"));
+		await written(terminal, "before stop");
 
 		tui.stop();
 		tui.requestRender(true);
@@ -76,12 +81,7 @@ describe("TUI render scheduling", () => {
 
 		terminal.writes.length = 0;
 		tui.start();
-		await new Promise((resolve) => setTimeout(resolve, 40));
-
-		assert.ok(
-			terminal.writes.join("").includes("before stop"),
-			`expected frame after restart following stopped forced render, got: ${JSON.stringify(terminal.writes)}`,
-		);
+		await written(terminal, "before stop");
 		tui.stop();
 	});
 });

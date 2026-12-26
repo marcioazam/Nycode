@@ -1,0 +1,23 @@
+Recommendation [sota] suite=sota_tb21 (goal=sota)
+Reason: Official TB 2.1 full census (n=N, FPC=0) with adaptive micro-batch Wave 2 (k=2): individual accuracy IC90 <= +-4 pp (>90% certainty), 99-100% power on >=15% cost savings, and automatic early stop in Wave 2 (-16% to -33% tokens when variance permits).
+Estimated cost: US$136.08 (cold: US$136.08, saved: US$0.00 / 0.0%)
+Arms:
+  - nycode: run=162/162 (cached=0) est=US$45.36
+  - cc-vanilla: run=162/162 (cached=0) est=US$45.36
+  - pi-vanilla: run=162/162 (cached=0) est=US$45.36
+Warm Vault steady-state (nycode only): ~US$45.36 (-66.7% vs cold)
+Zero-cost prep:
+  $ python3 bench/run.py sota refs
+  $ python3 bench/run.py sota validate --suite sota_tb21 --jobs 4 --write-manifest
+  $ python3 bench/run.py sota plan --suite sota_tb21 --arms nycode,cc-vanilla,pi-vanilla --budget-usd 172
+  $ python3 bench/run.py sota run --suite sota_tb21 --arms nycode,cc-vanilla,pi-vanilla --model claude-sonnet-5-5 --effort medium --k 2 --jobs 8 --budget-usd 172 --dry-run
+Run command:
+  $ python3 bench/run.py sota run --suite sota_tb21 --arms nycode,cc-vanilla,pi-vanilla --model claude-sonnet-5-5 --effort medium --k 2 --jobs 8 --budget-usd 172
+Post-run audit (US$ 0):
+  $ python3 bench/run.py sota report --round <OUT> --suite sota_tb21 --out <OUT>/report.md --json <OUT>/verdict.json
+  $ python3 bench/run.py sota audit --round <OUT> --suite sota_tb21
+Notes:
+  - Validate once per dataset digest (US$ 0); skip validate if bench/tasks manifest is already current.
+  - Reference Vault automatically persists cc-vanilla/pi-vanilla and reuses them at US$ 0 on future rounds.
+  - Wave 2 runs in <=15-task pre-registered micro-batches and stops early once all arms hit <=+-4 pp (typically saving 16-33% tokens); pass --wave2-n 45 to cap Wave 2 upfront.
+  - First cold run populates the Reference Vault; subsequent rounds drop to ~US$45.36 (-66.7%).

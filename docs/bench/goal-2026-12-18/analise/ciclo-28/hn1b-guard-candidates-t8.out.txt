@@ -1,0 +1,21 @@
+build-pmars                        steps  11.0 wall     49s cost 0.038
+build-pov-ray                      steps  10.0 wall     75s cost 0.040
+compile-compcert                   steps  10.5 wall   1030s cost 0.042  (wall above W)
+crack-7z-hash                      steps  16.0 wall    111s cost 0.054
+financial-document-processor       steps   8.5 wall     50s cost 0.209
+fix-ocaml-gc                       steps  10.0 wall    294s cost 0.076
+gcode-to-text                      steps   9.5 wall     42s cost 0.063
+gpt2-codegolf                      steps   8.5 wall    111s cost 0.175
+largest-eigenval                   steps   9.5 wall     72s cost 0.095
+llm-inference-batching-scheduler   steps   7.5 wall     79s cost 0.080
+mailman                            steps  14.0 wall    222s cost 0.115
+make-mips-interpreter              steps  12.5 wall    259s cost 0.243
+merge-diff-arc-agi-task            steps   8.5 wall     54s cost 0.036
+overfull-hbox                      steps  10.0 wall     51s cost 0.066
+password-recovery                  steps   8.5 wall     22s cost 0.038
+path-tracing                       steps  15.5 wall    130s cost 0.183
+path-tracing-reverse               steps   7.5 wall    148s cost 0.320
+rstan-to-pystan                    steps   9.5 wall    619s cost 0.089  (wall above W)
+vulnerable-secret                  steps  10.0 wall     38s cost 0.070
+winning-avg-corewars               steps  12.0 wall    121s cost 0.145
+18 guard candidates (4/4, gate fires in >= half, wall <= 600s): build-pmars build-pov-ray crack-7z-hash financial-document-processor fix-ocaml-gc gcode-to-text gpt2-codegolf largest-eigenval llm-inference-batching-scheduler mailman make-mips-interpreter merge-diff-arc-agi-task overfull-hbox password-recovery path-tracing path-tracing-reverse vulnerable-secret winning-avg-corewars

@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Cycle 49, zero cost, exploratory: what fewer repetitions cost in the chance of criterion (a). TB part by alloc-power.py (gain of the A/Bs at half, as the decision tool counts it);
+internal part from research/cycle48/int-k-split.out and cycle43/int-k-measured.out (0.80 with 20 repetitions, 0.77 with 10, 0.67 with 3). Usage: speed-cost.py"""
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.argv = ["x", "--sims", "2500"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).with_name("alloc-power.py"))
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+for name, k, internal in (("k 16, internal 20", 16, 0.80), ("k 10, internal 20", 10, 0.80), ("k 8, internal 20", 8, 0.80), ("k 4, internal 3", 4, 0.67)):
+    d, out = ap.design(k, k, k, k), []
+    for gain in (0.0136, 0.0225):
+        p = [ap.chance(ap.truth(t, gain), d, np.random.default_rng(7))[2] for t in ("jeffreys", "eb")]
+        out.append(f"TB {p[0]:.2f} | {p[1]:.2f} -> (a) {np.mean(p) * internal:.2f}")
+    print(f"{name:20} gains measured so far (+2.7 at half): {out[0]}   if the queue confirms (+4.5 at half): {out[1]}", flush=True)

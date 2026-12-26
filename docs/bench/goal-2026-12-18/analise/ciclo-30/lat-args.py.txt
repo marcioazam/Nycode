@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Cycle 30, descriptive, written before the first probe was read: tool calls of lat-probe.py whose arguments do not fit the schema that was
+sent: a required field missing, or a field the schema does not have; and, of those, the ones the tool would refuse (its own schema, the
+`ny-loose` one, takes the optional fields as absent). By arm. An answer cut by max_tokens is counted apart.
+Usage: lat-args.py <lat.jsonl>"""
+
+import importlib.util
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("c30_probe_a", HERE / "lat-probe.py")
+assert spec and spec.loader
+probe = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(probe)
+schemas = {arm: {t["name"]: t["input_schema"] for t in body["tools"]} for arm, body in probe.bodies()[0].items()}
+own = schemas["ny-loose"]
+n, bad, cut, stops, refused = Counter(), Counter(), Counter(), Counter(), Counter()
+for line in open(sys.argv[1], encoding="utf-8"):
+    r = json.loads(line)
+    stops[r["arm"], r.get("stop")] += 1
+    for name, keys in zip(r["tools"], r["args"], strict=True):
+        n[r["arm"]] += 1
+        if keys == ["<cut>"]:
+            cut[r["arm"]] += 1
+            continue
+        s = schemas[r["arm"]].get(name)
+        if s is None or set(s.get("required", [])) - set(keys) or set(keys) - set(s["properties"]):
+            bad[r["arm"], name, tuple(keys)] += 1
+            refused[r["arm"]] += s is None or bool(set(own.get(name, s).get("required", [])) - set(keys) or set(keys) - set(s["properties"]))
+for arm in probe.ARMS:
+    wrong = {f"{k[1]} {list(k[2])}": v for k, v in bad.items() if k[0] == arm}
+    print(f"{arm:12} {n[arm]:3} calls, {sum(wrong.values())} do not fit {wrong or ''}, {refused[arm]} the tool would refuse, {cut[arm]} cut; stops {({k[1]: v for k, v in stops.items() if k[0] == arm})}")

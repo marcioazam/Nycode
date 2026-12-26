@@ -1,0 +1,10 @@
+import json, collections, sys
+from pathlib import Path
+base = Path.home()/".local/state/bench/g18-ab-hn6-b9a828046edb/arms"
+for arm in ("nycode","nycode-abs-paths-off"):
+    rows=[json.loads(l) for l in (base/arm/"runs.jsonl").read_text().splitlines()]
+    c=collections.Counter(str(r.get("error"))[:80] for r in rows)
+    print(arm, c)
+    for r in rows:
+        if r.get("error"):
+            print("  ", r["task_id"], r["rep"], r["passed"], str(r["error"])[:200], r["wall_s"], r["cost_usd"], r["trial_dir"][-60:])

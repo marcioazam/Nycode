@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Cycle 10 scouting (read-only): show tool call steps of an ATIF trajectory in full (command + result head).
+Usage: atif-step.py <trajectory.json> <step_id> [<step_id> ...]"""
+
+import json
+import sys
+
+t = json.load(open(sys.argv[1]))
+want = {int(x) for x in sys.argv[2:]}
+for s in t["steps"]:
+    if s.get("step_id") not in want:
+        continue
+    for c in s.get("tool_calls") or []:
+        print(f"--- step {s['step_id']} {c['function_name']} args:", json.dumps(c.get("arguments"))[:1500])
+    for r in (s.get("observation") or {}).get("results") or []:
+        content = r.get("content")
+        text = content if isinstance(content, str) else json.dumps(content)
+        print("--- result:", text[:1500])

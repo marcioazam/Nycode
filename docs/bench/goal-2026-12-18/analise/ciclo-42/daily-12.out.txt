@@ -1,0 +1,42 @@
+largest ft5 #0: reward=1.0 turns=2 cost=0.0031 wall=4.0 stop=end_turn err=None
+explain ft5 #0: reward=1.0 turns=2 cost=0.0039 wall=4.4 stop=end_turn err=None
+commit ft5 #0: reward=1.0 turns=3 cost=0.0047 wall=6.1 stop=end_turn err=None
+docstring ft5 #0: reward=1.0 turns=4 cost=0.01 wall=8.9 stop=end_turn err=None
+rename ft5 #0: reward=1.0 turns=3 cost=0.0057 wall=5.3 stop=end_turn err=None
+typo ft5 #0: reward=1.0 turns=3 cost=0.0045 wall=5.1 stop=end_turn err=None
+sorted ft5 #0: reward=1.0 turns=4 cost=0.011 wall=10.5 stop=end_turn err=None
+which-function ft5 #0: reward=1.0 turns=3 cost=0.0048 wall=6.9 stop=end_turn err=None
+commit ft5 #1: reward=1.0 turns=3 cost=0.0051 wall=6.5 stop=end_turn err=None
+explain ft5 #1: reward=1.0 turns=2 cost=0.0034 wall=9.9 stop=end_turn err=None
+largest ft5 #1: reward=1.0 turns=2 cost=0.003 wall=9.8 stop=end_turn err=None
+docstring ft5 #1: reward=1.0 turns=4 cost=0.0104 wall=14.5 stop=end_turn err=None
+rename ft5 #1: reward=1.0 turns=3 cost=0.0071 wall=11.5 stop=end_turn err=None
+which-function ft5 #1: reward=1.0 turns=3 cost=0.0044 wall=7.2 stop=end_turn err=None
+typo ft5 #1: reward=1.0 turns=3 cost=0.0052 wall=7.9 stop=end_turn err=None
+commit ft5 #2: reward=1.0 turns=3 cost=0.0058 wall=8.1 stop=end_turn err=None
+sorted ft5 #1: reward=1.0 turns=4 cost=0.0111 wall=12.7 stop=end_turn err=None
+explain ft5 #2: reward=1.0 turns=2 cost=0.0028 wall=4.9 stop=end_turn err=None
+largest ft5 #2: reward=1.0 turns=2 cost=0.0031 wall=5.0 stop=end_turn err=None
+rename ft5 #2: reward=1.0 turns=3 cost=0.0073 wall=8.6 stop=end_turn err=None
+docstring ft5 #2: reward=1.0 turns=4 cost=0.0084 wall=13.3 stop=end_turn err=None
+typo ft5 #2: reward=1.0 turns=3 cost=0.005 wall=7.5 stop=end_turn err=None
+sorted ft5 #2: reward=1.0 turns=4 cost=0.0116 wall=11.5 stop=end_turn err=None
+which-function ft5 #2: reward=1.0 turns=3 cost=0.0029 wall=7.2 stop=end_turn err=None
+commit ft5 #3: reward=1.0 turns=3 cost=0.0062 wall=7.5 stop=end_turn err=None
+explain ft5 #3: reward=1.0 turns=2 cost=0.003 wall=5.3 stop=end_turn err=None
+largest ft5 #3: reward=1.0 turns=2 cost=0.0028 wall=4.4 stop=end_turn err=None
+docstring ft5 #3: reward=1.0 turns=4 cost=0.0085 wall=10.1 stop=end_turn err=None
+rename ft5 #3: reward=1.0 turns=3 cost=0.0074 wall=8.1 stop=end_turn err=None
+which-function ft5 #3: reward=1.0 turns=3 cost=0.0034 wall=5.6 stop=end_turn err=None
+typo ft5 #3: reward=1.0 turns=3 cost=0.0058 wall=7.6 stop=end_turn err=None
+sorted ft5 #3: reward=1.0 turns=4 cost=0.0099 wall=10.2 stop=end_turn err=None
+task                                                   ft5
+commit                        4/4   US$ 0.0054  3.0m    6s
+docstring                     4/4   US$ 0.0093  4.0m   10s
+explain                       4/4   US$ 0.0033  2.0m    4s
+largest                       4/4   US$ 0.0030  2.0m    4s
+rename                        4/4   US$ 0.0069  3.0m    7s
+sorted                        4/4   US$ 0.0109  4.0m   10s
+typo                          4/4   US$ 0.0051  3.0m    6s
+which-function                4/4   US$ 0.0039  3.0m    6s
+ft5: 32/32, US$ 0.19 (0.0060 a run), errors 0

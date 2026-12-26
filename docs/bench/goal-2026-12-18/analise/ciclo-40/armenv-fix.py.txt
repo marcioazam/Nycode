@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Five A/B drivers export a setting of the bench scheduler (BENCH_ONE_BATCH, BENCH_WAVE2_STEP) and then run round-ii-armenv.sh, which refuses any
+BENCH_ name it does not know: each launch would have ended with exit 2 before anything was paid, and stopped the chain (found by
+helpers/rehearse-copy.sh on 2026-12-23 03:41). The check now runs without the names that the driver itself set, and still refuses every other one.
+Usage: armenv-fix.py"""
+
+import os
+import re
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+OLD = 'bash "$T18/round-ii-armenv.sh" "$CHECKOUT" || exit 2\n'
+for name in ("hn1b", "hn13", "hn15", "hn9", "hn3r"):
+    p = T18 / f"ab-{name}-run.sh"
+    t = p.read_text()
+    names = re.findall(r"(?m)^export (BENCH_[A-Z0-9_]+)=", t)
+    assert names and t.count("\n" + OLD) == 1, (name, names, t.count(OLD))
+    new = "# without the scheduler settings that this script exported above, the same for both arms\n"
+    new += "env " + " ".join(f"-u {x}" for x in names) + " " + OLD
+    q = p.with_name(p.name + ".new")
+    q.write_text(t.replace("\n" + OLD, "\n" + new))
+    q.chmod(p.stat().st_mode)
+    os.replace(q, p)
+    print(name, names)

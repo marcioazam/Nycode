@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory, decides nothing): where in D2 (11 hard TB tasks, k4 per arm) did the
+reminder gain? Passes / runs that got to a final answer, control against reminder, by three things the harness knows
+before the reminder: assistant messages so far, share of the last step in the cost of the run, cost of the last step.
+For the reminder arm every value is the one before the reminder (evidence-gate-scan.py cuts the session there).
+Usage: d2-bins.py <d2>"""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+
+
+def load(name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, path
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+BINS = {
+    "assistant messages": ("n", ((0, 6), (6, 10), (10, 10**6))),
+    "share of the last step": ("share", ((0.0, 0.10), (0.10, 0.15), (0.15, 0.20), (0.20, 0.30), (0.30, 9.0))),
+    "cost of the last step, US$": ("last", ((0.0, 0.0050), (0.0050, 0.0065), (0.0065, 0.0089), (0.0089, 9.0))),
+}
+
+
+def main() -> None:
+    d2 = Path(sys.argv[1])
+    egs, reach = load("egs", HERE.parent / "cycle22/evidence-gate-scan.py"), load("reach", HERE / "reach.py")
+    gc = load("gc", HERE.parent / "cycle22/gate-choice.py")
+    rows = []
+    for arm in ("nycode", "nycode-verify-reminder"):
+        for line in (d2 / "arms" / arm / "runs.jsonl").open():
+            r = json.loads(line)
+            trial = Path(r["trial_dir"])
+            msgs = egs.session_events(trial)
+            f = egs.features(msgs)
+            x = gc.reminder_extra(egs, trial) if arm != "nycode" else None
+            if x is None and reach.ended(msgs) != "answer":
+                continue
+            rows.append({"arm": arm, "ok": bool(r["passed"]), "n": f["n"], "last": f["last_cost"],
+                         "share": f["last_cost"] / (r["cost_usd"] - (x or 0.0))})  # fmt: skip
+    for name, (key, bins) in BINS.items():
+        print(name)
+        for lo, hi in bins:
+            cell = []
+            for arm in ("nycode", "nycode-verify-reminder"):
+                v = [r["ok"] for r in rows if r["arm"] == arm and lo <= r[key] < hi]
+                cell.append(f"{sum(v)}/{len(v)}")
+            print(f"  {lo:g} to {'-' if hi >= 9 and key != 'n' or hi > 10**5 else f'{hi:g}'}: control {cell[0]}, "
+                  f"reminder {cell[1]}")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

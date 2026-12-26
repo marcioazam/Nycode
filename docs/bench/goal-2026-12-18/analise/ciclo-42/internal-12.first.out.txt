@@ -1,0 +1,53 @@
+multi-moneykit ft5-n #0: reward=1.0 turns=3 cost=0.0313 wall=17.9 stop=end_turn err=None
+multi-fmtkit ft5-n #0: reward=1.0 turns=3 cost=0.0372 wall=22.4 stop=end_turn err=None
+multi-collkit ft5-n #0: reward=1.0 turns=4 cost=0.0388 wall=22.4 stop=end_turn err=None
+multi-numkit ft5-n #0: reward=1.0 turns=3 cost=0.0485 wall=26.1 stop=end_turn err=None
+multi-pathkit ft5-n #0: reward=1.0 turns=3 cost=0.0262 wall=25.6 stop=end_turn err=None
+multi-textdiff ft5-n #0: reward=1.0 turns=3 cost=0.0291 wall=27.0 stop=end_turn err=None
+multi-textkit ft5-n #0: reward=1.0 turns=3 cost=0.0284 wall=29.5 stop=end_turn err=None
+multi-schedkit ft5-n #0: reward=1.0 turns=3 cost=0.0378 wall=35.7 stop=end_turn err=None
+plan-cache-stale ft5-n #0: reward=1.0 turns=3 cost=0.0236 wall=28.4 stop=end_turn err=None
+multi-timekit ft5-n #0: reward=1.0 turns=3 cost=0.0329 wall=42.1 stop=end_turn err=None
+multi-validkit ft5-n #0: reward=1.0 turns=3 cost=0.0424 wall=39.8 stop=end_turn err=None
+plan-config-json ft5-n #0: reward=1.0 turns=4 cost=0.0348 wall=39.0 stop=end_turn err=None
+plan-pagination #0: under 4 GB available, not run
+plan-people-store-v2 #0: under 4 GB available, not run
+plan-split-helpers #0: under 4 GB available, not run
+multi-collkit #1: under 4 GB available, not run
+multi-fmtkit #1: under 4 GB available, not run
+multi-moneykit #1: under 4 GB available, not run
+multi-numkit #1: under 4 GB available, not run
+multi-pathkit #1: under 4 GB available, not run
+multi-schedkit #1: under 4 GB available, not run
+multi-textdiff #1: under 4 GB available, not run
+multi-textkit #1: under 4 GB available, not run
+multi-timekit #1: under 4 GB available, not run
+multi-validkit #1: under 4 GB available, not run
+plan-cache-stale #1: under 4 GB available, not run
+plan-config-json #1: under 4 GB available, not run
+plan-discount-bug #1: under 4 GB available, not run
+plan-i18n-messages #1: under 4 GB available, not run
+plan-ingest-exceptions #1: under 4 GB available, not run
+plan-pagination #1: under 4 GB available, not run
+plan-people-store-v2 #1: under 4 GB available, not run
+plan-split-helpers #1: under 4 GB available, not run
+plan-i18n-messages ft5-n #0: reward=1.0 turns=3 cost=0.0256 wall=23.8 stop=end_turn err=None
+plan-discount-bug ft5-n #0: reward=1.0 turns=4 cost=0.0209 wall=26.6 stop=end_turn err=None
+plan-ingest-exceptions ft5-n #0: reward=1.0 turns=4 cost=0.0337 wall=29.7 stop=end_turn err=None
+task                                                 ft5-n
+multi-collkit                 1/1   US$ 0.0388  4.0m   21s
+multi-fmtkit                  1/1   US$ 0.0372  3.0m   21s
+multi-moneykit                1/1   US$ 0.0313  3.0m   17s
+multi-numkit                  1/1   US$ 0.0485  3.0m   25s
+multi-pathkit                 1/1   US$ 0.0262  3.0m   16s
+multi-schedkit                1/1   US$ 0.0378  3.0m   25s
+multi-textdiff                1/1   US$ 0.0291  3.0m   18s
+multi-textkit                 1/1   US$ 0.0284  3.0m   20s
+multi-timekit                 1/1   US$ 0.0329  3.0m   35s
+multi-validkit                1/1   US$ 0.0424  3.0m   32s
+plan-cache-stale              1/1   US$ 0.0236  3.0m   24s
+plan-config-json              1/1   US$ 0.0348  4.0m   29s
+plan-discount-bug             1/1   US$ 0.0209  4.0m   25s
+plan-i18n-messages            1/1   US$ 0.0256  3.0m   23s
+plan-ingest-exceptions        1/1   US$ 0.0337  4.0m   26s
+ft5-n: 15/15, US$ 0.49 (0.0327 a run), errors 0

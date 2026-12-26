@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Ad hoc 2026-12-21 cycle 7 (read-only): long foreground tool calls in round (i) TB. Per arm (nycode, pi-vanilla: Pi
+session format; cc-vanilla: Claude Code session format): tool calls by duration (call entry -> result entry), time
+spent beyond 120 s per call (what a 120 s cap that moves the command to the background would give back), and trials
+that hit the agent timeout with a tool call still pending at the end of the session (the call never returned).
+Refusal tasks (Pi refuses them) excluded. Usage: long-calls.py <TB dir>"""
+import json
+import statistics
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+REFUSAL = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+
+
+def ts(s) -> float:
+    if isinstance(s, (int, float)):
+        return float(s) / 1000
+    return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+
+
+def pi_calls(trial: Path) -> tuple[list[float], bool]:
+    """Durations of returned calls, and whether a call was pending at the end."""
+    start, durs = {}, []
+    for f in sorted((trial / "agent/pi/sessions").glob("*.jsonl")):
+        for x in f.read_text(errors="replace").splitlines():
+            o = json.loads(x)
+            if o.get("type") != "message":
+                continue
+            m, t = o["message"], ts(o["timestamp"])
+            if m.get("role") == "assistant":
+                for c in m.get("content") or []:
+                    if c.get("type") == "toolCall":
+                        start[c.get("id")] = t
+            elif m.get("role") == "toolResult" and m.get("toolCallId") in start:
+                durs.append(t - start.pop(m["toolCallId"]))
+    return durs, bool(start)
+
+
+def cc_calls(trial: Path) -> tuple[list[float], bool]:
+    start, durs = {}, []
+    for f in sorted((trial / "agent/sessions/projects").glob("*/*.jsonl")):
+        for x in f.read_text(errors="replace").splitlines():
+            o = json.loads(x)
+            m = o.get("message")
+            if not isinstance(m, dict) or not o.get("timestamp"):
+                continue
+            t = ts(o["timestamp"])
+            for c in m.get("content") or [] if isinstance(m.get("content"), list) else []:
+                if c.get("type") == "tool_use":
+                    start[c.get("id")] = t
+                elif c.get("type") == "tool_result" and c.get("tool_use_id") in start:
+                    durs.append(t - start.pop(c["tool_use_id"]))
+    return durs, bool(start)
+
+
+root = Path(sys.argv[1])
+for arm, fn in (("nycode", pi_calls), ("pi-vanilla", pi_calls), ("cc-vanilla", cc_calls)):
+    n_trials = n_calls = over = timeouts = pending_at_timeout = 0
+    excess, durs_all, per_task = 0.0, [], defaultdict(float)
+    for line in (root / "arms" / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        task = r["task_id"].split("/")[-1]
+        if task in REFUSAL or not r.get("trial_dir"):
+            continue
+        durs, pending = fn(Path(r["trial_dir"]))
+        n_trials += 1
+        n_calls += len(durs)
+        durs_all += durs
+        over += sum(d > 120 for d in durs)
+        ex = sum(d - 120 for d in durs if d > 120)
+        excess += ex
+        per_task[task] += ex
+        is_to = "AgentTimeout" in str(r.get("error") or "")
+        timeouts += is_to
+        pending_at_timeout += is_to and pending
+    q = statistics.quantiles(durs_all, n=100) if len(durs_all) > 100 else []
+    top = sorted(per_task.items(), key=lambda kv: -kv[1])[:8]
+    print(f"{arm:10} trials {n_trials} calls {n_calls} p50 {q[49] if q else 0:.1f}s p95 {q[94] if q else 0:.1f}s "
+          f"p99 {q[98] if q else 0:.1f}s; calls >120s {over}; time beyond 120s {excess:.0f}s "
+          f"({excess / n_trials:.1f}s/trial); agent timeouts {timeouts}, with a call pending {pending_at_timeout}")
+    print("   top tasks by time beyond 120 s: " + ", ".join(f"{t} {v:.0f}" for t, v in top))

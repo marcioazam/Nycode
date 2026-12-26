@@ -1,0 +1,49 @@
+schemelike-metacircular-eval 8qrLUus
+   refresh 1: +   271 s after the message (+   261 s after its entry; request started    10 s before its entry), read  22097 wrote      0 US$ 0.0022; previous request: input 2 read 21765 wrote 332 out 1303 = prompt 22099
+   refresh 2: +   542 s after the message (+   532 s after its entry; request started    10 s before its entry), read  22097 wrote      0 US$ 0.0022; previous request: input 2 read 21765 wrote 332 out 1303 = prompt 22099
+   next real request: +161 s after the last refresh, model claude-sonnet-5-5, read 22097 wrote 1771; of the earlier prompt 22099 tokens, 2 written again
+   refresh 1: +   271 s after the message (+   204 s after its entry; request started    67 s before its entry), read  23868 wrote      0 US$ 0.0024; previous request: input 2 read 22097 wrote 1771 out 9672 = prompt 23870
+   refresh 2: +   542 s after the message (+   475 s after its entry; request started    67 s before its entry), read  23868 wrote      0 US$ 0.0024; previous request: input 2 read 22097 wrote 1771 out 9672 = prompt 23870
+   refresh 3: +   813 s after the message (+   747 s after its entry; request started    67 s before its entry), read  23868 wrote      0 US$ 0.0024; previous request: input 2 read 22097 wrote 1771 out 9672 = prompt 23870
+   no real request after the last 3 refreshes
+make-doom-for-mips ZqwSMQj
+   refresh 1: +   271 s after the message (+   264 s after its entry; request started     6 s before its entry), read  88458 wrote      0 US$ 0.0089; previous request: input 2 read 87384 wrote 1074 out 710 = prompt 88460
+   no real request after the last 1 refreshes
+regex-chess bJUn7cV
+   refresh 1: +   271 s after the message (+   266 s after its entry; request started     6 s before its entry), read  26951 wrote      0 US$ 0.0027; previous request: input 2 read 4957 wrote 21994 out 769 = prompt 26953
+   refresh 2: +   543 s after the message (+   538 s after its entry; request started     6 s before its entry), read  26951 wrote      0 US$ 0.0027; previous request: input 2 read 4957 wrote 21994 out 769 = prompt 26953
+   refresh 3: +   815 s after the message (+   809 s after its entry; request started     6 s before its entry), read  26951 wrote      0 US$ 0.0027; previous request: input 2 read 4957 wrote 21994 out 769 = prompt 26953
+   next real request: +91 s after the last refresh, model claude-sonnet-5-5, read 26951 wrote 902; of the earlier prompt 26953 tokens, 2 written again
+regex-chess zRFDQWL
+   refresh 1: +   272 s after the message (+   269 s after its entry; request started     3 s before its entry), read  25090 wrote      0 US$ 0.0025; previous request: input 2 read 23832 wrote 1258 out 191 = prompt 25092
+   refresh 2: +   543 s after the message (+   540 s after its entry; request started     3 s before its entry), read  25090 wrote      0 US$ 0.0025; previous request: input 2 read 23832 wrote 1258 out 191 = prompt 25092
+   refresh 3: +   815 s after the message (+   812 s after its entry; request started     3 s before its entry), read  25090 wrote      0 US$ 0.0025; previous request: input 2 read 23832 wrote 1258 out 191 = prompt 25092
+   next real request: +2 s after the last refresh, model claude-sonnet-5-5, read 25090 wrote 750; of the earlier prompt 25092 tokens, 2 written again
+make-doom-for-mips nRU2zHV
+   refresh 1: +   271 s after the message (+   263 s after its entry; request started     8 s before its entry), read  89689 wrote      0 US$ 0.0090; previous request: input 2 read 89291 wrote 398 out 1131 = prompt 89691
+   no real request after the last 1 refreshes
+regex-chess y2Eoxwz
+   refresh 1: +   271 s after the message (+   263 s after its entry; request started     8 s before its entry), read  32850 wrote      0 US$ 0.0033; previous request: input 2 read 32573 wrote 277 out 790 = prompt 32852
+   refresh 2: +   543 s after the message (+   535 s after its entry; request started     8 s before its entry), read  32850 wrote      0 US$ 0.0033; previous request: input 2 read 32573 wrote 277 out 790 = prompt 32852
+   refresh 3: +   814 s after the message (+   807 s after its entry; request started     8 s before its entry), read  32850 wrote      0 US$ 0.0033; previous request: input 2 read 32573 wrote 277 out 790 = prompt 32852
+   next real request: +255 s after the last refresh, model claude-sonnet-5-5, read 32850 wrote 1116; of the earlier prompt 32852 tokens, 2 written again
+make-doom-for-mips aWJjqD7
+   refresh 1: +   271 s after the message (+   268 s after its entry; request started     3 s before its entry), read  80332 wrote      0 US$ 0.0080; previous request: input 2 read 79714 wrote 618 out 443 = prompt 80334
+   no real request after the last 1 refreshes
+make-doom-for-mips w5Qz8sL
+   refresh 1: +   271 s after the message (+   268 s after its entry; request started     3 s before its entry), read  73536 wrote      0 US$ 0.0074; previous request: input 2 read 72064 wrote 1472 out 317 = prompt 73538
+   no real request after the last 1 refreshes
+regex-chess q54tfZH
+   refresh 1: +   271 s after the message (+   268 s after its entry; request started     4 s before its entry), read  29417 wrote      0 US$ 0.0030; previous request: input 2 read 4930 wrote 24487 out 391 = prompt 29419
+   refresh 2: +   543 s after the message (+   539 s after its entry; request started     4 s before its entry), read  29417 wrote      0 US$ 0.0030; previous request: input 2 read 4930 wrote 24487 out 391 = prompt 29419
+   next real request: +262 s after the last refresh, model claude-sonnet-5-5, read 29417 wrote 537; of the earlier prompt 29419 tokens, 2 written again
+schemelike-metacircular-eval THZBMry
+   refresh 1: +   271 s after the message (+   185 s after its entry; request started    87 s before its entry), read  20496 wrote   7597 US$ 0.0211; previous request: input 2 read 26611 wrote 1552 out 11620 = prompt 28165
+   refresh 2: +   543 s after the message (+   456 s after its entry; request started    87 s before its entry), read  28093 wrote      0 US$ 0.0028; previous request: input 2 read 26611 wrote 1552 out 11620 = prompt 28165
+   refresh 3: +   815 s after the message (+   728 s after its entry; request started    87 s before its entry), read  28093 wrote      0 US$ 0.0028; previous request: input 2 read 26611 wrote 1552 out 11620 = prompt 28165
+   refresh 4: +  1087 s after the message (+  1000 s after its entry; request started    87 s before its entry), read  28093 wrote      0 US$ 0.0028; previous request: input 2 read 26611 wrote 1552 out 11620 = prompt 28165
+   refresh 5: +  1358 s after the message (+  1271 s after its entry; request started    87 s before its entry), read  28093 wrote      0 US$ 0.0028; previous request: input 2 read 26611 wrote 1552 out 11620 = prompt 28165
+   next real request: +69 s after the last refresh, model claude-sonnet-5-5, read 28093 wrote 3492; of the earlier prompt 28165 tokens, 72 written again
+arm nycode: 25 refreshes, 1 with a cache write; US$ 0.1088, of which cache writes US$ 0.0190
+  position in the pause (4 = 4th and later): 1: 11 refreshes, 1 wrote, 7597 tokens, 2: 7 refreshes, 0 wrote, 0 tokens, 3: 5 refreshes, 0 wrote, 0 tokens, 4: 2 refreshes, 0 wrote, 0 tokens
+  real requests after a refreshed pause 6: 6 read the whole earlier prompt, 0 tokens written again in the others

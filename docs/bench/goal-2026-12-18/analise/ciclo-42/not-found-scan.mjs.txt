@@ -1,0 +1,41 @@
+// Cycle 42 (2026-12-23; read-only, exploratory): the trigger of H-N19 (typed-result.ts of the PR branch) on the stored TB 2.1 runs that end with an answer, as it
+// is and with one change: a program that was not found did not run. The change is made on the command: the word of the missing program, in command position,
+// becomes `true`. Numbers only. Usage: node not-found-scan.mjs <calls.jsonl>
+import { createReadStream } from "node:fs";
+import { createInterface } from "node:readline";
+import { typedResult } from "/home/marcio/source/nycode-h-n19/packages/coding-agent/src/extensions/completion-gate/typed-result.ts";
+const SEC = /feal|7z|filter-js|vulnerable|model-extraction|password|sanitize|^sec-|fix-code-vuln|crack/;
+const runs = new Map();
+for await (const line of createInterface({ input: createReadStream(process.argv[2]) })) {
+	const c = JSON.parse(line);
+	if (!runs.has(c.r)) runs.set(c.r, { task: c.task, ok: c.ok, end: c.end, calls: [] });
+	runs.get(c.r).calls.push(c);
+}
+const missing = (out) => [...(out ?? "").matchAll(/(?:^|: )([\w.+/-]+): (?:command )?not found\s*$/gm)].map((m) => m[1].split("/").pop());
+const n = { now: new Map(), wide: new Map() };
+let answers = 0;
+for (const r of runs.values()) {
+	if (!r.end.includes("answer")) continue;
+	answers++;
+	const calls = r.calls.sort((a, b) => a.i - b.i).map((c) => ({ name: c.name, arguments: c.args ?? {}, out: c.out }));
+	const now = typedResult(calls);
+	const wide = now || typedResult(calls.map((c) => {
+		let cmd = c.arguments.command;
+		if (typeof cmd !== "string") return c;
+		for (const p of missing(c.out)) cmd = cmd.replace(new RegExp(`(^|[\\n;&|(]\\s*|\\b(?:then|do|else)\\s+)(?:[\\w./-]*/)?${p.replace(/[.+]/g, "\\$&")}(?=[\\s;&|)]|$)`, "g"), "$1true");
+		return { ...c, arguments: { ...c.arguments, command: cmd } };
+	}));
+	for (const [k, v] of [["now", now], ["wide", wide && !now]]) {
+		if (!v) continue;
+		const t = n[k].get(r.task) ?? [0, 0];
+		t[0]++; t[1] += r.ok ? 0 : 1;
+		n[k].set(r.task, t);
+	}
+}
+console.log(`${answers} runs with an answer`);
+for (const [k, m] of Object.entries(n)) {
+	const all = [...m.values()].reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
+	console.log(`${k === "now" ? "trigger as it is" : "added by the change"}: ${all[0]} runs, ${all[1]} fail (${(all[1] / Math.max(1, all[0])).toFixed(2)})`);
+	let s = 0;
+	for (const [t, [a, b]] of [...m].sort((x, y) => y[1][1] - x[1][1] || y[1][0] - x[1][0])) console.log(`   ${SEC.test(t) ? `(security ${++s})` : t}: ${a} runs, ${b} fail`);
+}

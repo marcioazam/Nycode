@@ -1,0 +1,652 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 42, H-N22 A/B analysis (hn22-ab-prereg.md, "Estatistica", "Regra de adocao", "Desfechos"), written
+before any A/B data. Zero cost. Usage:
+  hn22-ab-analyze.py --round-i-int <round (i) internal dir> --round-i-tb <round (i) TB dir> --wt <round (i) checkout>
+                    --ab <A/B round dir> --head <checkout sha> --out DIR
+  hn22-ab-analyze.py --check-base --round-i-int <dir> --round-i-tb <dir> --wt <round (i) checkout>
+Arms: `nycode` (treatment: the PR head, its two sentences that ask for the check) and `nycode-verify-after`
+(control: NYCODE_AB_OLD_VERIFY=1 of the measurement checkout, the sentence of H-N8). Part A (`<ab>/internal/<arm>/<group>/`, hn22-ab-internal.py): the
+50 internal tasks of round (i); R = {s5/multi-timekit, s4/plan-people-store-v2} at k 20, the 48 others at k 3. Part B (`<ab>`
+itself, sota run): the 11 D2 tasks of ab_hn22_tb at k 8.
+Primary reading: the internal aggregate of round (i) (50 tasks, k 3, arm nycode, code RI_SHA) with R replaced by the A/B:
+per arm acc = (S_RATE + pass rate of the arm in the 2 R tasks) / 50, cost = (sum over the 50 tasks of the mean cost per run
+of the arm, measured in part A) / 50, US$/solved = cost / acc; S_RATE = sum over the 48 tasks outside R of the round (i) pass
+rate (--check-base recomputes it with the registered scoring and refuses a value that is not 46 + 1/3, within 1e-3). The
+scoring is the one of round-i-analyze.py (`symmetric()` + `normalize_runs`: an agent timeout and any non-infra error fail).
+Condition 1 is P(delta acc > 0) in which only the 2 R tasks vary (the other 48 are the round (i) constant). Mandatory
+secondary output, printed in the primary table: the measured delta over all 50 tasks (R at k 20, the 48 at k 3; per-task
+rates, mean over 50) with its IC90; up to 3 of 144 passes lost outside R are tolerated (the veto fires at 4), so ADOTA can
+coexist with a full-50 delta near zero.
+Bootstrap: 20,000 resamples, seed 20261229; in each, the runs of each arm in each task are resampled with replacement
+(pass and cost of a run stay together; the 20 runs of each R task, the 3 runs of each other task: those enter the cost and
+the secondary outputs, not condition 1). P(delta acc > 0) counts strict improvements; IC90 = 5th and 95th percentiles of
+delta acc and of the US$/solved ratio.
+Vetoes: internal, treatment passes <= control passes - 4 over the 48 tasks outside R x 3 (of 144); TB, treatment passes <=
+control passes - 8 over 11 x 8 (of 88). TB cost: point ratio of the mean cost per run (treatment / control) and point ratio
+of the TB US$/solved (mean cost per run / pass rate, per arm; infinite when an arm has no pass: treatment without a pass ->
+ratio inf, fails; control without a pass and treatment with one -> ratio 0, passes; neither -> inf, fails).
+Decision: ADOTA iff P >= 0.80 and the point internal US$/solved ratio <= 1.05 and the point TB cost ratio <= 1.25 and the
+point TB US$/solved ratio <= 1.25 and no veto and the s5 runs deliver the tests they ask for (hn22-ab-guards.py `delivery`); else
+NAO ADOTA (failing conditions listed).
+Pinned base (`ab-hn22-run.sh` next to this tool): PR_HEAD, BASE_SHA, EXPECTED_PKG_DELTA and EXPECTED_BENCH_DELTA must be filled
+(NAO MEDIDO while a placeholder is left); every launches/*/config-snapshot.txt must carry sha=<--head> (the measurement
+checkout: PR_HEAD plus the suite commit, so the commit named --head must have PR_HEAD as its parent), PR_HEAD=, BASE_SHA=,
+packages-delta= and bench-delta= equal to them, and one launch must have manip-check.txt exactly `MANIP OK`.
+Guards of hn22-ab-guards.py (2026-12-22, before any data): the registered suite, its dataset, digests and --jobs 6; the sums of the
+deciding tools of every launch that paid; the first request of the treatment larger by the sentence in every task that has a size.
+Any input check failing -> `NAO MEDIDO: <reason>` on stderr, exit 2, nothing on stdout, nothing written: head, arm set,
+model, effort (parts A and B), suite, k (the design's: 20 / 3 internal, 8 TB), tasks outside the design, reused rows, a counted infra row, a
+counted row without a numeric cost_usd, a (task, rep) twice or missing, overlay, not_verified, audit, unreadable data, an
+incomplete or other-code round (i) base. Secondary outcomes are descriptive and never refuse.
+Writes <out>/hn22-ab-result.json and hn22-ab-result.md.
+"""
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import math
+import random
+import re
+import statistics
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RI_SHA = "7423f7fe2fa2c0d92ef01979ed31ff4d5e1955ab"
+TRT, CTRL = "nycode", "nycode-verify-after"
+SUITE, K_TB, K_I_TB, K_I_INT = "ab_hn22_tb", 8, 4, 3
+R_PAIRS = (("s5", "multi-timekit"), ("s4", "plan-people-store-v2"))
+K_R, K_OTHER, N_INT = 20, 3, 50
+MODEL, EFFORT, OVERLAY, JOBS_INT = "claude-sonnet-5-5", "medium", "4e2b061ce284eb72", 3
+SEED, N_BOOT = 20261229, 20_000
+P_MIN, RATIO_MAX, VETO_INT, VETO_TB = 0.80, 1.25, 4, 8
+RATIO_INT = 1.05  # the internal suites: H-N8, the control, already costs 1.12 times main there, and the sum has a cliff near 1.4 (prereg)
+S_RATE_EXPECTED, S_RATE_TOL = 46 + 1 / 3, 1e-3
+# multi-timekit: the cron value outside the list of accepted forms (prereg "Desfechos"); not inside 15/25 or a/5/2
+OUTSIDE_LIST = re.compile(r"(?<![\w/])5/2(?![\w/])")
+RUN_SH = HERE / "ab-hn22-run.sh"  # the pinned PR_HEAD, BASE_SHA and expected deltas live here (filled after the PR exists)
+
+
+def _import_hyphenated(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, HERE / file)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)  # the file has a hyphen: not importable by name
+    return mod
+
+
+try:
+    ria = _import_hyphenated("round_i_analyze", "round-i-analyze.py")
+    ii = _import_hyphenated("internal_interleaved", "internal-interleaved.py")
+    TB_TASKS = _import_hyphenated("hn22_suite", "hn22-suite.py").TASKS
+    gd = _import_hyphenated("hn22_ab_guards", "hn22-ab-guards.py")
+except Exception as e:  # a missing module (transcript) refuses like every other error, never a traceback
+    if __name__ != "__main__":
+        raise
+    print(f"NAO MEDIDO: error ({type(e).__name__}: {e})", file=sys.stderr)
+    sys.exit(2)
+
+GROUPS = tuple(ii.GROUPS)
+TIER = {g: head[head.index("--tier") + 1] for g, (head, _) in ii.GROUPS.items()}
+
+
+NaoMedido = gd.NaoMedido  # an input check failed: the A/B is not measured (neither ADOTA nor NAO ADOTA)
+
+
+def read_rows(p: Path) -> list[dict]:
+    """runs.jsonl rows; a missing or unparsable file is NAO MEDIDO (ria.rows_of reads a missing file as [])."""
+    if not p.is_file():
+        raise NaoMedido(f"missing {p}")
+    try:
+        return ria.rows_of(p)
+    except ValueError as e:
+        raise NaoMedido(f"unreadable {p}: {e}") from e
+
+
+def read_json(p: Path) -> dict:
+    if not p.is_file():
+        raise NaoMedido(f"missing {p}")
+    try:
+        obj = json.loads(p.read_text())
+    except ValueError as e:
+        raise NaoMedido(f"unreadable {p}: {e}") from e
+    if not isinstance(obj, dict):
+        raise NaoMedido(f"{p} is not a JSON object")
+    return obj
+
+
+def task_ids(tasks: object) -> list[str]:
+    """Task ids of a meta/suite `tasks` field (strings, or objects with task_id/id)."""
+    if not isinstance(tasks, list):
+        raise NaoMedido("tasks is not a list")
+    return [str(t if isinstance(t, str) else t.get("task_id") or t.get("id")) for t in tasks]
+
+
+def sha256(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def bench_modules(wt: Path):
+    sys.dont_write_bytecode = True  # the checkout is read-only for this tool
+    sys.path.insert(0, str(wt))
+    from bench import runners, stats
+    from bench.sota import stats_paired as sp
+
+    return runners, stats, sp
+
+
+def wt_state(wt: Path) -> tuple[str, bool]:
+    """(HEAD sha, tracked tree clean) of the scoring checkout."""
+
+    def git(*a: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(wt), *a], check=False, capture_output=True, text=True)
+
+    head = git("rev-parse", "HEAD")
+    if head.returncode:
+        raise NaoMedido(f"--wt {wt} is not a git checkout")
+    return head.stdout.strip(), git("diff", "--quiet", "HEAD").returncode == 0
+
+
+def scored(arm: str, rows: list[dict], mods, gdir: Path | None = None) -> tuple[dict[str, list[dict]], int]:
+    """Valid runs by task and the infra count, scored as in round-i-analyze.py (agent timeout and other errors fail).
+    `gdir`: an internal group dir, whose artifacts tell a limit or failed-login row (infrastructure) from a result."""
+    runners, stats, sp = mods
+    marked = ria.mark_terminal(arm, rows, gdir) if gdir is not None else ria.mark_terminal(arm, rows)
+    by, infra, _ = sp.normalize_runs(ria.symmetric(marked, runners, stats))
+    return by, infra
+
+
+def table_of(by: dict[str, list[dict]]) -> dict[str, dict]:
+    """task -> {rate, cost} over the valid runs (cost = mean of the rows that have cost_usd, else 0)."""
+    out = {}
+    for t, rs in by.items():
+        costs = [float(r["cost_usd"]) for r in rs if r.get("cost_usd") is not None]
+        out[t] = {
+            "rate": statistics.mean(bool(r["passed"]) for r in rs),
+            "cost": statistics.mean(costs) if costs else 0.0,
+        }
+    return out
+
+
+def check_cells(label: str, by: dict[str, list[dict]], want_k: dict[str, int], mods) -> None:
+    """The valid runs are exactly tasks x reps 0..k-1 once each, none an infra row, each with a numeric cost_usd."""
+    valid = [r for rs in by.values() for r in rs]
+    if any(mods[0].is_infra(r) for r in valid):
+        raise NaoMedido(f"{label}: an infra row is counted by the scoring (resume the run)")
+    if n := sum(not isinstance(r.get("cost_usd"), (int, float)) for r in valid):
+        raise NaoMedido(f"{label}: {n} counted rows without a numeric cost_usd")
+    seen = Counter((str(r["task_id"]), int(r["rep"])) for r in valid)
+    want = {(t, i) for t, k in want_k.items() for i in range(k)}
+    missing, extra, dup = (
+        sorted(want - set(seen)),
+        sorted(set(seen) - want),
+        sorted(p for p, n in seen.items() if n > 1),
+    )
+    if missing or extra or dup:
+        raise NaoMedido(f"{label}: valid runs are not exactly the design (tasks x reps 0..k-1, once each): "
+                        f"{len(missing)} missing {missing[:3]}, {len(extra)} outside {extra[:3]}, "
+                        f"{len(dup)} duplicated {dup[:3]} (resume the run)")  # fmt: skip
+
+
+def pair_k(g: str, t: str) -> int:
+    return K_R if (g, t) in R_PAIRS else K_OTHER
+
+
+def check_base(round_i_int: Path, round_i_tb: Path, wt: Path) -> dict:
+    """Round (i) alone (step 0 of the A/B, zero cost): the metas at RI_SHA, --wt clean at it, the internal nycode arm 50
+    tasks x 3 reps with no infra row, then S_RATE / S_COST over the 48 tasks outside R; the D2 rows of the TB round."""
+    for d in (*(round_i_int / "nycode" / g for g in GROUPS), round_i_tb):
+        sha = read_json(d / "meta.json").get("git_sha")
+        if sha != RI_SHA:
+            raise NaoMedido(f"round (i) {d.name} meta git_sha {str(sha)[:12]} is not RI_SHA {RI_SHA[:12]}")
+    head, clean = wt_state(wt)
+    if head != RI_SHA or not clean:
+        raise NaoMedido(f"--wt {wt} is at {head[:12]} (clean: {clean}); want a clean checkout at RI_SHA {RI_SHA[:12]}")
+    sched = read_json(round_i_int / "schedule.json")
+    pairs = [(str(p["group"]), str(p["task"])) for p in sched.get("pairs") or []]
+    if len(pairs) != N_INT or len(set(pairs)) != N_INT or not set(R_PAIRS) <= set(pairs) or sched.get("k") != K_I_INT:
+        raise NaoMedido(f"round (i) internal schedule: {len(pairs)} pairs, k {sched.get('k')!r}; want {N_INT} distinct pairs with "
+                        f"both R pairs, k {K_I_INT}")  # fmt: skip
+    mods = bench_modules(wt)
+    table: dict[tuple[str, str], dict] = {}
+    for g in GROUPS:
+        gdir = round_i_int / "nycode" / g
+        by, infra = scored(TRT, read_rows(gdir / "runs.jsonl"), mods, gdir)
+        if infra:
+            raise NaoMedido(f"round (i) internal {g}: {infra} infra rows (want none)")
+        check_cells(
+            f"round (i) internal {g}",
+            by,
+            {t: K_I_INT for (gg, t) in pairs if gg == g},
+            mods,
+        )
+        table |= {(g, t): v for t, v in table_of(by).items()}
+    tb_rows = read_rows(round_i_tb / "arms" / TRT / "runs.jsonl")
+    by_tb, _ = scored(TRT, tb_rows, mods)
+    if absent := [t for t in TB_TASKS if t not in by_tb]:
+        raise NaoMedido(f"round (i) TB lacks the D2 tasks {absent[:3]}")
+    d2 = {t: by_tb[t] for t in TB_TASKS}
+    check_cells("round (i) TB (D2 tasks)", d2, dict.fromkeys(TB_TASKS, K_I_TB), mods)
+    out_r = [v for k, v in table.items() if k not in R_PAIRS]
+    s_rate, s_cost = sum(v["rate"] for v in out_r), sum(v["cost"] for v in out_r)
+    if abs(s_rate - S_RATE_EXPECTED) > S_RATE_TOL:
+        raise NaoMedido(f"round (i) S_RATE outside R is {s_rate:.3f}, the prereg constant is {S_RATE_EXPECTED:.3f}")
+    return {"s_rate": s_rate, "s_cost": s_cost, "n_outside_r": len(out_r), "pairs": pairs, "table": table, "mods": mods,
+            "tb_d2": {t: {**v, "passes": sum(bool(r["passed"]) for r in d2[t]), "n": len(d2[t]),
+                          "median_wall_s": statistics.median(float(r["wall_s"]) for r in d2[t] if r.get("wall_s") is not None)
+                          if any(r.get("wall_s") is not None for r in d2[t]) else None}
+                      for t, v in table_of(d2).items()}}  # fmt: skip
+
+
+def base_line(b: dict) -> str:
+    return (f"BASE OK: round (i) internal {len(b['pairs'])} tasks x {K_I_INT} reps, no infra row; outside R "
+            f"({b['n_outside_r']} tasks): S_RATE {b['s_rate']:.3f} (prereg {S_RATE_EXPECTED:.3f}: match), "
+            f"S_COST {b['s_cost']:.3f}; TB round (i): {len(b['tb_d2'])} D2 tasks x {K_I_TB} reps")  # fmt: skip
+
+
+def overlay_values(ab: Path, top: dict, arm_metas: list[dict]) -> list[str]:
+    """Every overlay sha recorded for the launch: meta `overlay_sha` keys and `overlay_sha=` of the launch snapshots."""
+    vals = [str(m["overlay_sha"]) for m in (top, *arm_metas) if "overlay_sha" in m]
+    for snap in sorted((ab / "launches").glob("*/config-snapshot.txt")):
+        vals += re.findall(r"\boverlay_sha=(\S+)", snap.read_text())
+    return vals
+
+
+def pinned_consts() -> dict:
+    """PR_HEAD, BASE_SHA and the two expected deltas, parsed from ab-hn22-run.sh next to this tool; a placeholder left is NAO MEDIDO."""
+    text = RUN_SH.read_text()
+    out: dict = {}
+    for k in ("PR_HEAD", "BASE_SHA"):
+        m = re.search(rf"^{k}=(\S*)$", text, re.MULTILINE)
+        if not m or not re.fullmatch(r"[0-9a-f]{40}", m[1]):
+            raise NaoMedido(f"{k} in {RUN_SH.name} is {m[1] if m else 'missing'}, not a full sha (placeholder left)")
+        out[k] = m[1]
+    for k in ("EXPECTED_PKG_DELTA", "EXPECTED_BENCH_DELTA"):
+        m = re.search(rf"^{k}=\(([^)]*)\)\s*$", text, re.MULTILINE)
+        if not m or not m[1].split():
+            raise NaoMedido(f"{k} in {RUN_SH.name} is empty or missing (placeholder left)")
+        out[k] = sorted(m[1].split())
+    return out | {"SUITE_SHA256": gd.g3.suite_pin(text, RUN_SH.name)}
+
+
+def check_launches(ab: Path, head: str, c: dict) -> None:
+    """Every launch snapshot carries the pinned base (sha=<head> whose parent is PR_HEAD, PR_HEAD=, BASE_SHA=, packages-delta=,
+    bench-delta=) and one launch passed the manipulation check (manip-check.txt exactly `MANIP OK`)."""
+    snaps = sorted((ab / "launches").glob("*/config-snapshot.txt"))
+    if not snaps:
+        raise NaoMedido(f"no launches/*/config-snapshot.txt in {ab}")
+    for snap in snaps:
+        t = snap.read_text()
+        want = {
+            "sha": (r"\bsha=(\S+)", head),
+            "PR_HEAD": (r"\bPR_HEAD=(\S+)", c["PR_HEAD"]),
+            "BASE_SHA": (r"\bBASE_SHA=(\S+)", c["BASE_SHA"]),
+            "packages-delta": (r"^packages-delta=(.*)$", c["EXPECTED_PKG_DELTA"]),
+            "bench-delta": (r"^bench-delta=(.*)$", c["EXPECTED_BENCH_DELTA"]),
+        }
+        for name, (pat, val) in want.items():
+            got = re.findall(pat, t, re.MULTILINE)
+            if isinstance(val, list):
+                got = [sorted(g.split()) for g in got]
+            if not got or any(g != val for g in got):
+                raise NaoMedido(f"{snap.parent.name}/config-snapshot.txt: {name}= is {got!r}, want {val!r}")
+        if not re.search(rf"^{head} {c['PR_HEAD']}\b", t, re.MULTILINE):
+            raise NaoMedido(f"{snap.parent.name}/config-snapshot.txt: --head {head[:12]} is not a commit on PR_HEAD {c['PR_HEAD'][:12]}")
+    if not any(
+        (s.parent / "manip-check.txt").is_file() and (s.parent / "manip-check.txt").read_text().rstrip("\n") == "MANIP OK" for s in snaps
+    ):
+        raise NaoMedido("no launch has a manip-check.txt that is exactly `MANIP OK`")
+    gd.g3.check_snapshot_lines(ab, c["SUITE_SHA256"])
+    gd.g3.check_tool_sums(ab)
+
+
+def check_tb_dir(ab: Path, head: str) -> list[str]:
+    """Suite, meta (top and per arm), overlay and audit of part B; returns the suite tasks."""
+    suite = read_json(ab / f"suite-{SUITE}.json")
+    tasks = task_ids(suite.get("tasks"))
+    if suite.get("suite") != SUITE or tasks != TB_TASKS or suite.get("n_official") != len(TB_TASKS):
+        raise NaoMedido(f"suite-{SUITE}.json: suite {suite.get('suite')!r}, tasks {len(tasks)}, n_official "
+                        f"{suite.get('n_official')!r}; want {SUITE} with the {len(TB_TASKS)} D2 tasks")  # fmt: skip
+    top = read_json(ab / "meta.json")
+    pin = {
+        "suite": SUITE,
+        "k": K_TB,
+        "model": MODEL,
+        "effort": EFFORT,
+        "git_sha": head,
+        "not_verified": False,
+    }
+    if bad := {k: top.get(k) for k, v in pin.items() if top.get(k) != v}:
+        raise NaoMedido(f"meta.json {bad}, want {pin}")
+    if sorted(map(str, top.get("arms") or [])) != sorted([TRT, CTRL]):
+        raise NaoMedido(f"meta.json arms {top.get('arms')!r} are not exactly {{{TRT}, {CTRL}}}")
+    if "tasks" in top and sorted(task_ids(top["tasks"])) != sorted(tasks):
+        raise NaoMedido("meta.json tasks differ from the suite tasks")
+    metas = []
+    for arm in (TRT, CTRL):
+        m = read_json(ab / "arms" / arm / "meta.json")
+        metas.append(m)
+        want = {k: v for k, v in pin.items() if k != "k"} | {"arm": arm}
+        if bad := {k: m.get(k) for k, v in want.items() if m.get(k) != v}:
+            raise NaoMedido(f"arms/{arm}/meta.json {bad}, want {want}")
+    vals = overlay_values(ab, top, metas)
+    if not vals or set(vals) != {OVERLAY}:
+        raise NaoMedido(f"overlay recorded for the launches is {sorted(set(vals)) or 'nowhere'}, want {OVERLAY}")
+    audit = ab / "audit.txt"
+    if not audit.is_file() or "SCORE_INTEGRITY: PASS" not in audit.read_text().splitlines():
+        raise NaoMedido(f"{audit} is missing or has no line `SCORE_INTEGRITY: PASS`")
+    gd.g3.check_tb_suite(ab / f"suite-{SUITE}.json", pinned_consts()["SUITE_SHA256"], top, metas)
+    return tasks
+
+
+def check_rows(label: str, rows: list[dict], design: set[str]) -> None:
+    if outside := sorted({str(r.get("task_id")) for r in rows} - design):
+        raise NaoMedido(f"{label}: rows of tasks outside the design: {outside[:4]}")
+    if n := sum(bool(r.get("reused_from_cache") or r.get("reused_from_store") or r.get("source")) for r in rows):
+        raise NaoMedido(f"{label}: {n} rows reused from a cache or store, not run (launched without --no-nycode-cache?)")
+
+
+def tb_valid(arm: str, ab: Path, tasks: list[str], mods) -> dict[str, list[dict]]:
+    """The valid part B runs of an arm by task, after every row-level guard; exactly tasks x reps 0..K_TB-1, once each."""
+    rows = read_rows(ab / "arms" / arm / "runs.jsonl")
+    check_rows(f"{arm} (part B)", rows, set(tasks))
+    by, _ = scored(arm, rows, mods)
+    check_cells(f"{arm} (part B)", by, dict.fromkeys(tasks, K_TB), mods)
+    return by
+
+
+def check_internal_schedule(ab_int: Path, pairs: list[tuple[str, str]]) -> None:
+    sched = read_json(ab_int / "schedule.json")
+    got = sorted((str(p.get("group")), str(p.get("task")), p.get("k")) for p in sched.get("pairs") or [])
+    want = sorted((g, t, pair_k(g, t)) for g, t in pairs)
+    if got != want or sched.get("seed") != SEED or sched.get("arms") != [TRT, CTRL] or sched.get("model") != MODEL:
+        raise NaoMedido(f"{ab_int}/schedule.json is not the design: seed {sched.get('seed')!r}, arms {sched.get('arms')!r}, "
+                        f"model {sched.get('model')!r}, {len(got)} pairs (k 20 in R, 3 elsewhere)")  # fmt: skip
+
+
+def internal_valid(arm: str, ab_int: Path, head: str, pairs: list[tuple[str, str]], mods) -> dict[tuple[str, str], list[dict]]:
+    """The valid part A runs of an arm by (group, task): meta pins, row guards, exactly the design's reps of each task."""
+    out: dict[tuple[str, str], list[dict]] = {}
+    for g in GROUPS:
+        gdir = ab_int / arm / g
+        meta = read_json(gdir / "meta.json")
+        want = {"arm": arm, "git_sha": head, "model": MODEL, "effort": EFFORT, "overlay_sha": OVERLAY, "not_verified": False,
+                "jobs": JOBS_INT, "tier": TIER[g]}  # fmt: skip
+        if bad := {k: meta.get(k) for k, v in want.items() if meta.get(k) != v}:
+            raise NaoMedido(f"{arm}/{g}/meta.json {bad}, want {want}")
+        design = {t: pair_k(g, t) for gg, t in pairs if gg == g}
+        rows = read_rows(gdir / "runs.jsonl")
+        check_rows(f"{arm}/{g} (part A)", rows, set(design))
+        by, _ = scored(arm, rows, mods, gdir)
+        check_cells(f"{arm}/{g} (part A)", by, design, mods)
+        out |= {(g, t): rs for t, rs in by.items()}
+    return out
+
+
+def ic90(xs: list[float]) -> list[float]:
+    """5th and 95th percentiles of a sorted sample."""
+    return [xs[int(0.05 * len(xs))], xs[int(0.95 * len(xs)) - 1]]
+
+
+def runs_of(rs: list[dict]) -> list[tuple[int, float]]:
+    return [(int(bool(r["passed"])), float(r["cost_usd"])) for r in sorted(rs, key=lambda x: int(x["rep"]))]
+
+
+def point(s_rate: float, runs: dict[tuple, list[tuple[int, float]]]) -> dict:
+    """acc, cost and US$/solved of one arm over the 50 internal tasks (R rates from `runs`, the others from round (i));
+    acc_full: the measured mean of the per-task rates over all 50 tasks (secondary)."""
+    rate = {k: sum(p for p, _ in v) / len(v) for k, v in runs.items()}
+    acc = (s_rate + sum(rate[k] for k in R_PAIRS)) / N_INT
+    cost = sum(sum(c for _, c in v) / len(v) for v in runs.values()) / N_INT
+    return {"acc": acc, "acc_full": sum(rate.values()) / len(rate), "cost": cost, "cps": cost / acc, "r_rates": {"/".join(k): rate[k] for k in R_PAIRS},
+            "passes_outside_r": sum(sum(p for p, _ in v) for k, v in runs.items() if k not in R_PAIRS)}  # fmt: skip
+
+
+def analyze(s_rate: float, runs: dict[str, dict], tb: dict[str, dict[str, list[tuple[int, float]]]],
+            n_boot: int | None = None, seed: int = SEED) -> dict:  # fmt: skip
+    """Pure function of the constants and the runs: the primary reading, the TB side and the decision.
+    runs[arm][(group, task)] and tb[arm][task] are lists of (pass 0/1, cost)."""
+    n_boot = N_BOOT if n_boot is None else n_boot
+    pt = {a: point(s_rate, runs[a]) for a in (TRT, CTRL)}
+    keys = list(runs[TRT])
+    rng = random.Random(seed)
+    deltas, deltas_full, ratios, out_diffs = [], [], [], []
+    r_diffs = {"/".join(k): [] for k in R_PAIRS}
+    for _ in range(n_boot):
+        draw = {a: {k: rng.choices(runs[a][k], k=len(runs[a][k])) for k in keys} for a in (TRT, CTRL)}
+        b = {a: point(s_rate, draw[a]) for a in draw}
+        deltas.append(b[TRT]["acc"] - b[CTRL]["acc"])
+        deltas_full.append(b[TRT]["acc_full"] - b[CTRL]["acc_full"])
+        ratios.append(b[TRT]["cps"] / b[CTRL]["cps"])
+        out_diffs.append((b[TRT]["passes_outside_r"] - b[CTRL]["passes_outside_r"]) / (len(keys) - len(R_PAIRS)) / K_OTHER)
+        for r, diffs in r_diffs.items():
+            diffs.append(b[TRT]["r_rates"][r] - b[CTRL]["r_rates"][r])
+    better = sum(d > 0 for d in deltas)
+    deltas.sort(), deltas_full.sort(), ratios.sort(), out_diffs.sort()
+    tbp = {a: sum(p for v in tb[a].values() for p, _ in v) for a in tb}
+    tbc = {a: statistics.mean(c for v in tb[a].values() for _, c in v) for a in tb}
+    n_tb = sum(len(v) for v in tb[TRT].values())
+    rng = random.Random(seed)
+    tb_diffs = []
+    for _ in range(n_boot):
+        d = {a: sum(p for v in tb[a].values() for p, _ in rng.choices(v, k=len(v))) for a in (TRT, CTRL)}
+        tb_diffs.append((d[TRT] - d[CTRL]) / n_tb)
+    tb_diffs.sort()
+    p_delta, ratio, tb_ratio = (
+        better / n_boot,
+        pt[TRT]["cps"] / pt[CTRL]["cps"],
+        tbc[TRT] / tbc[CTRL],
+    )
+    tb_cps = {a: tbc[a] / (tbp[a] / n_tb) if tbp[a] else math.inf for a in tb}  # US$/solved: mean cost per run / pass rate
+    tb_cps_ratio = math.inf if tb_cps[TRT] == math.inf else 0.0 if tb_cps[CTRL] == math.inf else tb_cps[TRT] / tb_cps[CTRL]
+    veto_int = pt[TRT]["passes_outside_r"] <= pt[CTRL]["passes_outside_r"] - VETO_INT
+    veto_tb = tbp[TRT] <= tbp[CTRL] - VETO_TB
+    conds = {
+        "1_p_delta_acc_r_only": {"value": p_delta, "rule": f"P(delta acc internal > 0), only the 2 R tasks vary, >= {P_MIN}",
+                                 "ok": better * 5 >= 4 * n_boot},
+        "2_internal_cps_ratio": {"value": ratio, "rule": f"<= {RATIO_INT}", "ok": ratio <= RATIO_INT},
+        "3_tb_cost_ratio": {"value": tb_ratio, "rule": f"<= {RATIO_MAX}", "ok": tb_ratio <= RATIO_MAX},
+        "4_no_internal_veto": {"value": pt[TRT]["passes_outside_r"] - pt[CTRL]["passes_outside_r"],
+                               "rule": f"treatment - control passes outside R > -{VETO_INT}", "ok": not veto_int},
+        "5_no_tb_veto": {"value": tbp[TRT] - tbp[CTRL], "rule": f"treatment - control TB passes > -{VETO_TB}",
+                         "ok": not veto_tb},
+        "6_tb_cps_ratio": {"value": tb_cps_ratio, "rule": f"<= {RATIO_MAX}", "ok": tb_cps_ratio <= RATIO_MAX},
+    }  # fmt: skip
+    return {"verdict": "ADOTA" if all(c["ok"] for c in conds.values()) else "NAO ADOTA", "conditions": conds,
+            "failing": [k for k, c in conds.items() if not c["ok"]],
+            "arms": {a: {k: pt[a][k] for k in ("acc", "acc_full", "cost", "cps", "r_rates", "passes_outside_r")} for a in pt},
+            "delta_acc": pt[TRT]["acc"] - pt[CTRL]["acc"], "delta_acc_ic90": ic90(deltas), "p_delta_acc_r_only": p_delta,
+            "delta_acc_full": pt[TRT]["acc_full"] - pt[CTRL]["acc_full"], "delta_acc_full_ic90": ic90(deltas_full),
+            "cps_ratio": ratio, "cps_ratio_ic90": ic90(ratios),
+            "r_rate_diff_ic90": {r: ic90(sorted(v)) for r, v in r_diffs.items()},
+            "outside_r_rate_diff": (pt[TRT]["passes_outside_r"] - pt[CTRL]["passes_outside_r"]) / (len(keys) - len(R_PAIRS)) / K_OTHER,
+            "outside_r_rate_diff_ic90": ic90(out_diffs), "internal_veto": veto_int,
+            "tb": {"passes": tbp, "n_per_arm": n_tb, "cost_per_run": tbc, "cost_ratio": tb_ratio, "cps": tb_cps, "cps_ratio": tb_cps_ratio,
+                   "veto": veto_tb,
+                   "rate_diff": (tbp[TRT] - tbp[CTRL]) / n_tb, "rate_diff_ic90": ic90(tb_diffs)}}  # fmt: skip
+
+
+def agent_out_runs_outside_list(ab_int: Path, arm: str, rows: list[dict]) -> dict:
+    """Runs of s5/multi-timekit whose agent stdout (`<ab>/internal/<arm>/s5/artifacts/<suite>-<task>-<rep>.agent.out`, the
+    JSON event stream) has a tool call (`tool_execution_start`) with `5/2` in its arguments. Approximate: the string may be
+    written to a file or only quoted, not run; another value outside the list is not counted."""
+    hits, no_out = 0, 0
+    for r in rows:
+        f = ab_int / arm / "s5" / "artifacts" / f"{r.get('suite')}-{r.get('task_id')}-{r.get('rep')}.agent.out"
+        if not f.is_file():
+            no_out += 1
+            continue
+        for line in f.read_text(errors="replace").splitlines():
+            if '"tool_execution_start"' not in line:
+                continue
+            try:
+                o = json.loads(line)
+            except ValueError:
+                continue
+            args = o.get("args")
+            if o.get("type") == "tool_execution_start" and OUTSIDE_LIST.search(args if isinstance(args, str) else json.dumps(args)):
+                hits += 1
+                break
+    return {
+        "runs_testing_5_2": hits,
+        "runs": len(rows),
+        "runs_without_agent_out": no_out,
+    }
+
+
+def mean_of(rows: list[dict], key: str) -> float | None:
+    xs = [float(r[key]) for r in rows if isinstance(r.get(key), (int, float))]
+    return statistics.mean(xs) if xs else None
+
+
+def secondary(ab: Path, arm: str, internal: dict, tb: dict[str, list[dict]]) -> dict:
+    """Descriptive outcomes of one arm (never decide, never refuse)."""
+    i_rows = [r for rs in internal.values() for r in rs]
+    t_rows = [r for rs in tb.values() for r in rs]
+    return {
+        "internal_cost_per_run": mean_of(i_rows, "cost_usd"), "internal_turns_per_run": mean_of(i_rows, "turns"),
+        "tb_cost_per_run": mean_of(t_rows, "cost_usd"), "tb_turns_per_run": mean_of(t_rows, "turns"),
+        "tb_agent_timeouts": sum("AgentTimeoutError" in str(r.get("error")) for r in t_rows),
+        "internal_passes_by_task": {"/".join(k): sum(bool(r["passed"]) for r in rs) for k, rs in sorted(internal.items())
+                                    if k not in R_PAIRS},
+        "tb_passes_by_task": {t: sum(bool(r["passed"]) for r in rs) for t, rs in sorted(tb.items())},
+        "multi_timekit": agent_out_runs_outside_list(ab / "internal", arm, internal[R_PAIRS[0]]),
+    }  # fmt: skip
+
+
+def fmt(x: object, n: int = 4) -> str:
+    return "-" if x is None else f"{x:.{n}f}" if isinstance(x, float) else str(x)
+
+
+def report(res: dict) -> str:
+    a, ic, icf, s, tb = res["arms"], res["delta_acc_ic90"], res["delta_acc_full_ic90"], res["secondary"], res["tb"]
+    md = [f"# A/B da H-N22 (conferência com a regra citada só onde não há teste, contra a frase da H-N8): {res['verdict']}", "",
+          (f"- Checkout `{res['head'][:12]}`; modelo {MODEL}; parte A: 50 tarefas internas (R k = {K_R} por braço, as outras k = {K_OTHER}); "
+           f"parte B: {len(TB_TASKS)} tarefas do D2, k = {K_TB}."),
+          (f"- Constante fora de R (rodada (i), {res['base']['n_outside_r']} tarefas): S_RATE {res['base']['s_rate']:.3f}. "
+           "S_RATE e S_COST vêm da rodada (i) sob os ajustes anteriores do harness (pacote e `bench/` até o `BASE_SHA`): "
+           "os números absolutos abaixo são relativos a essa base."), ""]  # fmt: skip
+    for r in (f"{g}/{t}" for g, t in R_PAIRS):
+        d = res["r_rate_diff_ic90"][r]
+        md.append(f"- {r}: tratamento {round(a[TRT]['r_rates'][r] * K_R)} de {K_R}, controle {round(a[CTRL]['r_rates'][r] * K_R)} de {K_R}; "
+                  f"diferença de taxa IC90 [{fmt(d[0], 3)}; {fmt(d[1], 3)}].")  # fmt: skip
+    md += ["", ("| Braço | acerto interno (só R varia) | acerto medido nas 50 | US$/run interno | US$/acerto interno | "
+                "aprov. fora de R (de 144) | TB aprov. (de 88) | TB US$/run | TB US$/acerto |"), "|---|---|---|---|---|---|---|---|---|"]  # fmt: skip
+    for n in (TRT, CTRL):
+        md.append(f"| {n} | {fmt(a[n]['acc'])} | {fmt(a[n]['acc_full'])} | {fmt(a[n]['cost'])} | {fmt(a[n]['cps'])} | "
+                  f"{a[n]['passes_outside_r']} | {tb['passes'][n]} | {fmt(tb['cost_per_run'][n])} | {fmt(tb['cps'][n])} |")  # fmt: skip
+    claim = "não mostrado (o IC90 do Δ medido nas 50 tarefas toca zero)" if icf[0] <= 0 else "IC90 do Δ medido nas 50 tarefas acima de zero"
+    md += ["", (f"Δ acerto interno, só as 2 tarefas de R variam (tratamento - controle) {fmt(res['delta_acc'])} IC90 [{fmt(ic[0])}; "
+                f"{fmt(ic[1])}]; P(Δ > 0) {fmt(res['p_delta_acc_r_only'])}; razão US$/acerto {fmt(res['cps_ratio'])} IC90 "
+                f"[{fmt(res['cps_ratio_ic90'][0])}; {fmt(res['cps_ratio_ic90'][1])}]."),
+           (f"Δ acerto medido nas 50 tarefas (R k = {K_R}, as 48 k = {K_OTHER}; taxas por tarefa, média de 50) {fmt(res['delta_acc_full'])} "
+            f"IC90 [{fmt(icf[0])}; {fmt(icf[1])}]: {claim}."),
+           (f"Δ de acerto fora de R {fmt(res['outside_r_rate_diff'])} IC90 [{fmt(res['outside_r_rate_diff_ic90'][0])}; "
+            f"{fmt(res['outside_r_rate_diff_ic90'][1])}]; Δ de acerto no TB {fmt(tb['rate_diff'])} IC90 "
+            f"[{fmt(tb['rate_diff_ic90'][0])}; {fmt(tb['rate_diff_ic90'][1])}]; razão de custo por execução no TB {fmt(tb['cost_ratio'])}; "
+            f"razão de US$/acerto no TB {fmt(tb['cps_ratio'])}."),
+           "", "| Condição | valor | regra | ok |", "|---|---|---|---|"]  # fmt: skip
+    md += [f"| {k} | {fmt(c['value'])} | {c['rule']} | {'sim' if c['ok'] else 'não'} |" for k, c in res["conditions"].items()]
+    md += ["", "Secundários (descritivos):", "",
+           ("| Braço | interno US$/run | interno turnos | TB US$/run | TB turnos | timeouts do agente (TB) | "
+            "multi-timekit com `5/2` em chamada de ferramenta |"), "|---|---|---|---|---|---|---|"]  # fmt: skip
+    for n in (TRT, CTRL):
+        m = s[n]["multi_timekit"]
+        md.append(f"| {n} | {fmt(s[n]['internal_cost_per_run'])} | {fmt(s[n]['internal_turns_per_run'], 2)} | {fmt(s[n]['tb_cost_per_run'])} | "
+                  f"{fmt(s[n]['tb_turns_per_run'], 2)} | {s[n]['tb_agent_timeouts']} | {m['runs_testing_5_2']} de {m['runs']} (aprox.) |")  # fmt: skip
+    md += ["", "Aprovações por tarefa do TB (tratamento / controle): " + "; ".join(
+        f"{t.split('/')[-1]} {s[TRT]['tb_passes_by_task'][t]}/{s[CTRL]['tb_passes_by_task'][t]}" for t in TB_TASKS)]  # fmt: skip
+    s = res["short"]
+    md += ["", f"Frase curta, só nas {s['tasks']} tarefas em repositórios com testes ({s['runs']} execuções por braço): US$/acerto {s['cps_ratio']:.4f} (IC90 "
+           f"[{s['ic90'][0]:.4f}; {s['ic90'][1]:.4f}]), P(razão < 1) {s['p_below_1']:.4f}, aprovações {s['passes'][TRT]} e {s['passes'][CTRL]}: {s['verdict']}. "
+           f"Frase longa (condições 1 a 7): {res['long_verdict']}."]  # fmt: skip
+    verdict = f"**Decisão: {res['verdict']}**" + (f" (condições que falharam: {', '.join(res['failing'])})" if res["failing"] else "")
+    return "\n".join(
+        [
+            *md,
+            "",
+            verdict,
+            (
+                "ADOTA é decisão de gate sobre 2 tarefas de 50 mais guardas, não ganho geral; até 3 de 144 aprovações perdidas fora de R "
+                "são toleradas (o veto dispara em 4)."
+            ),
+            "Parte B: 88 execuções por braço em 11 tarefas; uma queda de 10 pp em todas dispara o veto em 59% das vezes, então ela só vê dano grande (a guarda oficial do TB é o `bench-pr`).",
+            "",
+        ]
+    )
+
+
+def measure(a: argparse.Namespace) -> tuple[dict, str]:
+    """All checks, then the numbers. Raises NaoMedido before any rate is computed."""
+    consts = pinned_consts()
+    check_launches(a.ab, a.head, consts)
+    b = check_base(a.round_i_int, a.round_i_tb, a.wt)
+    mods = b["mods"]
+    tasks = check_tb_dir(a.ab, a.head)
+    check_internal_schedule(a.ab / "internal", b["pairs"])
+    internal = {arm: internal_valid(arm, a.ab / "internal", a.head, b["pairs"], mods) for arm in (TRT, CTRL)}
+    tb = {arm: tb_valid(arm, a.ab, tasks, mods) for arm in (TRT, CTRL)}
+    mechanism = gd.check_mechanism(a.ab, internal, tb, (TRT, CTRL))  # before any rate
+    res = analyze(b["s_rate"], {arm: {k: runs_of(rs) for k, rs in internal[arm].items()} for arm in internal},
+                  {arm: {t: runs_of(rs) for t, rs in tb[arm].items()} for arm in tb})  # fmt: skip
+    made = gd.delivery(a.ab, (TRT, CTRL))
+    delivered = made[TRT] >= made[CTRL] - gd.DELIVERY_GAP
+    res["conditions"]["7_requested_tests"] = {"value": f"{made[TRT]} / {made[CTRL]} of {gd.N_MULTI}",
+        "rule": f"s5 runs that deliver the tests they were asked for: treatment >= control - {gd.DELIVERY_GAP}", "ok": delivered}  # fmt: skip
+    if not delivered:
+        res["failing"].append("7_requested_tests")
+        res["verdict"] = "NAO ADOTA"
+    short = gd.short_sentence(internal, (TRT, CTRL), SEED, N_BOOT)
+    res |= {"long_verdict": res["verdict"], "short": short, "verdict": {("ADOTA", "ADOTA"): "ADOTA", ("ADOTA", "NAO ADOTA"): "ADOTA SO A LONGA",
+            ("NAO ADOTA", "ADOTA"): "ADOTA SO A CURTA"}.get((res["verdict"], short["verdict"]), "NAO ADOTA")}  # fmt: skip
+    res |= mechanism | {"head": a.head, "seed": SEED, "boot": N_BOOT, "r_pairs": ["/".join(k) for k in R_PAIRS],
+            "base": {k: b[k] for k in ("s_rate", "s_cost", "n_outside_r")}, "tb_round_i_d2": b["tb_d2"],
+            "secondary": {arm: secondary(a.ab, arm, internal[arm], tb[arm]) for arm in internal}}  # fmt: skip
+    files = {"tool": Path(__file__), "guards": Path(gd.__file__), "shared_guards": Path(gd.g3.__file__), "suite": a.ab / f"suite-{SUITE}.json", "ab_audit": a.ab / "audit.txt", "run_script": RUN_SH,
+             "ab_internal_schedule": a.ab / "internal" / "schedule.json", "round_i_int_schedule": a.round_i_int / "schedule.json",
+             "round_i_tb_runs": a.round_i_tb / "arms" / TRT / "runs.jsonl"}  # fmt: skip
+    for arm in (TRT, CTRL):
+        files[f"tb_{arm}_runs"] = a.ab / "arms" / arm / "runs.jsonl"
+        files |= {f"internal_{arm}_{g}_runs": a.ab / "internal" / arm / g / "runs.jsonl" for g in GROUPS}
+    files |= {f"round_i_int_{g}_runs": a.round_i_int / TRT / g / "runs.jsonl" for g in GROUPS}
+    res["inputs"] = {k: sha256(p) for k, p in files.items()}
+    return res, report(res) + "\n".join([*gd.g3.report_lines(res, (TRT, CTRL)), ""])
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--round-i-int", type=Path, required=True)
+    ap.add_argument("--round-i-tb", type=Path, required=True)
+    ap.add_argument("--wt", type=Path, required=True)
+    ap.add_argument("--ab", type=Path)
+    ap.add_argument("--head")
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--check-base", action="store_true")
+    a = ap.parse_args(argv)
+    if a.check_base and (a.ab or a.head or a.out):
+        ap.error("--check-base takes none of --ab, --head, --out")
+    if not a.check_base and not (a.ab and a.head and a.out):
+        ap.error("--ab, --head and --out are required (without --check-base)")
+    try:
+        if a.check_base:
+            print(base_line(check_base(a.round_i_int, a.round_i_tb, a.wt)))
+            return 0
+        res, md = measure(a)
+    except NaoMedido as e:
+        print(f"NAO MEDIDO: {e}", file=sys.stderr)
+        return 2
+    except Exception as e:  # noqa: BLE001 - a malformed row or file, a missing module, an OS error: never a number
+        print(f"NAO MEDIDO: error ({type(e).__name__}: {e})", file=sys.stderr)
+        return 2
+    a.out.mkdir(parents=True, exist_ok=True)
+    (a.out / "hn22-ab-result.json").write_text(json.dumps(res, indent=1) + "\n")
+    (a.out / "hn22-ab-result.md").write_text(md)
+    print(md)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

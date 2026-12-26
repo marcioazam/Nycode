@@ -1,0 +1,32 @@
+"""H-N10 prototype: time added by the prelude to shell loops (median of 5 runs, seconds).
+Usage: slow5.py <prelude.sh> [bash path]"""
+import os, statistics, subprocess, sys, tempfile, time
+PRE = open(sys.argv[1]).read()
+BASH = sys.argv[2] if len(sys.argv) > 2 else "/bin/bash"
+PREFIX = 'eval "$NYCODE_BASH_PRELUDE";'
+with tempfile.TemporaryDirectory() as tmp:
+    seq = f"{tmp}/seq.txt"
+    CASES = {
+        "empty call": "echo a | cat",
+        "100k builtins at top level": "for ((i=0;i<100000;i++)); do x=$i; done; echo a | cat",
+        "100k builtins in a loop | tail": "for ((i=0;i<100000;i++)); do echo $i; done | tail -1",
+        "100k while read < file": f"seq 100000 > {seq}; while read l; do x=$l; done < {seq}; echo a | cat",
+        "300 external commands": "for i in $(seq 300); do /bin/true; done; echo a | cat",
+        "300 pipelines": "for i in $(seq 300); do echo $i | cat >/dev/null; done",
+        "100k builtins in a function": "f() { for ((i=0;i<100000;i++)); do x=$i; done; }; f; echo a | cat",
+    }
+
+    def once(cmd: str, pre: bool) -> float:
+        env = {**os.environ, "NYCODE_BASH_PRELUDE": PRE} if pre else dict(os.environ)
+        t = time.perf_counter()
+        subprocess.run([BASH, "-c", (PREFIX if pre else "") + cmd], env=env, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        return time.perf_counter() - t
+
+    for name, cmd in CASES.items():
+        a, b = [], []
+        for _ in range(5):
+            a.append(once(cmd, False))
+            b.append(once(cmd, True))
+        ma, mb = statistics.median(a), statistics.median(b)
+        print(f"{name:34} without {ma:.4f}  with {mb:.4f}  +{(mb - ma) * 1000:.1f} ms")

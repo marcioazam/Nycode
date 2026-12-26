@@ -1,0 +1,13 @@
+"""Cycle 24, CPU experiment: numpy (Ubuntu's, BLAS threads by default one per visible CPU) on matrix products."""
+
+import time
+
+import numpy as np
+
+rng = np.random.default_rng(0)
+for n, times in ((100, 2000), (1200, 6)):
+    a, b = rng.random((n, n)), rng.random((n, n))
+    t = time.perf_counter()
+    for _ in range(times):
+        a @ b
+    print(f"matmul {n}x{n} x{times}: {time.perf_counter() - t:.2f} s")

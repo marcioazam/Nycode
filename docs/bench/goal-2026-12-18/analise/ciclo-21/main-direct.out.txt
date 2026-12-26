@@ -1,0 +1,6 @@
+part direct 82cdcea945b5 vs round (i) nycode: adds 0.0 tokens (mean over 4 tasks, min +0, max +0)
+sum +0.0 tokens (budget 165, exact cliff 176); round (i) tasks 81, max diff vs Pi -176; projected P(Nycode smaller) 1.0000 (floor 0.95, redundant)
+PASS (direct)
+part direct a9c422f4c494 vs round (i) nycode: adds 0.0 tokens (mean over 4 tasks, min +0, max +0)
+sum +0.0 tokens (budget 165, exact cliff 176); round (i) tasks 81, max diff vs Pi -176; projected P(Nycode smaller) 1.0000 (floor 0.95, redundant)
+PASS (direct)

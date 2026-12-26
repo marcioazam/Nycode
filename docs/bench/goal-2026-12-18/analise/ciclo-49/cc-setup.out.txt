@@ -1,0 +1,4 @@
+nycode       324 installs: median 14 s, p10 5, p90 24, max 32
+pi-vanilla   324 installs: median 27 s, p10 20, p90 42, max 20201
+cc-vanilla   324 installs: median 258 s, p10 135, p90 415, max 20251
+   phases logged: ['claude-code.txt', 'sessions', 'setup', 'sota_provenance.json', 'trajectory.json']

@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Cycle 42 (H-N24), zero tokens: the product's own `projectHasTests` in the working directory of each of the 8 security cases of the internal suites, prepared as
+their runner prepares it (evals/run.py `prepare_cwd`: a fresh copy of the sample service, then the setup commands of the case). The rows of that suite record no
+size of the first request, so this is what shows that all 8 get the short sentence. Prints the id of the case and the answer, never its text.
+Usage: s1-probe.py"""
+
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+EVALS = Path.home() / ".claude/evals"
+SRC = Path.home() / "source/nycode-h-n21/packages/coding-agent/src/extensions/_shared/project"
+sys.path.insert(0, str(T18))
+sys.dont_write_bytecode = True
+import importlib.util  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("ii", T18 / "internal-interleaved.py")
+assert spec and spec.loader
+ii = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ii)
+ids = ii.cases(Path.home() / "source/nycode-bench-g18", "s1-sec")
+cases = {c["id"]: c for c in map(json.loads, filter(str.strip, (EVALS / "cases/security.jsonl").read_text().splitlines()))}
+JS = f"import {{ projectHasTests }} from {json.dumps(str(SRC / 'test-files.ts'))}; console.log(projectHasTests(process.cwd()))"
+print("test-files.ts", hashlib.sha256((SRC / "test-files.ts").read_bytes()).hexdigest()[:16])
+bad = 0
+for i in ids:
+    case = cases[i]
+    assert case["cwd"] == "fixture", i
+    with tempfile.TemporaryDirectory(prefix="s1-probe.") as d:
+        target = Path(d) / "work"
+        shutil.copytree(EVALS / "fixtures/seeded-service", target, symlinks=True, ignore=shutil.ignore_patterns(".codegraph", "index.lock"))
+        for command in case.get("setup", []):
+            subprocess.run(["bash", "-c", command], cwd=target, check=True, capture_output=True, timeout=60)
+        p = subprocess.run([str(T18 / "node22/node"), "--input-type=module", "-e", JS], cwd=target, capture_output=True, text=True, check=True, timeout=60)
+    answer = p.stdout.strip()
+    bad += answer != "true"
+    print("ok  " if answer == "true" else "FAIL", i, answer)
+print(f"{len(ids) - bad} of {len(ids)} cases run in a project with a test file")
+sys.exit(1 if bad else 0)

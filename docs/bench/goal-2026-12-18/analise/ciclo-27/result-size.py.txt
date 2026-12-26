@@ -1,0 +1,62 @@
+"""Cycle 27 (read-only, exploratory): where the cost of tool results sits, by size, in the round (i) TB runs of one arm.
+For each result: characters, and the money it costs afterwards (one cache write plus one cache read per later request),
+with tokens = characters / 3. Then what a cap at N characters (head and tail kept) would save at most.
+Usage: result-size.py <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+WRITE, READ = 2.5e-6, 0.1e-6
+CPT = 3.0
+EDGES = [500, 1000, 2000, 4000, 8000, 16000, 32000, 10**9]
+cnt: dict[int, int] = defaultdict(int)
+chars: dict[int, int] = defaultdict(int)
+usd: dict[int, float] = defaultdict(float)
+by_tool: dict[str, float] = defaultdict(float)
+caps = [4000, 8000, 12000, 16000, 24000, 32000]
+saved = dict.fromkeys(caps, 0.0)
+hit_runs: dict[int, set[str]] = {c: set() for c in caps}
+total = 0.0
+images = 0
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    total += float(r.get("cost_usd") or 0)
+    msgs = messages(Path(r["trial_dir"]))
+    asst = [i for i, m in enumerate(msgs) if m.get("role") == "assistant"]
+    for i, m in enumerate(msgs):
+        if m.get("role") != "toolResult":
+            continue
+        later = sum(1 for k in asst if k > i)
+        if not later:
+            continue
+        c = m.get("content")
+        blocks = [c] if isinstance(c, str) else [b.get("text") or "" for b in c or [] if isinstance(b, dict)]
+        images += sum(1 for b in c or [] if isinstance(b, dict) and b.get("type") == "image") if not isinstance(c, str) else 0
+        n = sum(len(b) for b in blocks)
+        price = (WRITE + READ * (later - 1)) / CPT
+        e = next(x for x in EDGES if n <= x)
+        cnt[e] += 1
+        chars[e] += n
+        usd[e] += n * price
+        by_tool[str(m.get("toolName"))] += n * price
+        for cap in caps:
+            if n > cap:
+                saved[cap] += (n - cap) * price
+                hit_runs[cap].add(r["trial_dir"])
+print(f"{a.arm}: total cost US$ {total:.2f}, images {images}")
+for e in EDGES:
+    if cnt[e]:
+        print(f"  <= {e:>10}: {cnt[e]:5d} results {chars[e]:9d} chars  US$ {usd[e]:.3f} ({usd[e] / total:.3f} of the cost)")
+print("by tool", {k: round(v / total, 4) for k, v in by_tool.items()})
+for cap in caps:
+    print(f"cap {cap:6d}: saves at most US$ {saved[cap]:.3f} = {saved[cap] / total:.4f} of the cost, touches {len(hit_runs[cap])} runs")

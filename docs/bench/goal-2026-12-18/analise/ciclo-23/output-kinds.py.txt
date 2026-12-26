@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Cycle 23 (2026-12-21, read-only, exploratory, decides nothing): what the model's output is made of in round (i) TB, for
+the two arms with a Pi-format session (nycode, pi-vanilla). The usage gives output tokens per message only, so text and
+tool arguments are priced by a least-squares fit (tokens ~ a + b*text chars + c*argument chars) on the messages without
+a thinking block, and what is left of a message with one is its thinking. Kinds: thinking, narration (text in a message
+that also calls a tool), arguments, final (text of the last message, no tool call). Besides the output price, each kept
+kind is written to the cache once and read by every later request of the run.
+Usage: output-kinds.py <round (i) tb dir> [--no-refusal]"""
+
+import json
+import statistics
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+REFUSAL = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+OUT, WRITE, READ = 10e-6, 2.5e-6, 0.1e-6
+KINDS = ("thinking", "narration", "arguments", "final")
+
+
+def shape(m: dict) -> tuple[int, int, int, int, int]:
+    """(output tokens, text chars, argument chars, tool calls, thinking blocks)"""
+    text = args = calls = think = 0
+    for b in m["content"]:
+        t = b.get("type")
+        if t == "text":
+            text += len(b.get("text") or "")
+        elif t == "toolCall":
+            calls += 1
+            args += len(b.get("name") or "") + sum(len(k) + len(v if isinstance(v, str) else json.dumps(v))
+                                                   for k, v in (b.get("arguments") or {}).items())  # fmt: skip
+        elif t == "thinking":
+            think += 1
+    return int((m.get("usage") or {}).get("output") or 0), text, args, calls, think
+
+
+def solve(rows: list[tuple[float, ...]], ys: list[float]) -> list[float]:
+    """least squares by the normal equations (Gauss-Jordan)"""
+    n = len(rows[0])
+    a = [
+        [sum(r[i] * r[j] for r in rows) for j in range(n)] + [sum(r[i] * y for r, y in zip(rows, ys))] for i in range(n)
+    ]
+    for i in range(n):
+        p = max(range(i, n), key=lambda k: abs(a[k][i]))
+        a[i], a[p] = a[p], a[i]
+        a[i] = [x / a[i][i] for x in a[i]]
+        for k in range(n):
+            if k != i:
+                a[k] = [x - a[k][i] * y for x, y in zip(a[k], a[i])]
+    return [r[-1] for r in a]
+
+
+def main() -> None:
+    rd = Path(sys.argv[1])
+    for arm in ("nycode", "pi-vanilla"):
+        runs = []
+        for line in (rd / "arms" / arm / "runs.jsonl").read_text().splitlines():
+            r = json.loads(line)
+            if "--no-refusal" in sys.argv and str(r["task_id"]).split("/")[-1] in REFUSAL:
+                continue
+            ms = [shape(m) for m in messages(Path(str(r["trial_dir"]).replace("~", str(Path.home()), 1)))
+                  if m.get("role") == "assistant" and isinstance(m.get("content"), list)]  # fmt: skip
+            if ms:
+                runs.append((r, ms))
+        fit = [m for _, ms in runs for m in ms if not m[4] and m[0]]
+        a, b, c, d = solve([(1.0, m[1], m[2], m[3]) for m in fit], [m[0] for m in fit])
+        tok = dict.fromkeys(KINDS, 0.0)
+        cost = dict.fromkeys(KINDS, 0.0)
+        finals, narr = [], []
+        for _, ms in runs:
+            run_n = 0.0
+            for i, (out, text, args, calls, _think) in enumerate(ms):
+                t, g = min(out, b * text), c * args + d * calls
+                g = min(g, out - t)
+                last = i == len(ms) - 1 and not calls
+                part = {"final" if last else "narration": t, "arguments": g, "thinking": out - t - g}
+                for k, v in part.items():
+                    tok[k] += v
+                    # thinking is not carried into later requests the same way: only its output price is counted
+                    cost[k] += v * OUT + (0 if k == "thinking" or last else v * (WRITE + READ * (len(ms) - 2 - i)))
+                if last:
+                    finals.append(t)
+                else:
+                    run_n += t
+            narr.append(run_n)
+        n, total, spent = len(runs), sum(tok.values()), sum(float(r["cost_usd"]) for r, _ in runs)
+        print(f"{arm}: {n} runs, US$/run {spent / n:.4f}, output tokens/run {total / n:.0f}, model calls/run "
+              f"{sum(len(ms) for _, ms in runs) / n:.2f}; fit on {len(fit)} messages without thinking: "
+              f"{a:.0f} + {b:.3f} per text char + {c:.3f} per argument char + {d:.0f} per call")  # fmt: skip
+        for k in KINDS:
+            print(f"   {k:10} {tok[k] / n:6.0f} tokens/run ({tok[k] / total:.3f} of the output), "
+                  f"US$ {cost[k] / n:.4f}/run ({cost[k] / spent:.3f} of the cost)")  # fmt: skip
+        print(f"   final answer: median {statistics.median(finals):.0f} tokens in {len(finals)} runs that end with one; "
+              f"narration: median {statistics.median(narr):.0f} tokens/run")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

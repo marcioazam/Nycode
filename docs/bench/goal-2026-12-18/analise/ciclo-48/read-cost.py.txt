@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Cycle 48: the ratio of cost and of turns, per task and as the median over the tasks (the rule of `bench-pr`), of one arm against another in an emulator label, with a bootstrap
+of the runs inside each cell (4,000, seed 48). Usage: read-cost.py <label> <arm> <base arm>"""
+
+import json
+import random
+import statistics as st
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+label, arm, base = sys.argv[1:]
+cell = defaultdict(list)
+for r in map(json.loads, (Path(__file__).resolve().parent / f"out/{label}/results.jsonl").read_text().splitlines()):
+    if r["reward"] is not None:
+        cell[r["task"], r["config"]].append((r["cost"], r["turns"]))
+tasks = sorted({t for t, _ in cell if cell.get((t, arm)) and cell.get((t, base))})
+rng = random.Random(48)
+for k, name in ((0, "cost"), (1, "turns")):
+    ratio = lambda pick: [st.fmean(x[k] for x in pick(cell[t, arm])) / st.fmean(x[k] for x in pick(cell[t, base])) for t in tasks]  # noqa: B023, E731
+    point = ratio(lambda v: v)
+    b = sorted(st.median(ratio(lambda v: rng.choices(v, k=len(v)))) for _ in range(4000))
+    if k == 0:
+        for t, x in zip(tasks, point, strict=True):
+            a, c = cell[t, arm], cell[t, base]
+            print(f"{t:26} {base} US$ {st.fmean(x[0] for x in c):.4f}, {st.fmean(x[1] for x in c):.1f} msgs (n {len(c)}); {arm} US$ {st.fmean(x[0] for x in a):.4f}, {st.fmean(x[1] for x in a):.1f} msgs (n {len(a)}); ratio {x:.2f}")
+    print(f"{name}: median ratio {st.median(point):.3f} (5th to 95th percentile {b[200]:.3f} to {b[3800]:.3f}), {sum(x > 1.25 for x in point)} of {len(point)} over 1.25")

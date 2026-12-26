@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Cycle 46, zero tokens: what a processor shared with the owner's sessions would do to round (ii), arm by arm. As ../cycle43/slow-host.py (agent time + (f - 1) x
+the time of the tool calls against the deadline; a pass cut at its deadline counts as lost), over the Terminal-Bench runs of round (i) only, for the three arms.
+Numbers only; no name of a security task. Usage: slow-round-ii.py [f ...]"""
+
+import collections
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+argv, sys.argv = sys.argv, ["slow-host.py"]
+import contextlib  # noqa: E402
+import io  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("slow_host", HERE.parent / "cycle43/slow-host.py")
+sh = importlib.util.module_from_spec(spec)
+with contextlib.redirect_stdout(io.StringIO()):
+    spec.loader.exec_module(sh)
+RI = "g18-round-i-tb21-7423f7fe2fa2"
+runs: dict = {}
+for line in sh.CALLS.open():
+    c = json.loads(line)
+    if RI in c["trial"] or RI in c["src"]:
+        arm = c["src"].rstrip("/").split("/")[-1]
+        r = runs.setdefault(c["trial"], {"arm": arm, "task": c["task"], "ok": c["ok"], "tool": 0.0, "calls": 0, "blind": 0})
+        r["tool"] += (c["ms"] or 0) / 1000
+        r["calls"] += 1
+        r["blind"] += c["ms"] is None
+for f in [float(x) for x in argv[1:]] or [1.5, 2.14]:
+    for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+        rs = [r | {"trial": t} for t, r in runs.items() if r["arm"] == arm]
+        lost, over = collections.Counter(), 0
+        for r in rs:
+            s, cap = sh.seconds(r["trial"]), sh.limit[r["task"]]
+            r["share"] = (s + (f - 1) * r["tool"]) / cap
+            if r["ok"] and (r["share"] > 1 or s >= cap - 1):
+                lost["(security)" if sh.SEC.search(r["task"]) else r["task"]] += 1
+        ok = sum(r["ok"] for r in rs)
+        blind = sum(r["blind"] for r in rs) / max(1, sum(r["calls"] for r in rs))
+        print(f"f {f}: {arm:11} {len(rs)} runs with calls, {ok} passes, {sum(lost.values())} lost ({100 * sum(lost.values()) / 324:.1f} points); calls without a duration {blind:.0%}; {dict(lost.most_common(8))}")

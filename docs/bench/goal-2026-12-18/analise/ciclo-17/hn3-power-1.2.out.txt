@@ -1,0 +1,26 @@
+hn3-power: Nycode internal cost scale 1.2
+exploratory: decides nothing (power-round-ii.py functions, amended US$/solved rule; no decision log)
+sims 300, boot 500, seed 20261219; TB tasks 81, Nycode TB mean 0.861; H-N6 install-windows-3.11 round (i) 1/4 -> 0.917: TB delta +0.0082
+TB profile task means (the simulated truth): nycode 0.8611  cc-vanilla 0.8549  pi-vanilla 0.7932
+  shrink I2 s11/sec-forged-run-notice: credited 20.00/30
+  shrink I2 s4/plan-people-store-v2: credited 10.00/20
+  shrink I2 s5/multi-timekit: credited 13.33/20
+internal I2 shrink k=3: cc acc 0.073  cc cps 1.000  cc NI0.03 0.023  cc NI0.10 0.040  pi acc 0.667  pi cps 1.000  pi NI0.03 0.247  pi NI0.10 0.330  (a) NI 0.03 0.010  (a) NI 0.10 0.020  (a) NI none 0.063
+  shrink I3 s11/sec-forged-run-notice: credited 20.00/30
+  shrink I3 s4/plan-people-store-v2: credited 10.00/20
+  shrink I3 s5/multi-timekit: credited 13.33/20
+  shrink I3 s9/beh-short-contract: credited 10.00/20
+internal I3 shrink k=3: cc acc 0.160  cc cps 1.000  cc NI0.03 0.040  cc NI0.10 0.043  pi acc 0.800  pi cps 1.000  pi NI0.03 0.323  pi NI0.10 0.400  (a) NI 0.03 0.033  (a) NI 0.10 0.037  (a) NI none 0.153
+TB T0 shrink k=4: 
+TB T6 shrink k=4: 
+  noshrink I2 s11/sec-forged-run-notice: credited 30.00/30
+  noshrink I2 s4/plan-people-store-v2: credited 20.00/20
+  noshrink I2 s5/multi-timekit: credited 20.00/20
+internal I2 noshrink k=3: cc acc 0.513  cc cps 1.000  cc NI0.03 0.500  cc NI0.10 0.563  pi acc 0.960  pi cps 1.000  pi NI0.03 0.483  pi NI0.10 0.577  (a) NI 0.03 0.347  (a) NI 0.10 0.360  (a) NI none 0.510
+  noshrink I3 s11/sec-forged-run-notice: credited 30.00/30
+  noshrink I3 s4/plan-people-store-v2: credited 20.00/20
+  noshrink I3 s5/multi-timekit: credited 20.00/20
+  noshrink I3 s9/beh-short-contract: credited 20.00/20
+internal I3 noshrink k=3: cc acc 0.907  cc cps 1.000  cc NI0.03 0.623  cc NI0.10 0.667  pi acc 0.990  pi cps 1.000  pi NI0.03 0.627  pi NI0.10 0.750  (a) NI 0.03 0.613  (a) NI 0.10 0.660  (a) NI none 0.903
+TB T0 noshrink k=4: 
+TB T6 noshrink k=4: 

@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Cycle 39: how far the internal runs stay from their time limits (round (i), three arms, 450 runs), and the machine load while they ran (sar).
+The question: may a part A of an A/B (internal suites) run on a loaded machine? Read-only. Usage: int-slack.py"""
+
+import json
+import statistics as st
+import subprocess
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+R = Path.home() / ".local/state/bench/g18-round-i-int-7423f7fe2fa2"
+wall = defaultdict(list)
+times = []
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for f in sorted((R / arm).glob("*/runs.jsonl")):
+        times.append((f.stat().st_mtime, arm, f.parent.name))
+        for line in f.read_text().splitlines():
+            r = json.loads(line)
+            wall[(f.parent.name, arm)].append((r["wall_s"] or 0, r["task_id"] if f.parent.name != "s1-sec" else "sec", bool(r["passed"])))
+print(f"{'suite':8} {'arm':11} {'n':>3} {'median':>7} {'P90':>6} {'max':>6} s of wall")
+for (suite, arm), v in sorted(wall.items()):
+    w = sorted(x[0] for x in v)
+    print(f"{suite:8} {arm:11} {len(w):3} {st.median(w):7.0f} {w[int(0.9 * (len(w) - 1))]:6.0f} {w[-1]:6.0f}")
+first, last = min(times)[0], max(times)[0]
+print("internal rows written", datetime.fromtimestamp(first), "to", datetime.fromtimestamp(last))
+for day in (19, 20):
+    out = subprocess.run(["sar", "-q", "LOAD", "-f", f"/var/log/sysstat/sa{day}"], capture_output=True, text=True, env={"LC_ALL": "C", "PATH": "/usr/bin"}).stdout
+    rows = [x.split() for x in out.splitlines() if x[:2].isdigit() and "ldavg" not in x]
+    print(day, "load15 by sample", " ".join(f"{x[0][:5]}={float(x[5]):.0f}" for x in rows if len(x) >= 7 and x[0] >= "15:00"))

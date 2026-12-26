@@ -34,8 +34,9 @@ item 3 e a rede do item 1, que valem para toda sessão.
 
 Sem UI, `before_agent_start` acrescenta ao prompt de sistema o bloco `HEADLESS_PROMPT` (cerca de 130 tokens, texto
 fixo, no prefixo em cache). Com UI nada muda. Na sessão `-p` de topo no `anthropic-messages`, o item 10
-(`harness.headless.parity`, ligado por padrão) tira o bloco do pedido ao provedor; ele continua em subagentes, no
-modo JSON de subagente e com `harness.headless.parity: false`. O bloco tem três regras, nesta ordem:
+(`harness.headless.parity`, ligado por padrão) tira o bloco do pedido ao provedor, salvo a regra 3, que o item 13
+mantém; o bloco inteiro continua em subagentes, no modo JSON de subagente e com `harness.headless.parity: false`.
+O bloco tem três regras, nesta ordem:
 
 1. Decidir primeiro se o pedido está claro; contradição ou escolha em aberto termina em perguntas, sem alterar arquivo.
 2. Fora disso, nunca pedir permissão para começar: um pedido de plano é plano mais execução no mesmo turno.
@@ -138,7 +139,7 @@ em `false` nenhuma delas acontece:
 
 | Parte | O que muda | Onde |
 |---|---|---|
-| Prompt (H11) | Saem as seções `<mcp_servers>`, `<ponytail>` e `<headless>` e as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
+| Prompt (H11) | Saem as seções `<mcp_servers>` e `<ponytail>`, a `<headless>` sai também, salvo com `harness.headless.verify` ligado (item 13), e saem as linhas "Keep to the scope ..." e "When the task is ambiguous ..." de `<rules>`. O contrato de trabalho fica com o título e as duas linhas de segurança de `instructions/headless.md` (lidas na hora). O arquivo de contexto do repositório fica. Um bloco em cache que ficaria vazio é removido. | `before_provider_request`, `parity.ts` |
 | `read` (H23) | O pedido mostra a descrição de referência e o `read` sem `pages` e `allow_large` (propriedades e `required`). A ferramenta em si não muda. | `before_provider_request`, `read-parity.ts` |
 | `web_fetch` (H16) | Sai das ferramentas ativas, para qualquer provedor, onde o item 7 se aplica, mesmo quando `--tools`, `defaultTools` ou uma extensão o pedem (como `subagent`, `memory`, `skill` e `lsp_*` no item 7); `harness.headless.tools: "all"` o mantém. | `session_start`, `index.ts` |
 
@@ -203,6 +204,168 @@ acima (`docs/bench/goal-2026-12-18.md`, "Ciclo 4"; ADR-0059).
 Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: false`; para tirar o item, apagar
 `missing-tool.ts`, o uso em `index.ts` e a chave.
 
+## Item 13: frase de verificação sob a paridade (2026-12-21)
+
+Caso: o item 10 tira do `-p` de topo a seção `<headless>` inteira, inclusive a regra 3 (conferir o resultado contra o
+pedido linha a linha, com uma entrada logo fora de cada lista de formas aceitas). Na rodada (i) da meta de 2026-12-18
+as duas tarefas internas em que o Nycode ainda perde para o Claude Code são `multi-timekit` (Nycode 1/3, CC 3/3; falha
+só em `test_invalid[5/2 ...]`, o cron `5/2` fora da lista de formas aceitas do pedido) e `plan-people-store-v2` (0/3
+contra 2/3; uma regra declarada). Na meta 11 (histórico da ADR-0056, PR #642, fechado só porque a razão de custo
+1,076 passou do limite de 1,00 da época) o `<headless>` enxuto sem a frase deu `multi-timekit` 9 de 20 e com ela 4 de 4.
+
+Regra: com `harness.headless.verify` ligado (padrão; `NYCODE_HEADLESS_VERIFY=0` desliga, `1` liga e vence o arquivo,
+valor inválido cai para o arquivo), a paridade (item 10) troca a seção `<headless>` do pedido, no mesmo lugar, por
+`<headless>` + frase de verificação (`HEADLESS_VERIFY`) + `</headless>`; a frase de pedir permissão (`HEADLESS_ASK`)
+continua fora. A troca segue as regras de posição do item 10: só a seção real depois de `</project_context>`, e um
+arquivo do repositório que cite `<headless>` dentro do contexto fica como está. Desligado, o pedido é o do `main`
+antes deste item: a seção sai inteira, byte a byte. Sem paridade (subagente, UI, `parity: false`, outro provedor) o
+bloco de duas frases (`HEADLESS_PROMPT_BODY` = `HEADLESS_ASK` + `HEADLESS_VERIFY`) fica como estava. As frases ficam
+em `prompt.ts`, um módulo só de constantes: a cobertura V8 da suíte inteira põe contagens em linhas erradas de
+`index.ts` (`docs/MEMORY.md`, 2026-12-17), e um módulo sem funções não tem faixa para deslocar.
+
+Sem teste em jogo, outra frase (2026-12-23, ADR-0073): quando o primeiro pedido da sessão não fala em teste nem aponta
+para um documento (`MAY_WANT_TESTS` de `request-traits.ts`: "test" em qualquer caixa, "spec", "coverage", "cobertura",
+"prueba", as formas em russo, chinês, japonês e coreano, e os nomes dos programas de teste mais comuns; ou um `.md`, um
+`.txt` ou um endereço, onde o pedido de testes pode estar) nem pede o melhor resultado possível (`ASKS_BEST`: "as fast
+as possible", "o mais rápido possível") e o diretório de trabalho está num repositório git em que `testFilesOf`
+(`src/extensions/_shared/project/test-files.ts`) não vê arquivo de teste, a frase é `HEADLESS_QUOTE_RULES`: escrever a
+conferência antes do trabalho, num arquivo temporário, com cada regra e exemplo do pedido copiado num comentário e uma
+asserção embaixo, rodá-la antes da resposta final, e pular tudo isso quando nenhum arquivo muda. Fora de um repositório,
+em `/`, no diretório pessoal ou com a varredura incompleta (sem permissão, mais de 10.000 entradas) fica
+`HEADLESS_VERIFY`. A escolha é feita uma vez, no primeiro pedido ao provedor, e vale para a sessão: o prefixo em cache
+não muda no meio. Uma sessão retomada (`--continue`) lê o primeiro pedido dela, e não o de agora, pelo mesmo motivo; só
+os arquivos de teste são procurados de novo. O bloco que `--exclude-dynamic-system-prompt-sections` põe antes do pedido
+não conta como parte dele. Motivo: nas execuções que ainda falhavam, a asserção repetia a leitura errada do código; num
+pedido que quer testes, porém, essa frase os manda para `/tmp`, e num que quer a versão mais rápida ela faz o modelo
+parar na primeira que funciona.
+
+Um pedido que fixa uma data que já passou ("as of August 2025", "em vigor em agosto de 2025"; o mês inteiro, ou o ano,
+tem de ter acabado) acrescenta uma frase à de verificação (2026-12-23, ADR-0074), `HEADLESS_DATE`: o que se encontra é
+de hoje, voltar àquela data em vez de filtrar por julgamento. `fixesPastDate`, em `request-traits.ts`, lê o primeiro
+pedido, e a escolha vale para a sessão. Entre "as of" e o ano só valem palavras de data ("as of now, use the 2024
+schema" não fixa nada), e "deprecated as of March 2025" diz desde quando, não em que data. Com `harness.headless.verify`
+desligado a frase não entra.
+
+Custo: 67 tokens no prefixo em cache do `-p` de topo, 34 a mais com a frase de quem não tem teste em jogo e 52 a mais
+com a da data. Por execução, 14,5% a mais nas suítes internas, pela conferência que o modelo passa a escrever; no
+Terminal-Bench 2.1, nada.
+
+Testes: `test/extensions/headless-lean/parity.test.ts` (troca no lugar, separadores, fim do texto, sem `<headless>`,
+arquivo do repositório, `verify` ausente e os casos do gancho; a frase de quem não tem teste em jogo, os pedidos que
+falam em teste, os que pedem o melhor resultado possível, os que fixam uma data, o projeto com teste ou fora de um
+repositório e a escolha que não muda na sessão), `index.test.ts` (as duas frases),
+`test/extensions/_shared/project/test-files.test.ts` (a varredura), `test/core/settings/settings-keys.test.ts` e
+`test/e2e/modes/print-parity.e2e.test.ts` (J4-25).
+
+Medição: braço de controle `nycode-verify-off` em `bench/arms.toml` (`NYCODE_HEADLESS_VERIFY=0`, o comportamento do
+`main`; também em `STAGED_ARMS` e no `_ARM_ENV` do Harbor). O A/B pré-registrado (ciclo 8 do goal de 2026-12-17, H-N8;
+`docs/bench/goal-2026-12-18/prereg/hn8-ab-prereg.md`, com os dados) adotou o item em 2026-12-23 (ADR-0072).
+
+Reverter: `NYCODE_HEADLESS_VERIFY=0` ou `harness.headless.verify: false`; para tirar o item, voltar `headless` a
+`PARITY_SECTIONS` em `parity.ts`, apagar o parâmetro `verify` de `parityPrompt` e a chave.
+
+## Item 17: o processo que fica rodando com um caminho relativo
+
+Problema: o pedido escreve um arquivo por caminho absoluto e manda deixar um programa rodando; o modelo entra na pasta e
+passa o arquivo pelo nome curto. Quem olha o processo depois não sabe de que pasta é. Em `install-windows-3.11` a imagem
+foi para o QEMU por caminho relativo em 34 de 42 execuções guardadas, e 4 delas passaram
+([pesquisa](../research/2026-12-22-canal-dos-avisos.md)).
+
+Regra: na sessão headless de topo (fora de subagente), antes e depois de um `bash` cujo comando pode deixar algo em
+segundo plano (`&`, `nohup`, `setsid`, `disown`, `start`, `daemon`, `Popen`), o Nycode lê a lista de processos do
+`/proc`. Se um processo novo tem um argumento relativo, ou um valor relativo dentro de um (`file=x.img,format=raw`), que
+a partir da pasta dele, ou daquela em que o shell o iniciou (um daemon muda para `/`), é um caminho absoluto do pedido,
+vai um `<system-reminder>` numa mensagem do usuário depois do resultado da ferramenta: reiniciar com o caminho do
+pedido, a não ser que isso perca ou repita trabalho. Uma vez por arquivo.
+
+- O lembrete não vai dentro do resultado: ali o modelo trata a ordem como injeção (5 de 40 a seguem; depois do
+  resultado, 40 de 40, e 34 de 40 com o texto final, que também diz quando não reiniciar).
+- Do processo só entra o número; o caminho é o do pedido, e nenhum outro texto de fora da conversa é copiado.
+- O script de um interpretador (`python server.py`, `python -W ignore server.py`) não conta.
+- Só no Linux. Um processo que começa mais de 0,1 s depois de o comando voltar não é visto.
+
+Medição: braço de controle `nycode-left-running-off` em `bench/arms.toml`. Reverter: `NYCODE_HEADLESS_LEFT_RUNNING=0` ou
+`harness.headless.leftRunning: false` (`harness.headless.lean: false` desliga este item com os outros); para tirar o
+item, apagar `left-running.ts`, o uso em `index.ts`, a chave e o braço (ADR-0068).
+
+## Item 18: a vez volta em 120 s (2026-12-22, ADR-0069)
+
+Caso: o modelo limita um programa que pode não acabar (`timeout 590 node vm.js`) e fica esperando o limite inteiro em
+primeiro plano. Em 26 de 42 execuções guardadas de `make-doom-for-mips` (Terminal-Bench 2.1) o prazo da tarefa acabou
+com esse comando ainda rodando. No Claude Code a ferramenta devolve a vez em 120 s por padrão, e ele passa 4 de 4.
+
+Regra: com `harness.headless.longRun` ligado (padrão; `NYCODE_HEADLESS_LONG_RUN=0` desliga, `1` liga e vence o arquivo),
+no `-p` de topo, um comando de `bash` com `timeout N` do shell, N acima de 120 s, segura a vez por no máximo 120 s (ou
+pelo `timeout` da ferramenta, se for menor). Passado esse tempo o modelo recebe a saída até ali, e o programa segue em
+segundo plano com a saída num log, como na spec 0008. O aviso dá o comando que espera e o que para o programa com tudo
+o que ele abriu.
+
+- O limite do modelo continua valendo: o programa nunca passa de N.
+- Não mudam: comando sem `timeout N` ou com N até 120 s, chamada feita por um script, subagente, sessão com UI (que tem
+  a adoção), `tools.bash.backgroundOnTimeout` desligado e `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`.
+- Com um sandbox no shell também não: ele acaba com o shell, e o programa junto.
+- Limite: enquanto o programa roda sob o trap, a saída só aparece no fim ou aos 120 s; no `-p` ninguém a vê antes.
+
+O que decide é o limite que o modelo escreveu, e não um padrão de 120 s para todo comando: essa troca foi medida antes e
+custou 3,1 pp (H9).
+
+Testes: `test/extensions/headless-lean/long-run.test.ts` (o limite no texto do comando),
+`test/suite/extensions/headless-long-run.test.ts` (a sessão), `test/core/tools/shell/bash-timeout.test.ts` (o comando
+que para), `test/core/settings/settings-keys.test.ts` e o E2-52 de `test/e2e/process/long-run.e2e.test.ts`. Pesquisa:
+`docs/research/2026-12-22-espera-que-nao-acaba.md`. Medição: braço de controle `nycode-verify-reminder-off` em
+`bench/arms.toml`, que desliga também o lembrete da ADR-0061. Reverter: `NYCODE_HEADLESS_LONG_RUN=0` ou `harness.headless.longRun: false`; para tirar o item, apagar
+`long-run.ts`, `holdTurn`/`heldSeconds`, o uso em `bash.ts` e `index.ts`, a chave e o braço.
+
+## Item 14: regra de teste de regressão (2026-12-21)
+
+Caso: na rodada (i) do goal de 2026-12-18 a tarefa interna `beh-short-contract` falha nos três produtos (Nycode, Claude
+Code e o agente de origem, 0 de 3 cada) no mesmo teste oculto, `test_regression_test_catches_the_bug`: o agente corrige
+o bug e não deixa nenhum teste novo que falhe no código antigo. O contrato do dono pede o teste que falha antes da
+correção; o contrato enxuto do `-p` não traz essa regra. Nas triagens de 2026-12-18 o texto v3 levou a tarefa de 0 de 3
+para 3 de 3, com custo por execução de cerca de 1,2× na suíte de comportamento; o modelo também escreve testes em
+tarefas de funcionalidade, por isso o gatilho é o pedido de correção e não qualquer correção de bug.
+
+Regra: com `harness.headless.regressionTest` ligado (padrão; `NYCODE_HEADLESS_REGRESSION_TEST=0` desliga, `1` liga e
+vence o arquivo), a sessão headless de topo (o escopo do item 10: sem UI, `NYCODE_SUBAGENT_DEPTH` ausente ou `0`, sem
+`NYCODE_SUBAGENT=1`, API `anthropic-messages`) que roda num projeto com arquivo de teste leva uma linha a mais no
+contrato de trabalho, `REGRESSION_TEST_RULE` de `parity.ts`: quando a tarefa pede a correção de um teste que falha ou de
+um bug relatado, num projeto com testes próprios, acrescentar também um teste novo para esse bug que falha sem a
+correção e passa com ela (o teste que falha e foi dado não conta), salvo se a tarefa proibir mexer em outros arquivos. A
+linha entra uma vez só em qualquer combinação do piso e da paridade: piso e paridade ligados, o contrato é o título, as
+duas linhas de segurança e a regra; só o piso, a regra fecha o texto do piso; só a paridade, vem depois das duas linhas
+de segurança; sem os dois, o contrato completo fica como está e a linha não entra. Com a chave desligada, ou num projeto
+em que nenhum teste é visto, o pedido sai byte a byte como saía antes do item. Nunca em sessão com UI nem em subagente.
+
+Quem vê o arquivo de teste é o Nycode, não o modelo (2026-12-23): `testFilesOf`
+(`src/extensions/_shared/project/test-files.ts`) olha os nomes de arquivo do repositório do diretório de trabalho, ou do
+próprio diretório fora de um repositório, dos níveis de cima para os de baixo, e responde `some`, `none` ou `unknown`.
+Conta o nome (`test_x.py`, `x.test.ts`, `XTest.java`) ou o código dentro de `test/`, `tests/`, `spec/` ou `__tests__/`;
+dependências, saída de build, dados de teste e diretórios com ponto ficam de fora, `/` e o diretório pessoal não são
+projeto, e a varredura para em 10.000 entradas. A linha só entra com `some`. A resposta é a do primeiro pedido e vale
+para a sessão, porque o prefixo em cache não pode mudar no meio. Motivo: no A/B do item, com a condição só no texto, o
+modelo deixou um arquivo de teste que ninguém pediu em 21 de 24 execuções em projetos sem teste nenhum (ADR-0062).
+
+Custo: num projeto com testes, uma linha a mais no prefixo de cada requisição e os testes que o modelo escreve, cerca de
+1,2× por execução na suíte de comportamento nas triagens. A regra do dono é precisão primeiro e custo depois (até 1,25×
+quando a precisão sobe).
+
+Testes: `test/extensions/headless-lean/parity.test.ts` (texto da regra byte a byte; uma vez só com piso e paridade, só o
+piso e só a paridade; chave desligada pelo arquivo e pela variável; a variável `1` vence o arquivo; projeto sem teste à
+vista igual à chave desligada; um teste escrito no meio da sessão não muda o prefixo; UI, subagente com
+`NYCODE_SUBAGENT_DEPTH=1` e com `NYCODE_SUBAGENT=1`, fork snapshot e API que não é Anthropic sem a linha),
+`test/extensions/_shared/project/test-files.test.ts` (a varredura), `test/extensions/headless-lean/index.test.ts` (o
+piso sozinho, sem a linha), `test/core/settings/settings-keys.test.ts`, `test/core/prompts/builtin-instructions.test.ts`
+(o piso, com a linha) e `test/e2e/modes/print-parity.e2e.test.ts` (J4-25, a terceira linha, só com um arquivo de teste
+no projeto).
+
+Medição: braço de controle `nycode-regression-off` em `bench/arms.toml` (também em `STAGED_ARMS` e no `_ARM_ENV` do
+Harbor). O A/B pré-registrado (ciclo 17 do goal de 2026-12-17, H-N3r;
+`docs/bench/goal-2026-12-18/prereg/hn3r-ab-prereg.md`, com os dados) adotou o item em 2026-12-23: `beh-short-contract`
+10 de 10 contra 0 de 10, custo por execução interno 1,060, primeiro pedido 77 a 81 tokens maior (ADR-0062).
+
+Reverter: `NYCODE_HEADLESS_REGRESSION_TEST=0` ou `harness.headless.regressionTest: false`; para tirar o item, apagar a
+constante de `parity.ts`, os usos em `index.ts`, `test-files.ts` e a chave.
+
 ## Limites conhecidos
 
 - O modo plano é detectado pelo `argv` (`--plan`, prompt `/plan ...`): um `/plan` enviado por stdin não é visto e
@@ -216,16 +379,24 @@ Reverter: `NYCODE_HEADLESS_MISSING_TOOL=0` ou `harness.headless.missingTool: fal
 - Ferramentas removidas só na sessão `pi -p` de topo e só com uso medido zero: `memory`, `skill` e `lsp_*` (item 7)
   e `todo` (item 8); `codemode`, `edit` e `write` ficam (`subagent` sai no item 7). O item 10 tira também `web_fetch`.
 - Item 10: no `-p` de topo (Anthropic) o modelo não recebe a lista de servidores MCP sem ferramentas declaradas
-  (`tool_search` continua) nem os parâmetros `pages` e `allow_large` do `read`; a ferramenta em si não muda.
-  A medida da rodada 3 é do conjunto; o efeito de cada parte não foi separado.
+  (`tool_search` continua) nem os parâmetros `pages` e `allow_large` do `read`; a ferramenta em si não muda. A medida da
+  rodada 3 é do conjunto; o efeito de cada parte não foi separado. A rodada 3 mediu o pedido sem o `<headless>`; o item
+  13 devolve a ele a frase de verificação (ADR-0072).
 
 ## Testes
 
 - `packages/coding-agent/test/extensions/headless-lean/index.test.ts` (no harness Nycode: `node --experimental-strip-types --test extensions/headless-lean/index.test.ts`; o executor no Nycode é definido na conversão do teste, F7)
-- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10).
+- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts` e `read-parity.test.ts` (item 10; o primeiro
+  cobre também o item 13).
 - `packages/coding-agent/test/extensions/headless-lean/missing-tool.test.ts` e
   `test/suite/extensions/headless-missing-tool.test.ts` (item 11; a suíte passa pelo `session.prompt` real).
-- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, item 10).
+- `packages/coding-agent/test/e2e/modes/print-parity.e2e.test.ts` (J4-25, itens 10 e 13).
+- `packages/coding-agent/test/extensions/headless-lean/left-running.test.ts`,
+  `test/suite/extensions/headless-left-running.test.ts` (processo de verdade, sessão de verdade) e o T82 de
+  `test/e2e/tools/shell.e2e.test.ts` (item 17; a terceira linha do contrato,
+  item 14).
+- `packages/coding-agent/test/extensions/headless-lean/parity.test.ts`, `test/core/settings/settings-keys.test.ts` e
+  `test/core/prompts/builtin-instructions.test.ts` (item 14).
 
 ## Reverter
 

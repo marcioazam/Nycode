@@ -1,0 +1,11 @@
+Draft (record PR): new entries for docs/MEMORY.md, in its format (area bench, 2026-12-23). Lines <= 120 chars; check the entry limit.
+
+- 2026-12-23 bench: `bench/run.py run` nas suítes internas usa a configuração MCP inicial do pacote (6 servidores), que
+  liga a ferramenta `codemode` e soma ~770 tokens ao primeiro pedido. Rodada que compara com as referências guardadas
+  exporta `NYCODE_MCP_CONFIG=<arquivo com {"mcpServers": {}}>`. Dois A/Bs do goal de 2026-12-18 (#662 e #670) saíram
+  sem isso, igual nos dois braços; a guarda que só compara os braços não viu. No Terminal-Bench não há configuração MCP
+  no contêiner. Evidência: `first_request_tokens` de `beh-long-context`, 3.092 contra 2.324.
+- 2026-12-23 bench: o diretório de trabalho das internas é `/tmp/bench-<id do caso>-<8 letras>`, e o id entra no prompt
+  de sistema: em `plan-ask-*` o nome diz ao modelo que a resposta esperada é uma pergunta. O mesmo pedido num diretório
+  de nome neutro foi implementado sem perguntar em 46 de 46 execuções; no do caso, em 0 de 80. Vale para todos os
+  braços; ao repetir um caso fora do executor, use o mesmo nome de diretório.

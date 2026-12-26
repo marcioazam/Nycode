@@ -1,0 +1,54 @@
+complete
+
+(Todas as 3 perguntas foram respondidas. A confirmação do passo "edgecases" do SWE-bench falhou e o relatório não foi gravado em arquivo; os dois pontos estão nas lacunas.)
+
+## Resultado
+- **P1:** não há extração oficial. Uma extração não oficial do prompt principal do Claude Code traz a instrução de verificar antes de reportar conclusão. A documentação oficial recomenda "dar um check para rodar", mas fala ao usuário, não ao modelo.
+- **P2:** a Anthropic recomenda o auto-check ("Before you finish, verify your answer against [test criteria]"). Para Claude Opus 5 ela manda remover essa instrução porque pode gerar over-verification, que custa tokens e latência.
+- **P3:** não encontrei medição de que instruir o auto-check contra cada requisito, ou testar entradas fora da especificação, eleve a taxa de aprovação. O único estudo que li inteiro, de prompt que pede ou desencoraja testes, não achou diferença significativa de resolução, com custo bem diferente.
+
+## Tabela (verified primeiro)
+| claim | URL | citação literal | status | provider:tool | origin_root | published |
+|---|---|---|---|---|---|---|
+| Extração NÃO OFICIAL do prompt principal (versão/data não constam na página) manda verificar antes de concluir | https://github.com/noelzappy/claude-code-system-prompts/blob/main/prompts/01_main_system_prompt.md | "Before reporting a task complete, verify it actually works: run the test, execute the script, check the output." | verified | keenable:fetch_page_content (modo prompt) | github.com/noelzappy | n/d (indexado 2026-12-20) |
+| Extração NÃO OFICIAL (Piebald-AI): prompt de verificação de UI cita casos de borda | https://github.com/Piebald-AI/claude-code-system-prompts/blob/main/system-prompts/system-prompt-frontend-browser-verification.md | "Make sure to test the golden path and edge cases for the feature and monitor for regressions in other features." | verified | keenable:fetch_page_content (texto bruto) | github.com/Piebald-AI | n/d (indexado 2026-11-26) |
+| Doc oficial Claude Code: pedir um check executável (para o usuário, não é o prompt do sistema) | https://code.claude.com/docs/en/best-practices | "Claude stops when the work looks done. If it has nothing to run that tells it whether the work actually *is* done, “looks done” is all it has to go on." | verified | keenable:fetch_page_content (modo prompt) | code.claude.com | 2026-12-20 |
+| Anthropic: auto-check, e para Opus 5 remover | https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices | "Ask Claude to self-check. Append an instruction such as “Before you finish, verify your answer against [test criteria].” This catches errors reliably, especially for coding and math. On Claude Opus 5, remove such instructions. That model verifies its work well without them, and they can cause over-verification, which adds tokens and latency." | verified | keenable:fetch_page_content (modo prompt) | platform.claude.com | n/d |
+| Building effective agents: código é verificável por testes | https://www.anthropic.com/research/building-effective-agents | "Code solutions are verifiable through automated tests;" / "Agents can iterate on solutions using test results as feedback;" | verified | keenable:fetch_page_content (modo prompt) | anthropic.com | 2024-12-19 |
+| Post SWE-bench: o modelo acha que acertou quando falhou | https://www.anthropic.com/research/swe-bench-sonnet | "Because the model cannot see the tests it's being graded against, it often “thinks” that it has succeeded when the task actually is a failure." | verified | keenable:fetch_page_content (texto bruto) | anthropic.com | 2025-01-06 |
+| Agente que escreve testes: sem ganho significativo de resolução | https://arxiv.org/abs/2602.07900 | "Resolved-task totals differ by 0-13 out of 500 per model, with no statistically significant difference, while API calls or token use differ substantially for three models." | verified | keenable:fetch_page_content (texto bruto); perplexity:search (mesma conclusão) | arxiv.org | 2026-02-08 (v3 2026-11-09) |
+| Teste que o agente escreve para o próprio patch aceita patches errados (não é prompt de auto-verificação; é treino) | https://arxiv.org/pdf/2610.03984 | "Verification misleads, since a test the agent writes for its own patch accepts many incorrect ones." | verified | keenable:fetch_page_content (modo prompt) | arxiv.org | 2026-10-02 |
+| Passo "Think about edgecases and make sure your fix handles them as well" no prompt do SWE-bench | https://www.anthropic.com/research/swe-bench-sonnet | (a página aberta tira os blocos de código, então o prompt não aparece) | mismatch | perplexity:search, citação não confirmada | anthropic.com | 2025-01-06 |
+| Restringir execução muda 1,25 pp, não significativo | https://dl.acm.org/doi/10.1145/3832113 | "On commercial agents with SOTA models, the resolve-rate gap between Prohibited and Unrestricted is only 1.25pp (not statistically significant, p > 0.05)." (só Perplexity) | blocked (target_blocked) | perplexity:search | dl.acm.org | 2026-06-25 |
+| A linha "verify it actually works" seria só interna, ausente para usuários externos | https://www.reddit.com/r/ClaudeCode/comments/1s99j2t/followup_claude_codes_source_confirms_the_system/ | "Before reporting a task complete, verify it actually works." (post secundário) | unsourced (não aberto) | perplexity:search | reddit.com | 2026-04-01 |
+
+## Provedores e orçamento
+- **P1:** perplexity_search (modelo gpt6_2_sol_thinking) com keenable:search_web_pages.
+- **P2:** perplexity_search (domínios anthropic) e leitura direta. `exa:web_search_exa` falhou com 402 (sem créditos), então P2 não teve busca independente; só leitores abriram as páginas.
+- **P3:** perplexity_search (scholar, 2 chamadas), paper_search:search_papers (arxiv, semantic, openalex) e keenable:search_web_pages.
+- **Gasto:** Perplexity 4/4. Buscas independentes 4/4, contando a do Exa que falhou. Fetches 11 de 12 (keenable 10, web_fetch via r.jina 1). Um `octen:extract` falhou com 403 (pagamento) e não gastou fetch.
+
+## Lacunas
+- **Não gravei o arquivo** `/home/marcio/.local/state/bench/goal18-tools/research/cycle8/web-research.md`: o papel é somente leitura e não tenho ferramenta de escrita. O relatório está só inline.
+- **P1:** a extração noelzappy não informa versão nem data. Não confirmei que o texto está no prompt 2.1.x entregue a usuários externos, e o post do Reddit (não aberto) diz que seria só interno. Os trechos de Bash/Task/TodoWrite ("Verify the solution if possible with tests", gist wong2) não foram abertos e são antigos. A afirmação "Verification agent clause (feature-flagged)" veio só de snippet do Keenable.
+- **P2:** o passo "edgecases" e o "Rerun your reproduce script" do SWE-bench não foram confirmados (blocos de código removidos pelos leitores). O Perplexity citou `.../claude-4-best-practices` e eu abri `.../claude-prompting-best-practices`; a frase de "tests.json" não foi aberta.
+- **P3, sem medição direta:** nenhum artigo aberto mede o efeito de "verifique cada requisito / teste entradas fora da lista" sobre a taxa de aprovação. Cada ponto abaixo veio só de snippet de busca e não conta como verificado:
+  - A auditoria em 3 passes teria resolvido 184/500 (36,8%) a 1.029 agent-steps por solve, a pior acurácia e o maior custo (openreview RMYW3cs1PU / arXiv 2610.03984).
+  - A instrução TDD de procedimento teria subido as regressões de 6,08% para 9,94% (TDAD, arXiv 2603.17973).
+  - O verificador independente RETRACE (não é prompt) teria dado +7,0 e +3,6 pp de Pass@1 (arXiv 2608.08950).
+  - O FlowPlan (arXiv 2611.13241) teria reduzido tokens sem mudar a resolução.
+  - Nada sobre HumanEval ou LiveCodeBench; o Perplexity marcou como UNSOURCED.
+- **Custo:** a única medida de custo lida na íntegra é a do arXiv 2602.07900, que diz que tokens e chamadas "differ substantially" em 3 de 4 modelos, sem percentual. O texto oficial sobre Opus 5 diz que a instrução pode adicionar tokens e latência.
+- **Sem confirmação independente:** a P2 inteira, a linha de verificação do prompt principal (só noelzappy, mais o Reddit via Perplexity) e todo o conteúdo do ACM.
+
+## Consultas
+- **Perplexity (4):**
+  - "Claude Code 2.1.x system prompt verify work…"
+  - "Anthropic guidance Claude 4.x self-verification…" (domínios anthropic)
+  - "arXiv 2024-2026 self-verify / edge-case tests pass rates…" (scholar)
+  - "Papers where LLM verifies code against requirements / boundary tests, pass@1, overhead" (scholar)
+- **Independentes (4):**
+  - keenable: "Claude Code system prompt extraction verify work…"
+  - keenable: "arXiv ablation prompting coding agent to verify patch / edge-case tests…"
+  - exa: "Claude prompting best practices agentic coding verify…" (402)
+  - paper_search: "LLM coding agent self-verification test generation edge cases improves pass rate SWE-bench"

@@ -217,7 +217,8 @@ describe.each(runtimes)("$name process lifetime", ({ name, command, available })
 		name === "Node" ? "exits promptly after %s with a real worker" : "settles %s promptly with a real worker",
 		async (how) => {
 			const fixture = fileURLToPath(new URL("./fixtures/worker-process-exit.ts", import.meta.url));
-			const { stdout } = await promisify(execFile)(command, [fixture, how], { timeout: 20000 });
+			// Only a guard against a hang: the times under test are the ones the fixture prints.
+			const { stdout } = await promisify(execFile)(command, [fixture, how], { timeout: 60_000 });
 			const lines = stdout.trim().split(/\r?\n/);
 			expect(lines).toHaveLength(2);
 			const [resultLine, exitLine] = lines;
@@ -229,6 +230,6 @@ describe.each(runtimes)("$name process lifetime", ({ name, command, available })
 			expect(result.elapsedMs).toBeLessThan(1000);
 			if (name === "Node") expect(exit.elapsedMs - result.elapsedMs).toBeLessThan(1000);
 		},
-		25000,
+		65_000,
 	);
 });

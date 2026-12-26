@@ -559,6 +559,10 @@ def run_sota(
     schedule = build_wave_schedule(
         tasks, arms, k, batch_size, seed, skip_keys, wave2_n=eff_w2_n
     )
+    # the pool waits for a batch before the next one; without an early stop to decide in between, that only leaves idle slots.
+    # The share of infrastructure errors is then read once, at the end; the budget and the streak of such errors, at every run.
+    if schedule and not allow_early_stop and os.environ.get("BENCH_ONE_BATCH") == "1":
+        schedule = [[item for batch in schedule for item in batch]]
     prereg = build_preregistration(
         suite=suite,
         suite_cfg=suite_cfg,

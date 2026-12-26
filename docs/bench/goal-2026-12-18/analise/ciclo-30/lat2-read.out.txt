@@ -1,0 +1,5 @@
+48 states, 48 read; US$ 1.53
+  strict  seconds to the first content block: median 1.07
+  noflag  seconds to the first content block: median 0.92
+  strict - noflag: median +0.077 s, IC90 [+0.019; +0.103], P(> 0) 0.999, slower in 34
+rule 4 (the mark costs time in the later messages too): YES

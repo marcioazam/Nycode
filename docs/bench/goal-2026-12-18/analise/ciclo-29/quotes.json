@@ -1,0 +1,10 @@
+[
+ {"url": "https://arxiv.org/html/2610.34577", "quote": "Overall, we recommend task requirements and changes as the default context for a separate, low-cost critic."},
+ {"url": "https://arxiv.org/html/2610.34577", "quote": "Qwen3.7-Plus serves as the independent critic for every coding model."},
+ {"url": "https://arxiv.org/html/2610.21088", "quote": "we find no statistically significant gains using Astra and Opus as actor or critic on even hard Terminal-Bench tasks"},
+ {"url": "https://arxiv.org/html/2610.21088", "quote": "The remaining failures are ones that a critic of the same strength does not catch either."},
+ {"url": "https://arxiv.org/html/2610.21088", "quote": "a median of 138 s and 12 commands, against 33 s and 4 for Luna"},
+ {"url": "https://arxiv.org/html/2610.21088", "quote": "Of the 136 proposals that fail, the critic correctly rejects 103 (76%), and the actor eventually is able to fix and"},
+ {"url": "https://arxiv.org/html/2611.33639", "quote": "No setting was a reliable gate."},
+ {"url": "https://arxiv.org/html/2611.33639", "quote": "Claude reviewers are lenient but precise"}
+]

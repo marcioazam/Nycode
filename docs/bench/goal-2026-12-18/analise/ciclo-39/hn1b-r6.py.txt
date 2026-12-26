@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Cycle 35's rule was met: the reminder of H-N1' gets its sentence, and its A/B gets train-fasttext in R (6 tasks, k 10 instead of 16).
+Counted replacements in the unfilled tools and in their tests; copies of the files as they were stay in before-r6/. Usage: hn1b-r6.py [--dry]"""
+
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+T18 = Path(__file__).resolve().parents[2]
+KEEP = Path(__file__).resolve().parent / "before-r6"
+OLD = "9fd117231ff1faca370bacf9ad2f0c9efa2856de752392907fb8591a5c0f2e74"
+DRY = "--dry" in sys.argv
+new: dict[str, str] = {}
+
+
+def edit(name: str, *pairs: tuple[str, str, int]) -> None:
+    t = new.get(name) or (T18 / name).read_text()
+    for a, b, n in pairs:
+        assert t.count(a) == n, f"{name}: {t.count(a)} matches of {a[:90]!r}, want {n}"
+        t = t.replace(a, b)
+    new[name] = t
+
+
+edit(
+    "hn1b-suite.py",
+    ("(the 5 R tasks, part B)", "(the 6 R tasks, part B)", 1),
+    ('"raman-fitting", "video-processing",\n', '"raman-fitting", "train-fasttext",\n        "video-processing",\n', 1),
+    ("len(R_TASKS) != 5", "len(R_TASKS) != 6", 1),
+    ("the design is 5 R tasks and 19 guard tasks", "the design is 6 R tasks and 19 guard tasks", 1),
+)
+tmp, suite = Path("/tmp/goal18/c39/hn1b-suite-r6.py"), Path("/tmp/goal18/c39/ab-hn1b-r6.json")
+tmp.write_text(new["hn1b-suite.py"])
+suite.unlink(missing_ok=True)
+subprocess.run(["python3", str(tmp), "--repo", str(Path.home() / "source/nycode"), "--suite", "ab_hn1b_r", "--out", str(suite)], check=True)
+SHA = hashlib.sha256(suite.read_bytes()).hexdigest()
+new["ab-hn1b-r-suite.json"] = suite.read_text()
+edit(
+    "ab-hn1b-run.sh",
+    ("--arms nycode,nycode-verify-reminder-off --k 16 --jobs 6", "--arms nycode,nycode-verify-reminder-off --k 10 --jobs 6", 1),
+    ("into $OUT/part-b (5 R tasks;", "into $OUT/part-b (6 R tasks;", 1),
+    ("~US$ 35, ~2.2 h (make-doom-for-mips: 32 runs of ~15 min).", "~US$ 30, ~3.5 h (train-fasttext: 20 runs of ~29 min; make-doom-for-mips: 20 of ~14).", 1),
+    ("K_R=16\n", "K_R=10\n", 1),
+    (
+        "in one batch: part B is 32 runs of make-doom-for-mips (~15 min) and 128 runs of\n# ~1.5 min, 2.1 h / 16 with 12% of idle slots;",
+        "in one batch: part B is 20 runs of train-fasttext (~29 min), 20 of\n# make-doom-for-mips (~14 min) and 80 of ~3.3 min, 3.5 h / 10 with 12% of idle slots;",
+        1,
+    ),
+    ("HOURS_PER_REP_B=0.15\n", "HOURS_PER_REP_B=0.35\n", 1),
+    (f"SUITE_R_SHA256={OLD}\n", f"SUITE_R_SHA256={SHA}\n", 1),
+    ('sizes = {"ab_hn1b_r": 5, "ab_hn1b_guard": 19}', 'sizes = {"ab_hn1b_r": 6, "ab_hn1b_guard": 19}', 1),
+    ("suites: ab_hn1b_r 5 tasks, ab_hn1b_guard 19 tasks", "suites: ab_hn1b_r 6 tasks, ab_hn1b_guard 19 tasks", 1),
+    ("# ---- part B (primary): TB 2.1, the 5 R tasks, k = 16", "# ---- part B (primary): TB 2.1, the 6 R tasks, k = 10", 1),
+)
+edit(
+    "ab-hn1b-checkout.sh",
+    (f"SUITE_R_SHA256={OLD}\n", f"SUITE_R_SHA256={SHA}\n", 1),
+    ('== 24, "the R and guard suites must be 5 + 19 disjoint tasks"', '== 25, "the R and guard suites must be 6 + 19 disjoint tasks"', 1),
+)
+edit(
+    "hn1b-ab-analyze.py",
+    ("suite ab_hn1b_r, 5 R tasks, k 16)", "suite ab_hn1b_r, 6 R tasks, k 10)", 1),
+    ("delta = mean over the 5 R tasks of", "delta = mean over the 6 R tasks of", 1),
+    ("over the 24 tasks of parts B", "over the 25 tasks of parts B", 2),
+    ('PARTS = {"R": ("part-b", "ab_hn1b_r", 16),', 'PARTS = {"R": ("part-b", "ab_hn1b_r", 10),', 1),
+    ("with part R (5 tasks), G (19 tasks)", "with part R (6 tasks), G (19 tasks)", 1),
+)
+edit(
+    "test_hn1b_analyze.py",
+    ("# defaults: R treatment 12/16, control 4/16;", "# defaults: R treatment 8/10, control 3/10;", 1),
+    ("return rep < (12 if arm == T else 4) if", "return rep < (8 if arm == T else 3) if", 1),
+    ('"R": {T: 60, C: 20},', '"R": {T: 48, C: 18},', 1),
+    ("5 R tasks x 0.5, the guard even", "6 R tasks x 0.5, the guard even", 1),
+    ('abs(c5["value"] - 2.5) < 1e-9', 'abs(c5["value"] - 3.0) < 1e-9', 1),
+    ('abs(res["net_tasks"] - 2.5) < 1e-9', 'abs(res["net_tasks"] - 3.0) < 1e-9', 1),
+    ('rl["r"]["of"] == 80', 'rl["r"]["of"] == 60', 1),
+    ("tratamento 60 de 80, controle 20 de 80;", "tratamento 48 de 60, controle 18 de 60;", 1),
+    ("(condição 5, 24 tarefas", "(condição 5, 25 tarefas", 1),
+    ("2.50 tarefas (≥ 0: passa)", "3.00 tarefas (≥ 0: passa)", 1),
+    ('{"runs": 80, "fired": 80, "unreadable": 0}', '{"runs": 60, "fired": 60, "unreadable": 0}', 1),
+    ("| 5_tb_net_pass_rate_sum | 2.50 | sum over the 24 tasks", "| 5_tb_net_pass_rate_sum | 3.00 | sum over the 25 tasks", 1),
+    (
+        '''    """R treatment passes the first n_trt of 16 reps of the first four tasks, the control the first 4; the fifth task is even."""
+    return lambda a, p, k, i: i < (n_trt if a == T and k != an.TASKS["R"][4] else 4) if p == "R" else True
+''',
+        '''    """R treatment passes the first n_trt of 10 reps of the first five tasks, the control the first 3; the sixth task is even."""
+    return lambda a, p, k, i: i < (n_trt if a == T and k != an.TASKS["R"][5] else 3) if p == "R" else True
+''',
+        1,
+    ),
+    ("        base = r_rate(8)\n", "        base = r_rate(5)\n", 1),
+    ("    # (d) exactly -1/16 (R task 0", "    # (d) exactly -1/10 (R task 0", 1),
+    ("(i < 7 if a == T and k == first_r else r_rate(8)(a, p, k, i))", "(i < 4 if a == T and k == first_r else r_rate(5)(a, p, k, i))", 1),
+    ('assert res["net_tasks"] == -1 / 16 and', 'assert res["net_tasks"] == -1 / 10 and', 1),
+    ('{"value": -1 / 16, "ok": False}', '{"value": -1 / 10, "ok": False}', 1),
+    ("minus_16", "minus_10", 3),
+    ("# passes of the treatment above the control's 4 of 16, by R task", "# passes of the treatment above the control's 3 of 10, by R task", 1),
+    ("return lambda a, p, k, i: i < 4 + (extra[k] if a == T else 0) if p", "return lambda a, p, k, i: i < 3 + (extra[k] if a == T else 0) if p", 1),
+    ("# +4 passes of 80:", "# +3 passes of 60:", 1),
+    ("; +5 is at the threshold\n    res = verdict(passes=r_plus(1, 1, 1, 1, 0))\n", "\n    res = verdict(passes=r_plus(1, 1, 1, 0, 0, 0))\n", 1),
+    ("    # +6 passes: just above the threshold: ADOTA\n    res = verdict(passes=r_plus(2, 1, 1, 1, 1))\n", "    # +5 passes: just above the threshold: ADOTA\n    res = verdict(passes=r_plus(1, 1, 1, 1, 1, 0))\n", 1),
+    ("    # +1 pass in 80:", "    # +1 pass in 60:", 1),
+    ('drop=(C, "R", an.TASKS["R"][0], 15)', 'drop=(C, "R", an.TASKS["R"][0], 9)', 1),
+    ('refused("part-b/meta.json", meta_b={"k": 15})', 'refused("part-b/meta.json", meta_b={"k": 16})  # the design before', 1),
+)
+edit(
+    "test_hn1b_guards.py",
+    ('"part-b": {"runs": 80, "unreadable": 0, "met": 79, "got": 79, "kept": 78}', '"part-b": {"runs": 60, "unreadable": 0, "met": 59, "got": 59, "kept": 58}', 1),
+    ('"part-b": 5, "part-c": 19}', '"part-b": 6, "part-c": 19}', 1),
+    ("- part-b: 79, 79 e 78, de 80 (0 sem", "- part-b: 59, 59 e 58, de 60 (0 sem", 1),
+    ("# 1 of 80: under 2%", "# 1 of 60: under 2%", 1),
+    ('refused("2 of 80 nycode runs', 'refused("2 of 60 nycode runs', 1),
+    ("4 tasks with a first-request size, want 5", "5 tasks with a first-request size, want 6", 1),
+    ("for a in (T, C) for i in range(16)})", "for a in (T, C) for i in range(10)})", 1),
+    ("suites: ab_hn1b_r 5 tasks, ab_hn1b_guard 19 tasks", "suites: ab_hn1b_r 6 tasks, ab_hn1b_guard 19 tasks", 1),
+)
+edit("research/cycle22/ab-tb-scale.py", ('{"part-b": (5, 16), "part-c": (19, 4)},  # as amended on 2026-12-22 (22:26 and 23:01)', '{"part-b": (6, 10), "part-c": (19, 4)},  # as amended on 2026-12-22 and 23', 1))
+for name, text in new.items():
+    print(f"{name}: {hashlib.sha256((T18 / name).read_bytes()).hexdigest()[:16]} -> {hashlib.sha256(text.encode()).hexdigest()[:16]}")
+print("suite R sha256", SHA)
+if not DRY:
+    KEEP.mkdir(exist_ok=True)
+    for name, text in new.items():
+        p = T18 / name
+        shutil.copy2(p, KEEP / p.name)
+        q = p.with_name(p.name + ".new")
+        q.write_text(text)
+        q.chmod(p.stat().st_mode)
+        os.replace(q, p)
+    print("written; the prereg is amended by hand")

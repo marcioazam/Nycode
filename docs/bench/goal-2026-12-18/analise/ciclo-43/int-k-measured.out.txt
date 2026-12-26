@@ -1,0 +1,12 @@
+== k 3
+cc acc 0.380  pi acc 0.930  (a) NI 0.03 0.063  (a) NI none 0.377
+cc acc 0.673  pi acc 0.977  (a) NI 0.03 0.300  (a) NI none 0.673
+== k 10
+cc acc 0.500  pi acc 0.987  (a) NI 0.03 0.017  (a) NI none 0.500
+cc acc 0.780  pi acc 1.000  (a) NI 0.03 0.123  (a) NI none 0.780
+== k 20
+cc acc 0.490  pi acc 0.983  (a) NI 0.03 0.013  (a) NI none 0.490
+cc acc 0.863  pi acc 1.000  (a) NI 0.03 0.153  (a) NI none 0.863
+== k 30
+cc acc 0.510  pi acc 0.993  (a) NI 0.03 0.003  (a) NI none 0.510
+cc acc 0.870  pi acc 1.000  (a) NI 0.03 0.140  (a) NI none 0.870

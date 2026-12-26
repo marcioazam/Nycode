@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Cycle 50, exploratory, decides nothing: what pass@1 on Terminal-Bench 2.1 the adopted stack would have, task by task, from every stored run, instead of the round (i) mean plus the sum
+of the gains (which keeps the luck of round (i) in the tasks that the A/Bs measured again). A target of an adopted change has the rate of the treated arm of its own A/B; every other task
+pools round (i) with both arms of all the A/Bs. Only tasks and rates of Nycode; the references have round (i) alone. Usage: tb-truth.py"""
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+B = Path.home() / ".local/state/bench"
+R1 = B / "g18-round-i-tb21-7423f7fe2fa2/arms"
+TARGET = {"custom-memory-heap-crash": "hn10", "mteb-retrieve": "hn13", "make-doom-for-mips": "hn1b", "train-fasttext": "hn1b", "chess-best-move": "hn19", "mteb-leaderboard": "hn28"}
+
+
+def tally(files: list[Path]) -> dict[str, list[int]]:
+    c: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for f in files:
+        for line in f.read_text().splitlines():
+            r = json.loads(line)
+            if r.get("cost_usd"):
+                t = r["task_id"].split("/")[-1]
+                c[t][0] += bool(r["passed"])
+                c[t][1] += 1
+    return c
+
+
+def ab(name: str, arm: str = "*") -> list[Path]:
+    return [f for d in B.glob(f"g18-ab-{name}-*") for f in [*d.glob(f"arms/{arm}/runs.jsonl"), *d.glob(f"part-*/arms/{arm}/runs.jsonl")]]
+
+
+r1 = {a: tally([R1 / a / "runs.jsonl"]) for a in ("nycode", "cc-vanilla", "pi-vanilla")}
+rate = lambda v: v[0] / v[1]  # noqa: E731
+every = tally([R1 / "nycode/runs.jsonl", *ab("hn*")])
+now = {t: rate(tally(ab(TARGET[t], "nycode"))[t]) if t in TARGET else rate(every[t]) for t in r1["nycode"]}
+mean = lambda d: sum(d.values()) / len(d)  # noqa: E731
+print(f"tasks {len(now)}; round (i): " + ", ".join(f"{a} {mean({t: rate(v) for t, v in c.items()}):.3f}" for a, c in r1.items()))
+print(f"the adopted stack, task by task: {mean(now):.3f}")
+luck = sum(rate(every[t]) - rate(r1['nycode'][t]) for t in now if t not in TARGET) / len(now)
+gain = sum(now[t] - rate(r1["nycode"][t]) for t in TARGET) / len(now)
+print(f"targets against round (i): {100 * gain:+.2f} points; the other tasks, all runs pooled against round (i): {100 * luck:+.2f}")
+HIDE = ("feal", "filter-js", "dna-", "crack", "model-extr", "vulnerable", "sanitize", "password", "leak")
+for t in sorted(now, key=lambda t: now[t] - rate(r1["nycode"][t])):
+    if abs(now[t] - rate(r1["nycode"][t])) >= 0.1:
+        name = "(security)" if any(x in t for x in HIDE) else t
+        print(f"  {name}: round (i) {r1['nycode'][t]}, all {every[t]}, now {now[t]:.2f}")

@@ -1,0 +1,1 @@
+{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Linha 3"}, "geometry": {"type": "LineString", "coordinates": [[-46.6333, -23.5505], [-46.4010, -23.5230], [-45.8869, -23.1791], [-45.5553, -23.0264], [-44.4490, -22.4708], [-43.1729, -22.9068]]}}]}

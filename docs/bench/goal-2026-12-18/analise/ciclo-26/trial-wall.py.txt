@@ -1,0 +1,24 @@
+"""Wall clock of whole trials (setup, agent, verifier) of round (i) for the H-N10 suite tasks, from Harbor's result.json."""
+import json
+import statistics as st
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+T = ["custom-memory-heap-crash", "extract-elf", "gpt2-codegolf", "pypi-server", "vulnerable-secret", "write-compressor"]
+B = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode"
+w = defaultdict(list)
+for line in open(B / "runs.jsonl"):
+    r = json.loads(line)
+    t = r["task_id"].split("/")[-1]
+    if t not in T:
+        continue
+    f = Path(str(r["trial_dir"])).expanduser() / "result.json"
+    o = json.loads(f.read_text())
+    a, b = (datetime.fromisoformat(o[k].replace("Z", "+00:00")) for k in ("started_at", "finished_at"))
+    w[t].append((b - a).total_seconds())
+tot = 0.0
+for t in T:
+    tot += st.mean(w[t])
+    print(t, [round(x) for x in w[t]])
+print(f"mean per trial {tot / 6:.0f} s = {tot / 6 / 3600:.4f} h; 240 trials at 6 jobs: {40 * tot / 3600 / 6:.2f} h")

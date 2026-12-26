@@ -1,0 +1,31 @@
+T 6: 3578 runs; reached failures, mean over the 81 tasks 8.01 pp of the TB
+task                                n  pass  reached  fires  median  P90 s
+dna-insert                          46  0.04   44 0.96  1.00      91    140
+raman-fitting                       46  0.20   37 0.80  1.00     110    161
+train-fasttext                      42  0.10   33 0.79  0.86    1811   3677
+install-windows-3.11                42  0.21   32 0.76  0.98    1701   2597
+mteb-leaderboard                    42  0.24   31 0.74  0.98     282    514
+video-processing                    46  0.26   21 0.46  0.63      67     92
+custom-memory-heap-crash            46  0.46   18 0.39  0.85     101    205
+dna-assembly                        42  0.67   12 0.29  0.88     141    175
+configure-git-webserver             46  0.76   11 0.24  0.76     176    245
+make-doom-for-mips                  42  0.12    8 0.19  0.29     953    972
+build-pmars                         42  0.86    6 0.14  1.00      97    122
+make-mips-interpreter               42  0.88    5 0.12  1.00     268    448
+overfull-hbox                       46  0.87    5 0.11  0.96     155    191
+gpt2-codegolf                       42  0.88    4 0.10  0.86     166    236
+
+T 8: 3578 runs; reached failures, mean over the 81 tasks 5.66 pp of the TB
+task                                n  pass  reached  fires  median  P90 s
+raman-fitting                       46  0.20   37 0.80  0.98     110    161
+train-fasttext                      42  0.10   33 0.79  0.86    1811   3677
+install-windows-3.11                42  0.21   32 0.76  0.98    1701   2597
+mteb-leaderboard                    42  0.24   25 0.60  0.83     282    514
+dna-insert                          46  0.04   17 0.37  0.41      91    140
+make-doom-for-mips                  42  0.12    8 0.19  0.29     953    972
+video-processing                    46  0.26    7 0.15  0.28      67     92
+make-mips-interpreter               42  0.88    5 0.12  1.00     268    448
+dna-assembly                        42  0.67    5 0.12  0.40     141    175
+build-pmars                         42  0.86    5 0.12  0.81      97    122
+overfull-hbox                       46  0.87    5 0.11  0.85     155    191
+

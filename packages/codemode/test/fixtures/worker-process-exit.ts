@@ -2,9 +2,10 @@ import { CodemodeSandbox } from "../../src/runtime/host.ts";
 
 const how = process.argv[2];
 if (how !== "abort" && how !== "timeout" && how !== "close") throw new Error(`Unknown stop mode: ${how}`);
-const started = performance.now();
+// Counted from the call right before the blocking built-in: the worker starts slowly on a loaded machine.
+let blockedAt = performance.now();
 process.on("exit", () => {
-	console.log(JSON.stringify({ type: "exit", elapsedMs: performance.now() - started }));
+	console.log(JSON.stringify({ type: "exit", elapsedMs: performance.now() - blockedAt }));
 });
 const controller = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -20,6 +21,7 @@ const sandbox = new CodemodeSandbox({
 		{
 			name: "ready",
 			execute: () => {
+				blockedAt = performance.now();
 				if (how !== "timeout") {
 					timer = setTimeout(() => {
 						if (how === "abort") controller.abort();
@@ -41,7 +43,7 @@ try {
 		JSON.stringify({
 			type: "result",
 			kind: result.error.kind,
-			elapsedMs: performance.now() - started,
+			elapsedMs: performance.now() - blockedAt,
 			workerExited,
 		}),
 	);

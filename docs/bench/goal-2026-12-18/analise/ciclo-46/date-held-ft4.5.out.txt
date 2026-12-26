@@ -1,0 +1,41 @@
+best-tool ft4 #0: reward=0.0 turns=4 cost=0.0096 wall=14.0 stop=end_turn err=None
+maintainers ft4 #0: reward=1.0 turns=4 cost=0.0137 wall=14.1 stop=end_turn err=None
+best-tool ft4d #0: reward=1.0 turns=4 cost=0.0123 wall=11.5 stop=end_turn err=None
+fee-table ft4d #1: reward=1.0 turns=4 cost=0.0141 wall=11.7 stop=end_turn err=None
+maintainers ft4d #1: reward=1.0 turns=4 cost=0.0103 wall=8.7 stop=end_turn err=None
+fee-table ft4 #1: reward=0.0 turns=4 cost=0.0116 wall=8.9 stop=end_turn err=None
+best-tool ft4 #1: reward=0.0 turns=4 cost=0.0082 wall=8.7 stop=end_turn err=None
+maintainers ft4 #1: reward=1.0 turns=4 cost=0.0121 wall=8.8 stop=end_turn err=None
+best-tool ft4d #1: reward=1.0 turns=4 cost=0.0123 wall=10.1 stop=end_turn err=None
+fee-table ft4d #2: reward=1.0 turns=4 cost=0.0149 wall=10.4 stop=end_turn err=None
+maintainers ft4 #2: reward=1.0 turns=4 cost=0.0126 wall=10.0 stop=end_turn err=None
+fee-table ft4 #2: reward=0.0 turns=4 cost=0.0112 wall=10.4 stop=end_turn err=None
+maintainers ft4d #2: reward=1.0 turns=4 cost=0.0086 wall=12.7 stop=end_turn err=None
+best-tool ft4 #2: reward=0.0 turns=4 cost=0.0086 wall=12.8 stop=end_turn err=None
+best-tool ft4d #2: reward=1.0 turns=4 cost=0.0124 wall=11.1 stop=end_turn err=None
+fee-table ft4d #3: reward=1.0 turns=4 cost=0.013 wall=11.1 stop=end_turn err=None
+maintainers ft4 #3: reward=1.0 turns=5 cost=0.0121 wall=10.0 stop=end_turn err=None
+fee-table ft4 #3: reward=0.0 turns=4 cost=0.0119 wall=10.3 stop=end_turn err=None
+maintainers ft4d #3: reward=1.0 turns=4 cost=0.0108 wall=8.4 stop=end_turn err=None
+best-tool ft4d #3: reward=1.0 turns=4 cost=0.014 wall=11.6 stop=end_turn err=None
+best-tool ft4 #3: reward=0.0 turns=4 cost=0.0095 wall=9.2 stop=end_turn err=None
+fee-table ft4 #4: reward=0.0 turns=4 cost=0.0116 wall=12.4 stop=end_turn err=None
+fee-table ft4d #4: reward=1.0 turns=4 cost=0.0153 wall=13.1 stop=end_turn err=None
+maintainers ft4 #4: reward=1.0 turns=5 cost=0.0111 wall=10.5 stop=end_turn err=None
+maintainers ft4d #4: reward=1.0 turns=4 cost=0.009 wall=8.5 stop=end_turn err=None
+best-tool ft4 #4: reward=0.0 turns=4 cost=0.0092 wall=8.1 stop=end_turn err=None
+best-tool ft4d #4: reward=1.0 turns=4 cost=0.0131 wall=10.2 stop=end_turn err=None
+fee-table ft4 #5: reward=0.0 turns=4 cost=0.011 wall=8.7 stop=end_turn err=None
+fee-table ft4d #5: reward=1.0 turns=4 cost=0.0142 wall=11.7 stop=end_turn err=None
+maintainers ft4 #5: reward=1.0 turns=4 cost=0.0122 wall=10.0 stop=end_turn err=None
+best-tool ft4d #5: reward=1.0 turns=4 cost=0.0118 wall=8.3 stop=end_turn err=None
+maintainers ft4d #5: reward=1.0 turns=4 cost=0.0119 wall=9.6 stop=end_turn err=None
+best-tool ft4 #5: reward=0.0 turns=4 cost=0.009 wall=8.1 stop=end_turn err=None
+task                                                    h8                            date                             ft4                            ft4d
+best-tool                     0/7   US$ 0.0063  4.0m    6s    7/7   US$ 0.0108  4.3m    9s    0/6   US$ 0.0090  4.0m    7s    6/6   US$ 0.0126  4.0m   10s
+fee-table                     2/6   US$ 0.0113  4.3m    9s    6/6   US$ 0.0126  4.0m   10s    0/6   US$ 0.0117  4.0m    9s    6/6   US$ 0.0145  4.0m   11s
+maintainers                   7/7   US$ 0.0108  4.3m    8s    7/7   US$ 0.0099  4.0m    8s    6/6   US$ 0.0123  4.3m    9s    6/6   US$ 0.0104  4.0m    7s
+h8: 9/20, US$ 0.19 (0.0094 a run), errors 0
+date: 20/20, US$ 0.22 (0.0110 a run), errors 0
+ft4: 6/18, US$ 0.20 (0.0110 a run), errors 0
+ft4d: 18/18, US$ 0.23 (0.0125 a run), errors 0

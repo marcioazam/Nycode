@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Cycle 30: candidate tasks for the non-inferiority A/B of H-N12 (tools without the `strict` mark). Rule, fixed before any data of it: the
+Terminal-Bench 2.1 tasks that Nycode passed 4 of 4 in round (i), with a median trial of at most 5 minutes of agent time and at least 5 tool
+calls per run at the median, without the 3 tasks a safety classifier refuses. Prints them with the calls, the cost and the hours of an A/B.
+Usage: hn12-tasks.py <round (i) TB dir>"""
+
+import json
+import statistics as st
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+REFUSED = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+by = defaultdict(list)
+for line in (Path(sys.argv[1]) / "arms/nycode/runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    calls = 0
+    for f in sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl")):
+        for x in f.read_text(encoding="utf-8").split("\n"):
+            m = (json.loads(x).get("message") or {}) if x.strip() else {}
+            if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                calls += sum(isinstance(b, dict) and b.get("type") == "toolCall" for b in m["content"])
+    e = json.loads((Path(r["trial_dir"]) / "result.json").read_text())
+    by[r["task_id"].split("/")[-1]].append((bool(r["passed"]), float(r["wall_s"]), calls, float(r["cost_usd"]), e))
+rows = []
+for t, rs in by.items():
+    if t in REFUSED or len(rs) < 4 or not all(x[0] for x in rs):
+        continue
+    wall, calls = st.median(x[1] for x in rs), st.median(x[2] for x in rs)
+    if wall <= 300 and calls >= 5:
+        rows.append((t, wall, calls, st.mean(x[3] for x in rs)))
+rows.sort(key=lambda x: -x[2])
+for t, w, c, u in rows:
+    print(f"{t:36} wall {w:5.0f} s  calls {c:5.1f}  US$ {u:.3f}")
+n = len(rows)
+print(f"{n} tasks; calls per pass {sum(x[2] for x in rows):.0f}; US$ per pass and arm {sum(x[3] for x in rows):.2f}")

@@ -1,0 +1,10 @@
+video-processing #3: none 1.000 (6 msgs, US$ 0.045, 34 s, end_turn), last 1.000 (3 msgs, US$ 0.017, 40 s, end_turn)
+video-processing #1: none 0.000 (6 msgs, US$ 0.049, 36 s, end_turn), last 0.000 (3 msgs, US$ 0.018, 47 s, end_turn)
+video-processing #2: none 1.000 (6 msgs, US$ 0.039, 30 s, end_turn), last 1.000 (4 msgs, US$ 0.026, 50 s, end_turn)
+video-processing #0: none 1.000 (6 msgs, US$ 0.054, 38 s, end_turn), last 0.000 (6 msgs, US$ 0.051, 140 s, end_turn)
+video-processing #6: none 1.000 (6 msgs, US$ 0.050, 35 s, end_turn), last 1.000 (3 msgs, US$ 0.016, 38 s, end_turn)
+video-processing #4: none 0.000 (7 msgs, US$ 0.057, 40 s, end_turn), last 0.000 (3 msgs, US$ 0.022, 40 s, end_turn)
+video-processing #5: none 1.000 (6 msgs, US$ 0.048, 35 s, end_turn), last 1.000 (3 msgs, US$ 0.017, 46 s, end_turn)
+video-processing #7: none 1.000 (5 msgs, US$ 0.033, 24 s, end_turn), last 1.000 (3 msgs, US$ 0.016, 18 s, end_turn)
+video-processing #9: none 0.000 (7 msgs, US$ 0.043, 29 s, end_turn), last 0.000 (3 msgs, US$ 0.018, 30 s, end_turn)
+video-processing #11: CalledProcessError: Command '['docker', 'run', '-d', '--rm', '--name', 'g18emu-be0f5022f2', '--cpus=1', '--cpu-shares=64', '--memory=2048m', '-w', '/app', '--entrypoint', '', 'g18c47:video-processing-11-3786654', 'sleep', 'infinity']' returned non-zero exit status 130.

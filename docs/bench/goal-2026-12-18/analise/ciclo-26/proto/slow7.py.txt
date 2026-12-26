@@ -1,0 +1,56 @@
+"""H-N10 prototype: is the cost of the prelude per command (it stops at 5,000) or per fork (it goes on)? CPU time (user +
+system, children included) of loops of N external commands for four preludes, interleaved, median of REPS runs.
+Usage: slow7.py <prelude.sh> [bash path] [reps]"""
+
+import os
+import resource
+import statistics
+import subprocess
+import sys
+
+FULL = open(sys.argv[1], encoding="utf-8").read()
+BASH = sys.argv[2] if len(sys.argv) > 2 else "/bin/bash"
+REPS = int(sys.argv[3]) if len(sys.argv) > 3 else 7
+EXIT_LINE = 'trap "$__nycode_t" EXIT\n'
+assert FULL.count(EXIT_LINE) == 1
+SIDES = {
+    "off": None,
+    "full": FULL,
+    "exit only": FULL[: FULL.index(EXIT_LINE)] + EXIT_LINE,
+    "debug only": FULL.replace(EXIT_LINE, ""),
+    "no trap": FULL[: FULL.index(EXIT_LINE)],
+}
+NS = (1000, 3000, 6000, 12000)
+
+
+def once(cmd: str, prelude: str | None) -> float:
+    env = dict(os.environ)
+    if prelude is not None:
+        env["NYCODE_BASH_PRELUDE"] = prelude
+        cmd = 'eval "$NYCODE_BASH_PRELUDE";' + cmd
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    subprocess.run(
+        [BASH, "-c", cmd],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return (after.ru_utime + after.ru_stime) - (before.ru_utime + before.ru_stime)
+
+
+print(f"{BASH}, {REPS} interleaved runs per side, median CPU ms (extra per external command, in us)")
+for n in NS:
+    cmd = f"for ((i=0;i<{n};i++)); do /bin/true; done; echo a | cat"
+    got: dict[str, list[float]] = {k: [] for k in SIDES}
+    for _ in range(REPS):
+        for name, prelude in SIDES.items():
+            got[name].append(once(cmd, prelude))
+    base = statistics.median(got["off"])
+    cells = []
+    for name, xs in got.items():
+        med = statistics.median(xs)
+        cells.append(f"{name} {med * 1000:7.1f}" + ("" if name == "off" else f" ({(med - base) / n * 1e6:+5.1f})"))
+    print(f"{n:6d}  " + "   ".join(cells), flush=True)

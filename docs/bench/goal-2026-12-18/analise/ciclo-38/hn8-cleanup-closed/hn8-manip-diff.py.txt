@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Goal 2026-12-17/18 cycle 8, H-N8 A/B manipulation check (hn8-ab-prereg.md, "Desenho"): zero tokens.
+Compares the first request body (req-0.json) the measurement bundle sent to the local stub with the treatment env (the
+PR default: under parity the `<headless>` section keeps only the check of the result and its cleanup) and with NYCODE_HEADLESS_VERIFY=0
+(control: the section leaves the request, the behavior of `main`). Required:
+  1. every top-level field other than `system` is identical (after normalizing the probe's throwaway work dir);
+  2. the treatment system text holds the exact block `<headless>\\n<VERIFY>\\n</headless>` exactly once, the control's holds
+     no `<headless>`;
+  3. the treatment system with that block removed the way `stripSection` of headless-lean/parity.ts removes a section
+     (the section and the blank line after it; at the end of the text, the section and the blank line before it)
+     equals the control's, block by block (type, cache_control and text).
+The only other allowed difference is the throwaway work dir of each probe run (/tmp/goal18-probe.XXXX in the system
+prompt's <cwd> block), normalized away. VERIFY is a constant, byte for byte HEADLESS_CHECK of headless-lean/prompt.ts.
+Prints `MANIP OK` (exit 0) or `MANIP FAIL: <reason>` (exit 1).
+Usage: hn8-manip-diff.py <treatment req-0.json> <control req-0.json>"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+VERIFY = (
+    "Before the final reply, check the result against the request line by line: run one assertion for each rule and "
+    "example it states, and for each list of accepted forms one input just outside the list, which must be rejected. "
+    "Then delete, by name, the output files, test data and processes that your own runs created, unless the request asks "
+    "for them; never a whole directory, nor anything that was there before you. The user's first run must start clean."
+)
+BLOCK = f"<headless>\n{VERIFY}\n</headless>"
+TMP_DIR = re.compile(r"/tmp/goal18-probe\.[A-Za-z0-9]+")
+
+
+def normalize(x: object) -> object:
+    if isinstance(x, str):
+        return TMP_DIR.sub("/tmp/goal18-probe.X", x)
+    if isinstance(x, list):
+        return [normalize(v) for v in x]
+    if isinstance(x, dict):
+        return {k: normalize(v) for k, v in x.items()}
+    return x
+
+
+def first_diff(a: object, b: object, path: str = "") -> str | None:
+    if type(a) is not type(b):
+        return path or "/"
+    if isinstance(a, dict):
+        for k in sorted(set(a) | set(b)):
+            if k not in a or k not in b:
+                return f"{path}/{k}"
+            if d := first_diff(a[k], b[k], f"{path}/{k}"):
+                return d
+    elif isinstance(a, list):
+        if len(a) != len(b):
+            return f"{path} (length {len(a)} vs {len(b)})"
+        for i, (u, v) in enumerate(zip(a, b, strict=True)):
+            if d := first_diff(u, v, f"{path}[{i}]"):
+                return d
+    elif a != b:
+        return path or "/"
+    return None
+
+
+def system_blocks(body: dict, label: str) -> list[dict]:
+    """The system text as a list of text blocks (a plain string counts as one block)."""
+    system = body.get("system")
+    if isinstance(system, str):
+        return [{"type": "text", "text": system}]
+    if not isinstance(system, list) or not all(isinstance(b, dict) and isinstance(b.get("text"), str) for b in system):
+        raise TypeError(f"{label}: `system` is not a string or a list of text blocks")
+    return [dict(b) for b in system]
+
+
+def strip_block(text: str, at: int) -> str | None:
+    """`text` without the BLOCK at index `at`, as stripSection (parity.ts) removes a section: it must start the text or
+    follow a blank line; the blank line after it goes too, else (end of text, trailing newlines ignored) the one
+    before it. None when the code would not remove it (not at a section start, or text follows without a blank line)."""
+    end = at + len(BLOCK)
+    if not (at == 0 or text.startswith("\n\n", at - 2)):
+        return None
+    if text.startswith("\n\n", end):
+        return text[:at] + text[end + 2 :]
+    if text[end:].strip("\n") == "":
+        return text[: 0 if at == 0 else at - 2]
+    return None
+
+
+def drop_empty(blocks: list[dict]) -> list[dict]:
+    """dropEmptySystemBlocks (parity.ts): an emptied block goes, its cache marker moves to the block before."""
+    out: list[dict] = []
+    for b in blocks:
+        if b["text"].strip() != "":
+            out.append(b)
+        elif b.get("cache_control") and out and not out[-1].get("cache_control"):
+            out[-1] = {**out[-1], "cache_control": b["cache_control"]}
+    return out
+
+
+def check(treat: dict, ctrl: dict) -> str | None:
+    """None when the manipulation is exactly the verification block; else the reason."""
+    try:
+        t_blocks, c_blocks = (
+            system_blocks(treat, "treatment"),
+            system_blocks(ctrl, "control"),
+        )
+    except TypeError as e:
+        return str(e)
+    t_n = sum(b["text"].count(BLOCK) for b in t_blocks)
+    if t_n != 1:
+        return f"the treatment system has the block <headless>+VERIFY+</headless> {t_n} times (want exactly 1)"
+    if any("<headless>" in b["text"] for b in c_blocks):
+        return "the control system has a <headless> section"
+    where = first_diff(
+        normalize({k: v for k, v in treat.items() if k != "system"}),
+        normalize({k: v for k, v in ctrl.items() if k != "system"}),
+    )
+    if where:
+        return f"the request bodies differ outside `system` at {where}"
+    stripped = []
+    for b in t_blocks:
+        if BLOCK in b["text"]:
+            text = strip_block(b["text"], b["text"].index(BLOCK))
+            if text is None:
+                return "the block is not a section the strip would remove (no blank line before it or after it)"
+            b = {**b, "text": text}
+        stripped.append(b)
+    where = first_diff(normalize(drop_empty(stripped)), normalize(c_blocks))
+    return f"the system differs beyond the block at /system{where}" if where else None
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2:
+        print(
+            "usage: hn8-manip-diff.py <treatment req-0.json> <control req-0.json>",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        treat, ctrl = (json.loads(Path(p).read_text()) for p in argv)
+        why = check(treat, ctrl)
+    except (OSError, ValueError) as e:
+        why = f"unreadable request: {type(e).__name__}: {e}"
+    if why:
+        print(f"MANIP FAIL: {why}")
+        return 1
+    print("MANIP OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

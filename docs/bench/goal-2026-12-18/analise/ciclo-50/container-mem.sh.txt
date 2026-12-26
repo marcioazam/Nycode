@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Cycle 50: the memory that each container of the running benchmark uses, every minute, with what the host has left: the numbers behind the choice of 12 containers for the final
+# round on a shared machine (on 2026-12-23 at 14:01 the kernel killed a process of another session for lack of memory). Reads `docker stats` and /proc only; no result of any run.
+# Rows: time, container (task and id), MiB; and, once a minute, `host`, MiB available, MiB of swap in use, share of the last minute with every task stalled on memory.
+# Usage: container-mem.sh [HOURS]        (as a unit: mem-log-goal18)
+set -uo pipefail
+out=$(dirname "$(readlink -f "$0")")/container-mem.tsv
+end=$(($(date +%s) + ${1:-12} * 3600))
+while [ "$(date +%s)" -lt "$end" ]; do
+  now=$(date +%Y-%m-%dT%H:%M:%S)
+  timeout 40 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' 2>/dev/null | awk -v t="$now" '
+    $1 ~ /__.*-main-1$/ {
+      v = $2; m = v + 0
+      if (v ~ /GiB/) m *= 1024; else if (v ~ /KiB|kB/) m /= 1024; else if (v !~ /MiB/) m = 0
+      sub(/__env-main-1$/, "", $1); printf "%s\t%s\t%.0f\n", t, $1, m
+    }' >>"$out"
+  awk -v t="$now" -v p="$(awk '/^full/ { sub("avg60=", "", $3); print $3 }' /proc/pressure/memory)" '
+    /^MemAvailable/ { a = $2 } /^SwapTotal/ { s = $2 } /^SwapFree/ { f = $2 }
+    END { printf "%s\thost\t%.0f\t%.0f\t%s\n", t, a / 1024, (s - f) / 1024, p }' /proc/meminfo >>"$out"
+  sleep 56
+done

@@ -1,0 +1,47 @@
+{
+  "suite": "ab_hn22_tb",
+  "dataset": "terminal-bench/terminal-bench-2-1@sha256:f8bdf412e9a7ab2ec401383c70c12f350808032d30c0c2ba6cef3a78be9cfcf8",
+  "validated_at": "2026-12-04T17:22:08+00:00",
+  "seed": 20261113,
+  "n_official": 11,
+  "tasks": [
+    "terminal-bench/chess-best-move",
+    "terminal-bench/configure-git-webserver",
+    "terminal-bench/custom-memory-heap-crash",
+    "terminal-bench/dna-insert",
+    "terminal-bench/large-scale-text-editing",
+    "terminal-bench/largest-eigenval",
+    "terminal-bench/overfull-hbox",
+    "terminal-bench/polyglot-c-py",
+    "terminal-bench/query-optimize",
+    "terminal-bench/raman-fitting",
+    "terminal-bench/video-processing"
+  ],
+  "heldout": [],
+  "strata": {
+    "terminal-bench/chess-best-move": "chess",
+    "terminal-bench/configure-git-webserver": "configure",
+    "terminal-bench/custom-memory-heap-crash": "custom",
+    "terminal-bench/dna-insert": "dna",
+    "terminal-bench/large-scale-text-editing": "large",
+    "terminal-bench/largest-eigenval": "largest",
+    "terminal-bench/overfull-hbox": "overfull",
+    "terminal-bench/polyglot-c-py": "polyglot",
+    "terminal-bench/query-optimize": "query",
+    "terminal-bench/raman-fitting": "raman",
+    "terminal-bench/video-processing": "video"
+  },
+  "image_digests": {
+    "terminal-bench/chess-best-move": "alexgshaw/chess-best-move@sha256:bb447f94d9e2a8ed879f85c85a514b213b7418f9fe11fd7b2428a0b0e436e647",
+    "terminal-bench/configure-git-webserver": "alexgshaw/configure-git-webserver@sha256:9e48389b917fd4650dda1f64406bd7198bbf20dc1c6b0e5c4d81a3c16369f88c",
+    "terminal-bench/custom-memory-heap-crash": "alexgshaw/custom-memory-heap-crash@sha256:1895d7d6240d5fb2ec774d6bfdd1057d170f8d199c15c582e4585d3c63802557",
+    "terminal-bench/dna-insert": "alexgshaw/dna-insert@sha256:4dd8760694e355de85ecf03605cb487ccdb33322f6afad513d2920829baa33b2",
+    "terminal-bench/large-scale-text-editing": "alexgshaw/large-scale-text-editing@sha256:719adca3f1388220546ce6a155eee56eff3c4fe318183100320606a210f6b59c",
+    "terminal-bench/largest-eigenval": "alexgshaw/largest-eigenval@sha256:cb9e3e3b09d0783f3bbcfeec8d77bc32d3791204fb2be6650b19be4fbc082b2e",
+    "terminal-bench/overfull-hbox": "alexgshaw/overfull-hbox@sha256:7dca952bb6736194a736b5110945f48842eafa8551e24468f1dddeed0daee799",
+    "terminal-bench/polyglot-c-py": "alexgshaw/polyglot-c-py@sha256:0f1c3b7816d70cf5551573fd6aeef76893f2ae3000be2419997b6871b5d987ed",
+    "terminal-bench/query-optimize": "alexgshaw/query-optimize@sha256:28de7da87004eab5b29bd5eaf1823579bc5b73ccea4b80349a5623185770da14",
+    "terminal-bench/raman-fitting": "alexgshaw/raman-fitting@sha256:401fa95d5d491f44a473eda9d2c52930f9565cc889c796eabcb6e20fec26852e",
+    "terminal-bench/video-processing": "alexgshaw/video-processing@sha256:a2c0f39e3ab04e67ac6e49cad9167bb0d987babe32511768c01aa0c6905a875f"
+  }
+}

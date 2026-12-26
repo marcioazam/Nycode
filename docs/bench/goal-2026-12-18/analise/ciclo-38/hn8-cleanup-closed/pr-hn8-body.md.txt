@@ -1,0 +1,101 @@
+## Problem
+
+Item 10 of `headless-lean` (parity request, on by default for a top-level `-p` run on `anthropic-messages`) removes
+the whole `<headless>` section, including its last rule: check the result against the request line by line, with one
+input just outside each list of accepted forms.
+
+Trace (goal 2026-12-18 round (i), main `7423f7fe2f`): the two internal tasks where Nycode still loses to Claude Code
+fail on a stated rule. `s5/multi-timekit`: Nycode 1 of 3, Claude Code 3 of 3; the failures are only
+`test_invalid[5/2 ...]`, a cron form outside the accepted list the request gives. `s4/plan-people-store-v2`: 0 of 3
+against 2 of 3. In goal 11 the parity request without the sentence gave `multi-timekit` 9 of 20 and with it 4 of 4
+(PR #642, closed only on the cost limit of that time; that data was seen before and does not count as evidence here).
+
+## Change
+
+Item 13 of `headless-lean`: under parity the `<headless>` section is replaced in place by `<headless>`, the check of the
+result with the cleanup of what it created (`HEADLESS_CHECK`), and `</headless>`:
+
+> Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for
+> each list of accepted forms one input just outside the list, which must be rejected. Then delete, by name, the output files, test data and
+> processes that your own runs created, unless the request asks for them; never a whole directory, nor anything that was there before you.
+> The user's first run must start clean.
+
+### Why the second sentence
+
+The first commit had only the first sentence. More checks leave more behind, and a leftover breaks the user's first run. Cases written for
+it, outside any benchmark, in the goal's emulator (the real API, Nycode's request, tools in a container; rules written before each run):
+
+| Case | No sentence | Check only | Check and cleanup |
+|---|---|---|---|
+| the script refuses to run if its output exists (6 runs) | 3 | **0** | 6 |
+| a counter kept in a file (6 runs) | 3 | 5 | 6 |
+
+Cleaning up is dangerous. A first wording ("delete what your own runs left behind") deleted files that the user already had in 16 of 100
+runs of five cases written to catch it, most often with `rm -r` on a directory that was there before. The wording above did it in none of
+100 (95% bound: 3%). "by name", "never a whole directory" and "nor anything that was there before you" are what changed; whoever edits the
+sentence repeats those cases (`docs/research/2026-12-22-conferencia-e-sobras.md`, ADR-0070).
+
+The permission sentence (`HEADLESS_ASK`) stays out. Position rules of item 10 hold: only the real section after
+`</project_context>` changes; a repository file quoting `<headless>` is untouched. Sessions without parity (UI,
+subagents, `parity: false`, other providers) keep the full two-sentence block byte for byte, without the cleanup.
+
+- Setting `harness.headless.verify` (default `true`), env `NYCODE_HEADLESS_VERIFY` wins; off = the request of `main`
+  byte for byte (the whole section stripped).
+- Bench control arm `nycode-verify-off` (`NYCODE_HEADLESS_VERIFY=0`), in `STAGED_ARMS` and in the Harbor `_ARM_ENV`.
+- Spec: `docs/specs/0002-headless-lean.md` item 13 (and the item 10 text); ADR-0070 (proposed); e2e row J4-25 in spec 0013.
+
+## Evidence
+
+- Unit tests (red first, then green): `test/extensions/headless-lean/parity.test.ts` (in-place replacement,
+  separators, section at the end, no section, repository file quoting `<headless>`, `verify` undefined = strip as
+  before, hook scope: subagent, UI, other api, env precedence; red 9 of 32), `index.test.ts` (the two sentences),
+  `settings-keys.test.ts` (red 4 of 136).
+- E2E `test/e2e/modes/print-parity.e2e.test.ts` (J4-25, 6 tests, run against a local build): the first request of a
+  top-level `-p` run carries the verification-only `<headless>`; `verify: false` and `NYCODE_HEADLESS_VERIFY=0` drop
+  it; the variable beats the file.
+- `bench/tests/harbor/test_nycode_agent.py`: `_ARM_ENV` forwards the variable (red with the entry removed).
+- Code review of the second sentence (independent `code-reviewer`, before this push): CODE_REVIEW_RESULT
+- Code review of the first commits (code-reviewer): no blocker or major; a differential fuzz of `main`'s `parity.ts` against this one with
+  `verify` off (20,000 texts) gave 0 differences, and with `verify` on 0 non-idempotent cases. The prompt-cache layout
+  equals `main`'s whenever the project context exists; `cache_control` breakpoints never exceed the build-time count.
+  1 minor (spec 0013 row) and 1 nit (CHANGELOG) fixed; the long table row in spec 0002 keeps the file's style.
+- Coverage (ADR-0053, the gate's `ts-coverage` step): the first gate run on `7f1b331b04` measured 75% of the changed
+  source lines (9 of 12) and failed on lines 92, 93 and 95 of `headless-lean/index.ts`, the three new top-level
+  `const`s. They run whenever the module loads: measured with the headless-lean tests alone (9 files, 133 tests) they
+  read 9 hits each. In the full-suite run every top-level line of that file after `stderrDebug` reads 0 (89, 92-97,
+  151, 214), on `main` too: the known misplacement in `docs/MEMORY.md` (2026-12-17). The second commit moves the four
+  prompt constants unchanged into `headless-lean/prompt.ts`, a module with no functions (so no V8 range to misplace),
+  and the tests import them from there (imports only; no assertion, test or threshold changed).
+
+## Measurement
+
+Emulator, not the product: `multi-timekit` and `plan-people-store-v2` 18 of 20 (11 without a sentence, 19 with the first one alone); 34
+other internal tasks as without it. It costs more: about 1.15 times per internal pass (1.09 to 1.32 by suite).
+
+A pre-registered A/B on this head (goal 2026-12-18 cycle 8, amended before any data for the new sentence) decides: arms `nycode` vs
+`nycode-verify-off`. Part A: the 50 internal tasks of round (i), with those two tasks at k = 20 per arm and the other 48 at k = 3 (cost and
+guard). Part B: the 11 TB 2.1 tasks of the D2 screen at k = 8 per arm (guard and cost). Adopt iff P(delta of internal accuracy > 0) >=
+0.80, internal US$/solved point ratio <= 1.25, TB per-run cost ratio <= 1.25, no guard veto (internal: treatment <= control - 4 of 144; TB:
+<= control - 8 of 88) and no repository file deleted that the request did not ask to delete. The 1.25 margin is ADR-0060's. The result and
+the `bench-pr` round are added here before any merge; if it is not adopted, this PR closes.
+
+## Not part of the change
+
+Eight test files copied from other open branches, which stop them from failing when the machine starts processes slowly. They are described
+in #664 and in the regression-test PR.
+
+## Risk and rollback
+
+127 tokens (measured on the API) on the first request of every top-level `-p` run, cached afterwards; the A/B
+measures the cost. Goal criterion (c) compares that first request with Pi 1.8.0's, which is 176
+tokens larger on every Terminal-Bench task (the exact cliff); the goal's merge rule (cycle 21) keeps the addition
+since round (i), measured on the 4 Terminal-Bench tasks of the integrated head's `bench-pr` round, at or below the
+registered budget of 165 tokens. Over-verification is a known risk of self-check instructions on newer models
+(Anthropic's prompting guidance); the TB guard and the cost ratio cover it. The model can still clean up wrong: in 1 of 6 runs it
+believed it had stopped its test server and had not. Rollback: `NYCODE_HEADLESS_VERIFY=0` or
+`harness.headless.verify: false`; to remove, put `headless` back in `PARITY_SECTIONS`, drop the `verify` parameter of
+`parityPrompt` and the key.
+
+Gate proof below (git-deliver).
+
+This PR description was written by an AI agent (Nycode) on behalf of the repository owner.

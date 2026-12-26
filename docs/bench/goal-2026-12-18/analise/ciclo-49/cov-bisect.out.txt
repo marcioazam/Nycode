@@ -1,0 +1,46 @@
+core: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  389 passed | 5 skipped (394)
+modes: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  147 passed (147)
+entry-points: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  23 passed (23)
+Wed Dec 23 07:11:22 PM -03 2026
+accounts: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  12 passed (12)
+antigravity-acp: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  55 passed (55)
+cli: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  36 passed (36)
+config: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  11 passed (11)
+examples: test-files.ts 6/34; first-user-text.ts 1/5 Test Files  30 passed (30)
+fs: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  12 passed (12)
+harness: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  10 passed (10)
+process: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  14 passed (14)
+scripts: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  9 passed (9)
+session-builders: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  8 passed (8)
+resources: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  7 passed (7)
+self-update: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  10 passed (10)
+terminal: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  9 passed (9)
+docs: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  8 passed (8)
+async: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  9 passed (9)
+bun: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  11 passed (11)
+management-http: test-files.ts 0/34; first-user-text.ts 0/5 Test Files  12 passed (12)
+Wed Dec 23 07:12:11 PM -03 2026
+test/examples/extensions/agent-workflows/plan-mode/utils-hardening.test.ts: limpo
+test/examples/extensions/agent-workflows/plan-mode/utils.test.ts: limpo
+test/examples/extensions/agent-workflows/plan-mode/regressions.test.ts: limpo
+test/examples/extensions/agent-workflows/plan-mode/index.test.ts: limpo
+test/examples/extensions/custom-provider-anthropic/oauth.test.ts: limpo
+test/examples/extensions/custom-provider-anthropic/usage.test.ts: limpo
+test/examples/extensions/games.test.ts: limpo
+test/examples/extensions/git/git-merge-and-resolve.test.ts: limpo
+test/examples/extensions/input-and-events/input-transform-streaming.test.ts: limpo
+test/examples/extensions/commands/preset.test.ts: limpo
+test/examples/extensions/gondolin/gondolin.test.ts: limpo
+test/examples/extensions/gondolin/cancel.test.ts: limpo
+test/examples/extensions/agent-workflows/subagent.test.ts: limpo
+test/examples/extensions/sessions/custom-compaction.test.ts: limpo
+test/examples/extensions/providers/jev-router.test.ts: limpo
+test/examples/extensions/sessions/trigger-compact.test.ts: limpo
+test/examples/extensions/tools/todo-branching.test.ts: limpo
+test/examples/extensions/questionnaire-summarize-handoff.test.ts: limpo
+test/examples/rpc-extension-ui.test.ts: limpo
+test/examples/extensions/rendering/tool-renderer-examples.test.ts: first-user-text.ts 3; test-files.ts 14; 
+test/examples/extensions/terminal-sanitization.test.ts: limpo
+test/examples/extensions/tools/ssh-quoting.test.ts: limpo
+test/examples/extensions/tools/truncated-tool.test.ts: limpo
+Wed Dec 23 07:12:27 PM -03 2026

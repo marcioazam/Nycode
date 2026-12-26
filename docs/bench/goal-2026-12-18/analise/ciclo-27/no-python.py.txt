@@ -1,0 +1,88 @@
+"""Cycle 27 (read-only, exploratory, decides nothing): tasks whose image has no python3 (25 of 79). Per run of round (i), for
+Nycode and Pi: did the run call python3 before it existed, did it install it (time of that call), did it work without it; and
+the wall of the task against Claude Code, whose container has python3 from the start. Numbers only.
+Usage: no-python.py <repo> <image-programs.jsonl> <round (i) TB dir> [--arm nycode]"""
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/state/bench/goal11-tools"))
+from transcript import messages
+
+ap = argparse.ArgumentParser()
+ap.add_argument("repo")
+ap.add_argument("images")
+ap.add_argument("root")
+ap.add_argument("--arm", default="nycode")
+a = ap.parse_args()
+lack = {r["task"] for r in map(json.loads, open(a.images, encoding="utf-8")) if r["rc"] == 0 and "python3" not in r["has"]}
+INST = re.compile(r"\b(?:apt-get|apt|conda|uv)\b[^\n;|]*\binstall\b[^\n;|]*")
+MISS = re.compile(r"(?:^|: |/)python3?: (?:command )?not found\s*$", re.M)
+USE = re.compile(r"(?:^|[;&|\n(]\s*|\b(?:timeout \S+|time|nohup|xargs|env)\s+)python3?(?=\s|$)")
+
+
+def text(m: dict) -> str:
+    c = m.get("content")
+    if isinstance(c, str):
+        return c
+    return "\n".join(str(b.get("text") or "") for b in c or [] if isinstance(b, dict))
+
+
+walls: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    for line in (Path(a.repo) / f"docs/bench/goal-2026-12-18/round-i/tb21/arms/{arm}/runs.jsonl").open(encoding="utf-8"):
+        r = json.loads(line)
+        walls[r["task_id"].split("/")[-1]][arm].append(float(r["wall_s"]))
+kinds: Counter[str] = Counter()
+sums: Counter[str] = Counter()
+per: dict[str, list[str]] = defaultdict(list)
+for line in (Path(a.root) / "arms" / a.arm / "runs.jsonl").open(encoding="utf-8"):
+    r = json.loads(line)
+    task = r["task_id"].split("/")[-1]
+    if task not in lack:
+        continue
+    ms = messages(Path(r["trial_dir"]))
+    res = {m.get("toolCallId"): m for m in ms if m.get("role") == "toolResult"}
+    miss = inst_py = inst_s = inst_other = other_s = used = 0.0
+    for m in ms:
+        if m.get("role") != "assistant":
+            continue
+        for b in m.get("content") or []:
+            if not isinstance(b, dict) or b.get("type") != "toolCall" or str(b.get("name")).lower() != "bash":
+                continue
+            cmd = str((b.get("arguments") or {}).get("command") or "")
+            x = res.get(b.get("id")) or {}
+            sec = float(x.get("durationMs") or 0) / 1000
+            t = text(x)
+            if MISS.search(t):
+                miss += 1
+            hit = " ".join(INST.findall(cmd))
+            if "python3" in hit or re.search(r"\bpython\b", hit):
+                inst_py += 1
+                inst_s += sec
+            elif hit:
+                inst_other += 1
+                other_s += sec
+            if USE.search(cmd) and not MISS.search(t):
+                used += 1
+    k = ("asked, installed" if inst_py else "asked, did without") if miss else ("installed at once" if inst_py else "never asked")
+    kinds[k] += 1
+    sums["misses"] += miss
+    sums["python install s"] += inst_s
+    sums["other install s"] += other_s
+    sums["wall s"] += float(r["wall_s"])
+    per[task].append(f"{'i' if inst_py else '-'}{int(miss)}/{inst_s:.0f}s")
+print(f"arm {a.arm}: {sum(kinds.values())} runs of {len(per)} tasks without python3: {dict(kinds)}")
+print("  sums:", {k: round(v) for k, v in sums.items()})
+print("task                            per run (i = installs python3, misses / install s)      mean wall ny / cc / pi")
+geo = []
+for t in sorted(per):
+    w = {k: sum(v) / len(v) for k, v in walls[t].items()}
+    geo.append(math.log(w["nycode"] / w["cc-vanilla"]))
+    print(f"{t:32} {' '.join(per[t]):44} {w['nycode']:6.0f} {w['cc-vanilla']:6.0f} {w['pi-vanilla']:6.0f}")
+print(f"geometric mean ny/cc {math.exp(sum(geo)/len(geo)):.3f}")

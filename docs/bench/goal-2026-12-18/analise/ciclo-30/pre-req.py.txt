@@ -1,0 +1,37 @@
+"""Split of the message latency for Nycode and Pi (same session format): pre = message.timestamp (request start) - entry timestamp of the last input; req = entry timestamp
+of the assistant message - message.timestamp - 7.33 ms per output token. By message index and by tool time. usage: pre-req.py <round>"""
+import json, sys, statistics as st
+from datetime import datetime
+from pathlib import Path
+import numpy as np
+ROUND = Path(sys.argv[1]); REFUSED = {"break-filter-js-from-html", "crack-7z-hash", "vulnerable-secret"}
+def ts(s): return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+D = {}
+for arm in ("nycode", "pi-vanilla"):
+    D[arm] = []
+    for line in (ROUND / "arms" / arm / "runs.jsonl").open():
+        r = json.loads(line); task = r["task_id"].split("/")[-1]
+        if task in REFUSED: continue
+        for f in sorted((Path(r["trial_dir"]) / "agent").glob("**/sessions/**/*.jsonl")):
+            prev = prev_end = None; idx = 0
+            for x in f.read_text(encoding="utf-8").split("\n"):
+                if not x.strip(): continue
+                e = json.loads(x)
+                if e.get("type") != "message": continue
+                m = e["message"]; t = ts(e["timestamp"])
+                if m.get("role") == "assistant":
+                    idx += 1; o = (m.get("usage") or {}).get("output", 0); start = m.get("timestamp")
+                    if prev is not None and o and m.get("model") == "claude-sonnet-5-5" and m.get("stopReason") not in ("error", "aborted") and isinstance(start, (int, float)) and 0 < t - prev < 900:
+                        D[arm].append((start / 1000 - prev, t - start / 1000 - 0.00733 * o, o, idx, (prev - prev_end) if prev_end else None, task))
+                    prev_end = t
+                else: prev = t
+def table(name, key, bins):
+    print(name)
+    for lo, hi in bins:
+        cells = []
+        for arm in D:
+            v = [r for r in D[arm] if key(r) is not None and lo <= key(r) < hi and r[2] < 800]
+            cells.append(f"{arm[:6]} n {len(v):4} pre med {1000 * st.median(x[0] for x in v):5.0f} ms p90 {1000 * np.quantile([x[0] for x in v], .9):5.0f} | req med {st.median(x[1] for x in v):5.2f} s p25 {np.quantile([x[1] for x in v], .25):5.2f}" if len(v) > 9 else f"{arm[:6]} n {len(v):4}")
+        print(f"  {lo:>6}-{hi:<6} " + "  ||  ".join(cells))
+table("message index", lambda r: r[3], [(1, 2), (2, 3), (3, 6), (6, 14), (14, 25), (25, 99)])
+table("tool time before the request (s)", lambda r: r[4], [(0, .05), (.05, .2), (.2, 1), (1, 4), (4, 15), (15, 60), (60, 300), (300, 900)])

@@ -1,0 +1,48 @@
+runs that end with an answer: 3412
+
+| trait | tasks | runs with it | fail | excess, points of TB | z (Mantel-Haenszel) |
+|---|---|---|---|---|---|
+| 4 to 7 commands | 51 | 867 | 156 | +1.11 | +1.1 |
+| output cut by head or tail in the last | 49 | 688 | 90 | +0.72 | +1.0 |
+| last output has a word of failure | 9 | 113 | 26 | +0.63 | +0.3 |
+| errors hidden anywhere | 41 | 909 | 207 | +0.57 | +0.4 |
+| 3 commands or less | 29 | 761 | 159 | +0.52 | +3.6 |
+| approximate answer (round, tolerance) | 12 | 298 | 50 | +0.50 | +2.6 |
+| no rm in the run | 31 | 877 | 152 | +0.31 | +1.1 |
+| two calls or more in one message | 39 | 434 | 73 | +0.16 | -0.0 |
+| random seed set | 4 | 63 | 7 | +0.15 | +2.3 |
+| searches the web (curl or wget) | 7 | 99 | 41 | +0.12 | +0.4 |
+| errors hidden in the last 3 | 36 | 507 | 96 | +0.10 | +1.4 |
+| git commit | 3 | 70 | 9 | +0.07 | +1.1 |
+| two failures in a row | 38 | 494 | 133 | +0.06 | -0.1 |
+| sleeps 10 s or more | 5 | 36 | 1 | +0.04 | +1.6 |
+| long last output (4,000 characters or more) | 1 | 4 | 2 | +0.04 | +2.3 |
+| last command failed | 5 | 56 | 7 | +0.04 | +0.4 |
+| whole run in under 60 s of tools | 17 | 451 | 28 | +0.02 | +0.7 |
+| a time limit | 6 | 69 | 3 | +0.02 | +0.1 |
+| reads half of the time or more | 11 | 187 | 7 | +0.01 | -1.2 |
+| last command removes files | 24 | 284 | 62 | +0.01 | +0.5 |
+| a version pinned by hand | 0 | 0 | 0 | +0.00 | +0.0 |
+| first command reads no file | 18 | 323 | 58 | -0.01 | -0.5 |
+| 8 to 15 commands | 36 | 673 | 108 | -0.01 | -3.0 |
+| own test file | 4 | 29 | 3 | -0.02 | -0.2 |
+| a command not found | 23 | 456 | 61 | -0.02 | +0.2 |
+| installs with apt | 5 | 63 | 32 | -0.02 | -1.3 |
+| more than 25 commands | 4 | 52 | 6 | -0.06 | -1.7 |
+| last command only looks | 5 | 97 | 4 | -0.10 | -1.4 |
+| compares (diff, cmp, assert) | 25 | 461 | 57 | -0.11 | -0.1 |
+| last command writes and runs nothing | 17 | 320 | 28 | -0.13 | -0.8 |
+| a third of the commands failed | 33 | 565 | 123 | -0.19 | -1.4 |
+| leaves something in the background | 23 | 290 | 17 | -0.24 | -2.2 |
+| empty last output | 13 | 133 | 32 | -0.29 | -0.6 |
+| a module not found | 13 | 209 | 15 | -0.29 | -1.4 |
+| one command failed | 47 | 976 | 186 | -0.32 | -2.2 |
+| nothing ran after the last write | 19 | 359 | 28 | -0.33 | -1.5 |
+| nothing compared, 4 or more commands | 29 | 483 | 96 | -0.44 | -1.0 |
+| changed a file of the task (sed -i, patch) | 40 | 736 | 145 | -0.57 | -0.7 |
+| a crash or kill | 2 | 38 | 1 | -0.57 | -6.0 |
+| a traceback | 20 | 327 | 72 | -0.62 | -2.5 |
+| rewrote one file 3 times or more | 23 | 207 | 19 | -0.75 | -3.1 |
+| last output has a warning | 7 | 106 | 1 | -1.06 | -5.8 |
+| installs with pip | 11 | 161 | 6 | -1.18 | -6.8 |
+| any warning in the outputs | 22 | 333 | 32 | -2.75 | -9.8 |

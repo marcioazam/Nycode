@@ -1,0 +1,21 @@
+"""Load history of the host from sysstat (sar -q): share of 10 min samples with the 15 min load under 10 and under 20, by day, and the longest quiet stretch. Read-only."""
+import subprocess, re
+from collections import defaultdict
+from pathlib import Path
+days = sorted(Path("/var/log/sysstat").glob("sa[0-9][0-9]*"), key=lambda p: p.stat().st_mtime)
+for f in days[-9:]:
+    if f.name.startswith("sar"): continue
+    p = subprocess.run(["sar", "-q", "-f", str(f)], capture_output=True, text=True, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"})
+    rows = [(m.group(1), float(m.group(2))) for m in re.finditer(r"^(\d\d:\d\d):\d\d\s+\d+\s+\d+\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+\d+\s*$", p.stdout, re.M)]
+    if not rows: print(f.name, "no rows", p.stderr[:80]); continue
+    def longest(lim):
+        best = cur = 0; end = start = s = ""
+        for t, v in rows:
+            if v < lim:
+                if cur == 0: s = t
+                cur += 1
+                if cur > best: best, start, end = cur, s, t
+            else: cur = 0
+        return f"{best * 10 / 60:.1f} h ({start}-{end})"
+    head = p.stdout.split("\n")[0].split()[3] if p.stdout else ""
+    print(f"{f.name} {head}: samples {len(rows)}; <10: {sum(v < 10 for _, v in rows) / len(rows):.0%}, longest {longest(10)}; <20: {sum(v < 20 for _, v in rows) / len(rows):.0%}, longest {longest(20)}; mean {sum(v for _, v in rows) / len(rows):.1f}")

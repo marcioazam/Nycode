@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""H-N8 TB guard veto (exploratory): the 11 D2 tasks at k runs per arm, per-task pass rates from round (i) nycode
+(x of 4) shrunk to (x + 0.5) / 5; exact distribution of the failure count; veto when treatment failures >= control
+failures + V. Harm scenarios: every task loses d pp; two tasks drop by 0.4. Usage: hn8-power-tb.py"""
+from math import comb
+
+R_I = [2, 4, 3, 1, 4, 4, 4, 4, 4, 2, 2]  # chess, git-web, heap, dna, text-edit, eigen, hbox, polyglot, query, raman, video
+BASE = [(x + 0.5) / 5 for x in R_I]
+
+
+def fail_pmf(ps: list[float], k: int) -> list[float]:
+    out = [1.0]
+    for p in ps:
+        f = [comb(k, i) * (1 - p) ** i * p ** (k - i) for i in range(k + 1)]
+        new = [0.0] * (len(out) + k)
+        for i, x in enumerate(out):
+            for j, y in enumerate(f):
+                new[i + j] += x * y
+        out = new
+    return out
+
+
+def veto(fc: list[float], ft: list[float], v: int) -> float:
+    return sum(x * y for i, x in enumerate(fc) for j, y in enumerate(ft) if j - i >= v)
+
+
+print(f"exploratory; base rates {[round(p, 2) for p in BASE]} mean {sum(BASE) / len(BASE):.3f}")
+for k in (4, 6, 8):
+    fc = fail_pmf(BASE, k)
+    for v in range(4, 13, 2):
+        cells = [f"null {veto(fc, fc, v):.3f}"]
+        for d in (0.10, 0.15, 0.20):
+            cells.append(f"-{d:.2f} {veto(fc, fail_pmf([max(0.0, p - d) for p in BASE], k), v):.3f}")
+        two = [max(0.0, p - 0.4) if i in (4, 6) else p for i, p in enumerate(BASE)]
+        cells.append(f"two -0.4 {veto(fc, fail_pmf(two, k), v):.3f}")
+        print(f"k{k} V{v}: " + "  ".join(cells))

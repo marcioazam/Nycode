@@ -1,0 +1,10 @@
+hn10: 6 tasks, geometric mean of the wall ratio 1.017: custom-memory-heap-crash 0.98, extract-elf 0.97, gpt2-codegolf 1.03, pypi-server 1.03, vulnerable-secret 1.05, write-compressor 1.05
+hn13: 1 tasks, geometric mean of the wall ratio 1.302: mteb-retrieve 1.30
+hn8: 11 tasks, geometric mean of the wall ratio 1.027: chess-best-move 0.97, configure-git-webserver 1.07, custom-memory-heap-crash 1.01, dna-insert 1.02, large-scale-text-editing 0.90, largest-eigenval 0.96, overfull-hbox 1.32, polyglot-c-py 1.20, query-optimize 1.02, raman-fitting 0.82, video-processing 1.09
+hn3r: 17 tasks, geometric mean of the wall ratio 1.058: chess-best-move 1.07, configure-git-webserver 1.07, custom-memory-heap-crash 1.00, db-wal-recovery 1.28, dna-insert 1.35, fix-code-vulnerability 0.85, fix-ocaml-gc 1.00, large-scale-text-editing 1.02, largest-eigenval 2.32, llm-inference-batching-scheduler 0.41, modernize-scientific-stack 1.04, overfull-hbox 1.11, polyglot-c-py 1.10, prove-plus-comm 1.14, query-optimize 0.99, raman-fitting 1.08, video-processing 1.02
+registered cc-vanilla  n 81 ratio 1.150 P 0.293 não passa
+registered pi-vanilla  n 81 ratio 1.246 P 0.109 não passa
+B1+B3b     cc-vanilla  n 77 ratio 1.106 P 0.463 não passa
+B1+B3b     pi-vanilla  n 77 ratio 1.107 P 0.462 não passa
+B1+B3b+C1  cc-vanilla  n 77 ratio 1.106 P 0.842 passa
+B1+B3b+C1  pi-vanilla  n 77 ratio 1.107 P 0.850 passa

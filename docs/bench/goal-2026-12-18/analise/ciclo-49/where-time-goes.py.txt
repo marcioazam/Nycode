@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Cycle 49 (faster final round), zero cost: where the time and the money of one repetition of Terminal-Bench 2.1 go in round (i), per task, by how sure its result is.
+Stored rows only (runs.jsonl of the three arms, k 4); decides nothing. Usage: where-time-goes.py"""
+
+import json
+from collections import defaultdict
+from pathlib import Path
+
+RI = Path.home() / ".local/state/bench/g18-round-i-tb21-7423f7fe2fa2"
+ARMS = ("nycode", "cc-vanilla", "pi-vanilla")
+rows: dict = defaultdict(lambda: defaultdict(list))
+for arm in ARMS:
+    for line in (RI / "arms" / arm / "runs.jsonl").read_text().splitlines():
+        r = json.loads(line)
+        if r.get("cost_usd") and int(r["rep"]) < 4:
+            rows[r["task_id"].split("/")[-1]][arm].append((bool(r["passed"]), float(r["cost_usd"]), min(float(r["wall_s"]), 7200.0)))
+kinds: dict = defaultdict(list)
+for t, by in rows.items():
+    p = [sum(x[0] for x in by[a]) / len(by[a]) for a in ARMS]
+    kinds["all pass, every arm" if min(p) == 1 else "all fail, every arm" if max(p) == 0 else "uncertain"].append(t)
+tot_c = sum(sum(x[1] for x in v) / len(v) for by in rows.values() for v in by.values())
+tot_w = sum(sum(x[2] for x in v) / len(v) for by in rows.values() for v in by.values())
+print(f"{len(rows)} tasks; one repetition of the three arms: US$ {tot_c:.2f}, {tot_w / 3600:.1f} h of agent time, {tot_w / 3600 / 6:.1f} h with 6 at a time (perfect packing)")
+for k, ts in sorted(kinds.items(), key=lambda x: -len(x[1])):
+    c = sum(sum(x[1] for x in v) / len(v) for t in ts for v in rows[t].values())
+    w = sum(sum(x[2] for x in v) / len(v) for t in ts for v in rows[t].values())
+    print(f"  {k:22} {len(ts):3} tasks  {100 * c / tot_c:4.0f}% of the cost  {100 * w / tot_w:4.0f}% of the agent time")
+longest = sorted(((sum(x[2] for x in v) / len(v), t, a) for t, by in rows.items() for a, v in by.items()), reverse=True)[:8]
+print("longest mean runs (min):", ", ".join(f"{t} {a} {w / 60:.0f}" for w, t, a in longest))

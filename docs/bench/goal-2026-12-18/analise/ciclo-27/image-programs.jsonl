@@ -1,0 +1,81 @@
+{"task": "adaptive-rejection-sampler", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "bn-fit-modify", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "pip3", "gcc", "g++", "cc", "make", "ps", "pgrep", "pkill", "curl", "perl", "strings", "unzip"], "err": ""}
+{"task": "break-filter-js-from-html", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "ps", "pgrep", "pkill", "wget", "perl", "unzip"], "err": ""}
+{"task": "build-pmars", "rc": 0, "os": "debian 13", "py": "Python 3.13.5", "has": ["python3", "perl"], "err": ""}
+{"task": "build-pov-ray", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["git", "ps", "pgrep", "pkill", "curl", "wget", "perl"], "err": ""}
+{"task": "cancel-async-tasks", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "chess-best-move", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "pip3", "gcc", "g++", "cc", "make", "ps", "pgrep", "pkill", "curl", "perl", "strings"], "err": ""}
+{"task": "circuit-fibsqrt", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "gcc", "cc", "perl", "strings"], "err": ""}
+{"task": "cobol-modernization", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "gcc", "cc", "perl", "strings"], "err": ""}
+{"task": "code-from-image", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "compile-compcert", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "configure-git-webserver", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "curl", "perl"], "err": ""}
+{"task": "constraints-scheduling", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "pip3", "ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "count-dataset-tokens", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "crack-7z-hash", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "g++", "cc", "make", "git", "ps", "pgrep", "pkill", "perl", "strings"], "err": ""}
+{"task": "custom-memory-heap-crash", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "pip3", "gcc", "g++", "cc", "make", "git", "ps", "pgrep", "pkill", "wget", "perl", "file", "strings", "gdb"], "err": ""}
+{"task": "db-wal-recovery", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "pip3", "gcc", "g++", "cc", "make", "ps", "pgrep", "pkill", "perl", "xxd", "strings", "sqlite3"], "err": ""}
+{"task": "distribution-search", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "dna-assembly", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "dna-insert", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "extract-elf", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "gcc", "g++", "cc", "make", "git", "node", "npm", "ps", "pgrep", "pkill", "perl", "strings"], "err": ""}
+{"task": "extract-moves-from-video", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "feal-differential-cryptanalysis", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "feal-linear-cryptanalysis", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "gcc", "cc", "perl", "strings"], "err": ""}
+{"task": "filter-js-from-html", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "financial-document-processor", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "fix-code-vulnerability", "rc": 0, "os": "debian 13", "py": "Python 3.11.14", "has": ["python3", "python", "pip3", "git", "perl"], "err": ""}
+{"task": "fix-git", "rc": 0, "os": "debian 12", "py": "Python 3.13.12", "has": ["python3", "python", "pip3", "git", "perl"], "err": ""}
+{"task": "fix-ocaml-gc", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "g++", "cc", "make", "git", "ps", "pgrep", "pkill", "perl", "strings", "gdb"], "err": ""}
+{"task": "gcode-to-text", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "git-leak-recovery", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["git", "ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "gpt2-codegolf", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "cc", "ps", "pgrep", "pkill", "curl", "perl", "strings"], "err": ""}
+{"task": "headless-terminal", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "hf-model-inference", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "install-windows-3.11", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "gcc", "g++", "cc", "make", "node", "ps", "pgrep", "pkill", "wget", "perl", "file", "strings", "bc"], "err": ""}
+{"task": "kv-store-grpc", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "large-scale-text-editing", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl", "xxd"], "err": ""}
+{"task": "largest-eigenval", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "llm-inference-batching-scheduler", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "log-summary-date-ranges", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "mailman", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "ps", "pgrep", "pkill", "perl", "sqlite3"], "err": ""}
+{"task": "make-doom-for-mips", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "make", "git", "node", "curl", "perl"], "err": ""}
+{"task": "make-mips-interpreter", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "cc", "make", "git", "node", "curl", "perl", "strings"], "err": ""}
+{"task": "merge-diff-arc-agi-task", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "model-extraction-relu-logits", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "modernize-scientific-stack", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "gcc", "g++", "cc", "git", "curl", "wget", "perl", "strings"], "err": ""}
+{"task": "mteb-leaderboard", "rc": 125, "os": "", "py": "", "has": [], "err": "docker: Error response from daemon: No such image: alexgshaw/mteb-leaderboard@sha256:ddb76d0c81320e5fa091f0029ed2d7ca318316d812f0494d79b5890dcb081644\n\nRun 'docker run --help' for more information"}
+{"task": "mteb-retrieve", "rc": 125, "os": "", "py": "", "has": [], "err": "docker: Error response from daemon: No such image: alexgshaw/mteb-retrieve@sha256:223c83dec0b1b468f857dd378453288af0101e46b8c28931a50b7340c88ce43c\n\nRun 'docker run --help' for more information"}
+{"task": "multi-source-data-merger", "rc": 0, "os": "debian 13", "py": "Python 3.11.14", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "nginx-request-logging", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "curl", "perl"], "err": ""}
+{"task": "openssl-selfsigned-cert", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "overfull-hbox", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "password-recovery", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl", "file", "strings", "unzip"], "err": ""}
+{"task": "path-tracing", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "gcc", "cc", "ps", "pgrep", "pkill", "curl", "perl", "strings"], "err": ""}
+{"task": "path-tracing-reverse", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "g++", "cc", "ps", "pgrep", "pkill", "curl", "perl", "strings"], "err": ""}
+{"task": "polyglot-c-py", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "cc", "ps", "pgrep", "pkill", "perl", "strings"], "err": ""}
+{"task": "polyglot-rust-c", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "g++", "cc", "ps", "pgrep", "pkill", "perl", "strings"], "err": ""}
+{"task": "prove-plus-comm", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "gcc", "cc", "ps", "pgrep", "pkill", "perl", "file", "strings"], "err": ""}
+{"task": "pypi-server", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "curl", "perl", "xxd"], "err": ""}
+{"task": "pytorch-model-cli", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "pytorch-model-recovery", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "query-optimize", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "curl", "perl", "sqlite3"], "err": ""}
+{"task": "raman-fitting", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "regex-chess", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "regex-log", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "reshard-c4-data", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "rstan-to-pystan", "rc": 0, "os": "ubuntu 24.04", "py": "Python 3.12.3", "has": ["python3", "pip3", "ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "sam-cell-seg", "rc": 0, "os": "debian 13", "py": "Python 3.11.14", "has": ["python3", "python", "pip3", "gcc", "g++", "cc", "make", "git", "ps", "pgrep", "pkill", "curl", "wget", "perl", "file", "strings", "unzip"], "err": ""}
+{"task": "sanitize-git-repo", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "git", "perl"], "err": ""}
+{"task": "schemelike-metacircular-eval", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "sparql-university", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "sqlite-db-truncate", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "sqlite-with-gcov", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "torch-pipeline-parallelism", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "torch-tensor-parallelism", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["ps", "pgrep", "pkill", "perl"], "err": ""}
+{"task": "train-fasttext", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "wget", "perl"], "err": ""}
+{"task": "tune-mjcf", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "video-processing", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "perl"], "err": ""}
+{"task": "vulnerable-secret", "rc": 0, "os": "debian 12", "py": "Python 3.13.7", "has": ["python3", "python", "pip3", "gcc", "cc", "perl", "strings"], "err": ""}
+{"task": "winning-avg-corewars", "rc": 0, "os": "debian 13", "py": "Python 3.13.5", "has": ["python3", "gcc", "g++", "cc", "make", "git", "ps", "pgrep", "pkill", "curl", "perl", "file", "strings", "unzip"], "err": ""}
+{"task": "write-compressor", "rc": 0, "os": "ubuntu 24.04", "py": "", "has": ["gcc", "cc", "ps", "pgrep", "pkill", "perl", "strings", "bc"], "err": ""}

@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Cycle 25 (2026-12-22, read-only, exploratory; written before any H-N1' A/B data): how many of the Nycode failures of
+round (i) on TB can the H-N1' reminder reach at all? The reminder fires when the turn is about to end with a final
+answer; a run cut by the agent timeout (or ended by an error or a refusal) never gets there. cycle22/gate-choice.py and
+cycle22/evidence-gate-scan.py counted those runs as reached.
+Prints, per failure class, the count and the tasks; then the reach of n >= 6 with and without the correction.
+Usage: reach.py <round (i) TB dir>"""
+
+import importlib.util
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("egs", HERE.parent / "cycle22/evidence-gate-scan.py")
+assert spec and spec.loader
+egs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(egs)
+
+
+def ended(msgs: list[dict]) -> str:
+    """how the last assistant message ended: 'answer' when it stopped by itself without a tool call"""
+    last = next((m for m in reversed(msgs) if m.get("role") == "assistant"), None)
+    if last is None:
+        return "no message"
+    calls = any(isinstance(b, dict) and b.get("type") == "toolCall" for b in last.get("content") or [])
+    return "answer" if last.get("stopReason") == "stop" and not calls else f"{last.get('stopReason')}, calls {calls}"
+
+
+def main() -> None:
+    tb = Path(sys.argv[1])
+    kinds: dict[tuple, Counter] = defaultdict(Counter)
+    reached = {"all": 0, "answer": 0}
+    fired = {"all": 0, "answer": 0}
+    for line in (tb / "arms/nycode/runs.jsonl").open():
+        r = json.loads(line)
+        t = str(r["task_id"]).split("/")[-1]
+        msgs = egs.session_events(Path(r["trial_dir"]))
+        n, how = egs.features(msgs)["n"], ended(msgs)
+        ok, err = bool(r["passed"]), str(r.get("error") or "")[:24]
+        kinds[("pass" if ok else "FAIL", how, err)][t] += 1
+        if n >= 6:
+            fired["all"] += 1
+            fired["answer"] += how == "answer"
+            if not ok:
+                reached["all"] += 1
+                reached["answer"] += how == "answer"
+    for k, v in sorted(kinds.items(), key=lambda x: (x[0][0], -sum(x[1].values()))):
+        tasks = ", ".join(f"{t} {c}" for t, c in v.most_common()) if k[0] == "FAIL" or k[1] != "answer" else "-"
+        print(f"{k[0]} | {k[1]} | {k[2] or '-'} | {sum(v.values())} | {tasks}")
+    print(f"n >= 6: runs {fired['all']} (with a final answer {fired['answer']}); failures {reached['all']} "
+          f"(with a final answer {reached['answer']})")  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

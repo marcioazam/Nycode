@@ -1,0 +1,23 @@
+Rascunho (PR de registro): entradas do `docs/MEMORY.md` com os achados de 2026-12-22. Conferir antes: linhas ≤ 120, limite
+de 100 entradas, e o que os PRs #664 a #666 já tiverem escrito.
+
+1. Acrescentar à entrada "2026-12-09 testes" (os arquivos do `coding-agent` que falham sob carga):
+
+  Causas achadas em 2026-12-22: `tool-renderer-examples.test.ts` enche um cache frio do jiti (~1.000 módulos) no primeiro
+  caso, e o teto passou de 60 para 180 s; `runtime-safety-lifecycle.test.ts` esperava a partida de um `node` de verdade
+  com o padrão de 1 s do `vi.waitFor`, e as duas esperas passaram a 10 s. Um `vi.waitFor` que inclui a partida de um
+  processo precisa de teto próprio. Para reproduzir sem carregar a máquina, atrase só o processo falso: `NODE_OPTIONS=
+  --require` de um arquivo que faz `Atomics.wait` quando `process.argv[1]` é o fixture.
+
+2. Entrada nova, bench:
+
+- 2026-12-22 bench: o `sota run` só começa uma repetição quando a última execução da anterior acaba
+  (`bench/sota/interleave.py`), então a tarefa mais longa marca o passo. Dividir o trabalho pelas vagas subestima a
+  duração (o A/B da H-N6 usou 37% das vagas; a rodada (i), 77 a 89%). Estime por repetição, sem as horas de máquina
+  suspensa. Evidência: `docs/research/2026-12-22-ciclo-27-ambiente-desperdicio-e-carga.md`.
+- 2026-12-22 bench: carga alta não tira CPU do contêiner (parede/CPU de 1,00 a 1,04 com até 86 processos prontos), mas
+  cada conta fica até ~1,7 vez mais lenta, porque os 24 processadores são 12 núcleos divididos. Prioridade não resolve.
+  Com carga ≥ 24 o acerto guardado cai 7,5 pontos (erro padrão 2,7). Evidência: a mesma nota.
+- 2026-12-22 bench: o adaptador do Pi no Harbor, usado também pelo braço Nycode, deixa os refrescos do cache
+  (`cache_warm`) fora de `cost_usd`: 0,39% do custo do Nycode e 1,12% do Pi na rodada (i). Quem comparar custos de uma
+  mudança no cache soma as entradas dos arquivos de sessão.

@@ -1,0 +1,104 @@
+made g18c46:mteb-leaderboard
+made g18c46:raman-fitting
+raman-fitting h8 #0: reward=0.0 turns=18 cost=0.1315 wall=170.6 stop=end_turn err=None
+raman-fitting ft4 #0: reward=0.0 turns=17 cost=0.1473 wall=194.0 stop=end_turn err=None
+made g18c46:polyglot-c-py
+polyglot-c-py h8 #0: reward=1.0 turns=3 cost=0.0167 wall=61.0 stop=end_turn err=None
+polyglot-c-py ft4 #0: reward=1.0 turns=3 cost=0.0239 wall=40.9 stop=end_turn err=None
+made g18c46:configure-git-webserver
+mteb-leaderboard h8 #0: reward=0.0 turns=19 cost=0.0839 wall=367.9 stop=end_turn err=None
+made g18c46:overfull-hbox
+configure-git-webserver ft4 #0: reward=0.0 turns=7 cost=0.0397 wall=196.6 stop=end_turn err=None
+configure-git-webserver h8 #0: reward=0.0 turns=7 cost=0.0388 wall=199.8 stop=end_turn err=None
+overfull-hbox ft4 #0: reward=1.0 turns=9 cost=0.0566 wall=115.8 stop=end_turn err=None
+overfull-hbox h8 #0: reward=1.0 turns=7 cost=0.0558 wall=110.7 stop=end_turn err=None
+raman-fitting ft4 #1: reward=1.0 turns=9 cost=0.0608 wall=91.4 stop=end_turn err=None
+raman-fitting h8 #1: reward=1.0 turns=7 cost=0.0349 wall=67.5 stop=end_turn err=None
+polyglot-c-py #1: under 4 GB available, not run
+polyglot-c-py #1: under 4 GB available, not run
+configure-git-webserver #1: under 4 GB available, not run
+configure-git-webserver #1: under 4 GB available, not run
+overfull-hbox #1: under 4 GB available, not run
+overfull-hbox #1: under 4 GB available, not run
+mteb-leaderboard #2: under 4 GB available, not run
+mteb-leaderboard #2: under 4 GB available, not run
+raman-fitting #2: under 4 GB available, not run
+raman-fitting #2: under 4 GB available, not run
+polyglot-c-py #2: under 4 GB available, not run
+polyglot-c-py #2: under 4 GB available, not run
+configure-git-webserver #2: under 4 GB available, not run
+configure-git-webserver #2: under 4 GB available, not run
+overfull-hbox #2: under 4 GB available, not run
+overfull-hbox #2: under 4 GB available, not run
+mteb-leaderboard #3: under 4 GB available, not run
+mteb-leaderboard #3: under 4 GB available, not run
+raman-fitting #3: under 4 GB available, not run
+raman-fitting #3: under 4 GB available, not run
+polyglot-c-py #3: under 4 GB available, not run
+polyglot-c-py #3: under 4 GB available, not run
+configure-git-webserver #3: under 4 GB available, not run
+configure-git-webserver #3: under 4 GB available, not run
+overfull-hbox #3: under 4 GB available, not run
+overfull-hbox #3: under 4 GB available, not run
+mteb-leaderboard #4: under 4 GB available, not run
+mteb-leaderboard #4: under 4 GB available, not run
+raman-fitting #4: under 4 GB available, not run
+raman-fitting #4: under 4 GB available, not run
+polyglot-c-py #4: under 4 GB available, not run
+polyglot-c-py #4: under 4 GB available, not run
+configure-git-webserver #4: under 4 GB available, not run
+configure-git-webserver #4: under 4 GB available, not run
+overfull-hbox #4: under 4 GB available, not run
+overfull-hbox #4: under 4 GB available, not run
+mteb-leaderboard #5: under 4 GB available, not run
+mteb-leaderboard #5: under 4 GB available, not run
+raman-fitting #5: under 4 GB available, not run
+raman-fitting #5: under 4 GB available, not run
+polyglot-c-py #5: under 4 GB available, not run
+polyglot-c-py #5: under 4 GB available, not run
+configure-git-webserver #5: under 4 GB available, not run
+configure-git-webserver #5: under 4 GB available, not run
+overfull-hbox #5: under 4 GB available, not run
+overfull-hbox #5: under 4 GB available, not run
+mteb-leaderboard #6: under 4 GB available, not run
+mteb-leaderboard #6: under 4 GB available, not run
+raman-fitting #6: under 4 GB available, not run
+raman-fitting #6: under 4 GB available, not run
+polyglot-c-py #6: under 4 GB available, not run
+polyglot-c-py #6: under 4 GB available, not run
+configure-git-webserver #6: under 4 GB available, not run
+configure-git-webserver #6: under 4 GB available, not run
+overfull-hbox #6: under 4 GB available, not run
+overfull-hbox #6: under 4 GB available, not run
+mteb-leaderboard #7: under 4 GB available, not run
+mteb-leaderboard #7: under 4 GB available, not run
+raman-fitting #7: under 4 GB available, not run
+raman-fitting #7: under 4 GB available, not run
+polyglot-c-py #7: under 4 GB available, not run
+polyglot-c-py #7: under 4 GB available, not run
+configure-git-webserver #7: under 4 GB available, not run
+configure-git-webserver #7: under 4 GB available, not run
+overfull-hbox #7: under 4 GB available, not run
+overfull-hbox #7: under 4 GB available, not run
+mteb-leaderboard #8: under 4 GB available, not run
+mteb-leaderboard #8: under 4 GB available, not run
+raman-fitting #8: under 4 GB available, not run
+raman-fitting #8: under 4 GB available, not run
+polyglot-c-py #8: under 4 GB available, not run
+polyglot-c-py #8: under 4 GB available, not run
+configure-git-webserver #8: under 4 GB available, not run
+configure-git-webserver #8: under 4 GB available, not run
+overfull-hbox #8: under 4 GB available, not run
+overfull-hbox #8: under 4 GB available, not run
+mteb-leaderboard #9: under 4 GB available, not run
+mteb-leaderboard #9: under 4 GB available, not run
+raman-fitting #9: under 4 GB available, not run
+raman-fitting #9: under 4 GB available, not run
+polyglot-c-py #9: under 4 GB available, not run
+polyglot-c-py #9: under 4 GB available, not run
+configure-git-webserver #9: under 4 GB available, not run
+configure-git-webserver #9: under 4 GB available, not run
+overfull-hbox #9: under 4 GB available, not run
+overfull-hbox #9: under 4 GB available, not run
+mteb-leaderboard h8 #1: reward=0.0 turns=13 cost=0.0666 wall=379.9 stop=end_turn err=None
+mteb-leaderboard ft4 #1: reward=0.0 turns=9 cost=0.0467 wall=375.5 stop=end_turn err=None

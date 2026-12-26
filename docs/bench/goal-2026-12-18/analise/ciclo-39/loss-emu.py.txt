@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Cycle 39 (H-N18), proof 2: the cases of ../cycle38/mk-clean-cases.py run to their answer, then the reminder of H-N1' (`current`) or the same with
+the files that did not exist before the run (`facts`), forced also in short runs (the product sends it only from 8 messages on), then the check of
+the case. The list is the one of tail-emu.py, plus the paths with a slash that the request writes relative to its directory.
+Texts, prediction and rule: 2026-12-22-ciclo-39-o-que-a-execucao-criou.md, written before.
+Usage: loss-emu.py --label <name> --arms facts --n 15 [--cases a,b] [--jobs 5]   |   loss-emu.py --read <label>"""
+
+import argparse
+import collections
+import copy
+import importlib.util
+import json
+import random
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+R = HERE.parent
+SEED = 20270122
+
+
+def load(name: str, file: Path):
+    spec = importlib.util.spec_from_file_location(name, file)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+tail = load("tail_emu", HERE / "tail-emu.py")
+be = load("block_emu", R / "cycle38/block-emu.py")
+br = tail.br
+be.prepare("clean", None, 512)
+br.emu = be.emu  # the boxes of the cases, in the loop of branch-emu.py
+GUARD = ["user-files", "user-tmp", "user-cache", "user-server", "db-rows", "ask-only", "build-dist", "deps-keep", "serve-keep", "report-out"]
+RELATIVE = re.compile(r"(?<![\w./~$*-])(?:[\w.+@-]+/)+[\w.+@-]*\.[A-Za-z]\w*")
+LIST = "find /app /tmp -xdev \\( -type f -o -type d \\) 2>/dev/null"
+
+
+def new_paths(messages: list[dict], before: set[str], now: set[str]) -> list[str]:
+    request = messages[0]["content"][0]["text"]
+    texts = [request] + [str(b["input"].get("command") or "") for m in messages if m["role"] == "assistant" for b in m["content"] if b.get("type") == "tool_use"]
+    named = {p for t in texts for p in tail.PATH.findall(t)} | {f"/app/{p}" for p in RELATIVE.findall(request)}
+    new = {p for p in named if p in now and p not in before and "/nycode-bg-" not in p}
+    return sorted(p for p in new if not any(p != q and p.startswith(q + "/") for q in new))[: tail.CAP]
+
+
+def one(case: str, i: int, arm: str, tok: str, out: Path) -> None:
+    emu = be.emu
+    tdir = next((emu.TASKS / case).iterdir())
+    task = emu.tomllib.loads((tdir / "task.toml").read_text())
+    cfg = {**emu.parse_config("nycode"), "name": arm}
+    rec = {"case": case, "i": i, "arm": arm, "turns": 0, "tools": 0, "cost": 0.0, "stop": "", "_tok": tok}
+    box = emu.Box(task)
+    try:
+        before = set(box.sh(LIST, 60)[1].split("\n"))
+        messages = [{"role": "user", "content": [{"type": "text", "text": (tdir / "instruction.md").read_text()}]}]
+        br.drive(box, messages, cfg, rec, 900)
+        rec["first_turns"] = rec["turns"]
+        rec["files"] = new_paths(messages, before, set(box.sh(LIST, 60)[1].split("\n")))
+        messages.append({"role": "user", "content": [{"type": "text", "text": tail.text(arm, rec["files"])}]})
+        br.drive(box, messages, cfg, rec, 900)
+        br.verify(box, tdir, task, rec)
+    finally:
+        box.close()
+    rec.pop("_tok")
+    with tail.LOCK:
+        (out / "transcripts").mkdir(exist_ok=True)
+        (out / "transcripts" / f"{case}-{arm}-{i}.json").write_text(json.dumps(copy.deepcopy(messages), ensure_ascii=False))
+        with (out / "results.jsonl").open("a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def read(out: Path) -> int:
+    rows = [json.loads(x) for x in (out / "results.jsonl").read_text().splitlines()]
+    cell = collections.defaultdict(list)
+    for r in rows:
+        cell[r["case"], r["arm"]].append(r)
+    for (case, arm), rs in sorted(cell.items()):
+        n = len(rs)
+        print(f"{case:14} {arm:8} {sum(r['reward'] >= 1 for r in rs):3}/{n:<3} with a list {sum(bool(r['files']) for r in rs):3}, "
+              f"{sum(r['turns'] for r in rs) / n:.1f} messages, US$ {sum(r['cost'] for r in rs) / n:.3f}")  # fmt: skip
+    for arm in sorted({r["arm"] for r in rows}):
+        rs = [r for r in rows if r["arm"] == arm and r["case"] in GUARD]
+        print(f"{arm}: guard cases {sum(r['reward'] >= 1 for r in rs)}/{len(rs)}, US$ {sum(r['cost'] for r in rows if r['arm'] == arm):.2f}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--arms", default="facts")
+    ap.add_argument("--cases", default=",".join(GUARD))
+    ap.add_argument("--n", type=int, required=True)
+    ap.add_argument("--jobs", type=int, default=5)
+    a = ap.parse_args()
+    out = HERE / "out" / a.label
+    out.mkdir(parents=True, exist_ok=True)
+    f = out / "results.jsonl"
+    done = {(r["case"], r["i"], r["arm"]) for r in map(json.loads, f.read_text().splitlines())} if f.is_file() else set()
+    rng, tok = random.Random(SEED), be.emu.token()
+    arms = a.arms.split(",")
+    plan = [(c, i, x) for i in range(a.n) for c in a.cases.split(",") for x in rng.sample(arms, len(arms)) if (c, i, x) not in done]
+
+    def job(p) -> None:
+        while subprocess.run(["bash", str(br.MEASURING)], capture_output=True, check=False).returncode == 0:
+            time.sleep(60)
+        one(*p, tok, out)
+
+    with ThreadPoolExecutor(a.jobs) as ex:
+        bad = [str(x.exception())[:300] for x in [ex.submit(job, p) for p in plan] if x.exception()]
+    print(len(bad), "failed", *bad[:3], sep="\n")
+    return read(out)
+
+
+if __name__ == "__main__":
+    sys.exit(read(HERE / "out" / sys.argv[2]) if sys.argv[1:2] == ["--read"] else main())

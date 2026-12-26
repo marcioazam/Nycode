@@ -1,0 +1,28 @@
+"""Tool calls refused for invalid arguments, per arm, round (i) TB + internals where sessions exist. Numbers only. usage: invalid-args.py <round TB dir>"""
+import json, re, sys
+from collections import Counter
+from pathlib import Path
+ROUND = Path(sys.argv[1])
+PAT = re.compile(r"InputValidationError|Validation failed for tool|invalid arguments|does not match the (?:tool )?schema|must have required property|Invalid (?:tool )?(?:input|parameters)|missing required", re.I)
+for arm in ("nycode", "cc-vanilla", "pi-vanilla"):
+    calls = bad = nulls = 0; ex = Counter(); extra = Counter()
+    for line in (ROUND / "arms" / arm / "runs.jsonl").open():
+        agent = Path(json.loads(line)["trial_dir"]) / "agent"
+        files = [f for f in sorted(agent.glob("sessions/projects/*/*.jsonl"))] if arm == "cc-vanilla" else sorted(agent.glob("**/sessions/**/*.jsonl"))
+        for f in files:
+            for x in f.read_text(encoding="utf-8").split("\n"):
+                if not x.strip(): continue
+                e = json.loads(x); m = e.get("message") or {}; c = m.get("content"); c = c if isinstance(c, list) else []
+                for b in c:
+                    if not isinstance(b, dict): continue
+                    if b.get("type") in ("toolCall", "tool_use"):
+                        calls += 1; a = b.get("arguments") or b.get("input") or {}
+                        extra[tuple(sorted(a))] += 1; nulls += sum(v is None for v in a.values())
+                    err = b.get("type") == "tool_result" and b.get("is_error")
+                    if err:
+                        t = b.get("content"); t = t if isinstance(t, str) else " ".join(z.get("text", "") for z in t or [] if isinstance(z, dict))
+                        if PAT.search(t[:300]): bad += 1; ex[t[:90]] += 1
+                if m.get("role") == "toolResult" and m.get("isError"):
+                    t = " ".join(z.get("text", "") for z in c if isinstance(z, dict))
+                    if PAT.search(t[:300]): bad += 1; ex[t[:90]] += 1
+    print(arm, "calls", calls, "invalid", bad, "null arguments", nulls, "| shapes", extra.most_common(4), "|", [k for k, _ in ex.most_common(3)])

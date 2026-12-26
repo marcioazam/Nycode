@@ -1,0 +1,9 @@
+b8b10d2d76dd512dbc726f7c77771e88dc52ccafb2cb70b74c6a50a23647b4ee  ./RETIDOS.txt
+c658f1fc746552af382962ab72e0bef1ade21d85c527d2e6b46be36ada42354b  ./atif-calls.py.txt
+525c6596c1fb103f2f2fa4bc2e837c285d2768d713cb18505d2e10325b5bf265  ./atif-heredoc.py.txt
+de059dc98bab6013180812bb9be4da048cc1885ee6d455f6ae5a3355c6188bf7  ./atif-step.py.txt
+0bebf107bbcab082b8b0fbe7ef365296c201aafa53d673a2f18d945c092563df  ./crash-fails.out.txt
+d58382344c7a906c6559b9ab8b6591afdbde08bbc6edd7cf920f61a406f72c34  ./crash-fails.py.txt
+6f31ea33462daaf10a5ef85e18659792c95442b39b282062a0d532986d685e30  ./pipe-habits.out.txt
+f9e67cacac1138377fd3987df64bf6af72d8be5567d64c4e0f67fdb0fd05ac60  ./pipe-habits.py.txt
+d8a036a0b4b86b4c8a4b4e9911780d9805cf9b3cdf975f732b1c7f1f99c24b43  ./torch-pipeline-order.out.txt

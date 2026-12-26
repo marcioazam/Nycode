@@ -1,0 +1,7 @@
+read da28fc4f3f4dee3c8b863a783780c6941540233766a6920a65b7068dac6c033f /home/marcio/.local/state/bench/g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl
+read 23f0b11208d619ff5f79b8d3a62c7ef251e13da17798a8cb7c7f0d6ca83f22bb /home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead/arms/nycode-typed-result-off/runs.jsonl
+read ab59259c173cf5991ca3d77b6b9c748cb46b6d3e48198e6faceafa5c17b1f10d /home/marcio/.local/state/bench/g18-ab-hn19-ca2f9178fead/arms/nycode/runs.jsonl
+H-N19: 3 TB tasks, 60 + 60 runs; extra outside them: none; own: chess-best-move, constraints-scheduling, torch-tensor-parallelism
+{"name": "H-N19", "pr": 671, "delta_acc_tb": 0.011111, "cost_per_run_ratio": 1.00518, "internal": {}, "internal_cost_ratio": 1.0}
+TB cost: extrapolated 1.005, IC90 [1.004; 1.006], extra 0.000 last calls; registered (no extra outside) 1.005
+internal suites: not measured, 1.0 assumed

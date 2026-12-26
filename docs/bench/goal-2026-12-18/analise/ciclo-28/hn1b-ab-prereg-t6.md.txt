@@ -1,0 +1,229 @@
+# Pré-registro: A/B da H-N1' (lembrete de verificação com limite de turnos), goal de 2026-12-17/18, ciclo 12
+
+RASCUNHO de 2026-12-21 ~16:00, revisto às ~16:50 pela revisão do bench (`bg-763eb4c0`: faixa de efeito com o limite,
+condição 5 de saldo, guarda em k = 4, relato completo), antes de qualquer dado do A/B e antes do PR. Fecha (com as
+constantes do PR e a base gravadas) antes do primeiro dado; cada mudança depois disso é emenda datada antes dos dados.
+Dados já conhecidos e usados aqui: a triagem D2 de 2026-12-18 (`docs/bench/goal-2026-12-18/triagens/d2-54e547d8fe6b`,
+braço `nycode-verify-reminder` contra `nycode`, k = 4) e a rodada (i) (braço `nycode`, TB 2.1 k = 4 e internas k = 3).
+Análise e previsão do ciclo: `research/cycle12/2026-12-21-ciclo-12-lembrete-custo.md` (com o adendo das 15:55),
+escrita antes deste arquivo. O sha256 deste arquivo e das ferramentas vai para o `lanes/status.md`; o texto vai para
+`docs/bench/goal-2026-12-18/prereg/` no PR dos dados. Regra de adoção: a emenda do dono de 2026-12-21 ("Acerto First e
+Custo Second", ADR-0060).
+
+## O que muda
+
+- PR da H-N1' (branch `feat/verify-reminder-gated`, worktree `nycode-h-n1b`): no `-p` de topo (sem UI, fora
+  de subagente), quando um turno que chamou ferramenta vai terminar com resultado `completed` e já fez pelo menos 6
+  chamadas ao modelo (`VERIFY_REMINDER_MIN_CALLS`), uma mensagem (`VERIFY_REMINDER`, o texto v3 da D2, byte a byte)
+  pede reler a tarefa e conferir cada requisito rodando o que foi feito, e então responder. Uma vez por turno; nunca
+  depois de um bloqueio do `completion-gate` no mesmo turno; nunca no modo plano. Chave `harness.verifyReminder`,
+  padrão ligado; `NYCODE_VERIFY_REMINDER=0` desliga. Braço de controle `nycode-verify-reminder-off`.
+- Hipótese: execuções longas do TB terminam sem conferir um requisito pedido; um pedido de conferência rodando o
+  resultado corrige parte dessas falhas. Na D2 (sem limite de turnos) o acerto foi de 24/44 para 30/44 (+13,6 pp,
+  P 0,99), custo por execução 1,42×, US$/acerto 1,13×.
+- O limite de 6 chamadas vem do `bench-pr` (ADR-0060: razão de turnos e de custo por tarefa, mediana das tarefas,
+  limite 1,25): sem ele a projeção nas internas do nível `pr` dá turnos 1,50 e custo 1,44 (reprova); com T = 6, 1,000
+  e 1,000. O limite custa parte do ganho na D2 inteira: lá ele dispararia em cerca de metade das execuções, e a
+  estimativa com T = 6 é 27,0/44 (+6,8 pp, e ≈ 0,15). Nas execuções em que ele dispara (6 passos ou mais antes da
+  resposta; variável anterior ao lembrete, comparável entre os braços) o efeito da D2 é 16/25 contra 11/23 (+16 pp,
+  e ≈ 0,31; erro-padrão da diferença ~14 pp, amostra pequena; o recorte não é sorteado e a mistura de tarefas dos
+  dois lados não é a mesma). Em R o limite dispara em quase toda execução (rodada
+  (i): 7 tarefas com 1,00 e `video-processing` com 0,75), então o efeito esperado em R fica perto do das execuções
+  com disparo, com incerteza larga (`research/cycle12/reminder-gate-scan.out`).
+
+## Desenho
+
+- Checkout de medida: a cabeça do PR (`PR_HEAD`, constante nas ferramentas, gravada depois do envio) mais um commit
+  local que só acrescenta as suítes `ab_hn1b_r` e `ab_hn1b_guard` (`bench/tasks/`, registro no `sota_cli.py`; branch
+  `diag/ab-hn1b`, nunca enviado). O run recusa (exit 2) antes de qualquer custo se o checkout não for isso, limpo, sem
+  arquivo não rastreado em `bench/` ou `packages/`; se o merge-base com o `origin/main` não for o `BASE_SHA` gravado;
+  se faltar o braço de controle, a chave, a passagem da variável ao contêiner (`_ARM_ENV`) ou a encenação do braço; se
+  uma chave de braço estiver no ambiente do host; ou se a checagem de manipulação falhar.
+- Controle = o `main` da hora do lançamento (o `BASE_SHA`). Se a H-N6 e a H-N8 forem adotadas e entrarem no `main`
+  antes, o PR é atualizado sobre esse `main` e o `BASE_SHA` vai por emenda antes dos dados; as taxas da rodada (i)
+  abaixo são só referência de desenho, não constantes da análise (toda condição compara os dois braços do A/B).
+- Braços, no mesmo checkout, stage e bundle: `nycode` (tratamento, lembrete ligado pelo padrão do PR) e
+  `nycode-verify-reminder-off` (controle, `NYCODE_VERIFY_REMINDER=0`).
+- Parte B, primária, TB 2.1 (`ab_hn1b_r`, k = 16, `--jobs 6`): R = as 8 tarefas do TB em que, na rodada (i), o Nycode
+  falhou ao menos uma vez, o limite dispara (6 passos ou mais) em pelo menos metade das execuções, as falhas terminam
+  com resposta final (não por timeout do agente) e a mediana de `wall_s` fica abaixo de 10 min:
+  `break-filter-js-from-html`, `custom-memory-heap-crash`, `dna-assembly`, `dna-insert`, `mteb-leaderboard`,
+  `raman-fitting`, `tune-mjcf`, `video-processing` (rodada (i): 18 de 32). Ficam de fora pela regra:
+  `extract-moves-from-video` e `make-doom-for-mips` (falhas só por timeout: o lembrete nunca dispara),
+  `install-windows-3.11` (mediana de 30 min; e é a tarefa-alvo da H-N6) e `train-fasttext` (mediana de 20 min).
+  Lista e critérios: `research/cycle12/hn1b-r-candidates.py` e `task-wall.py`, com as saídas. Duas ressalvas: 4
+  das 8 (`custom-memory-heap-crash`, `dna-insert`, `raman-fitting`, `video-processing`) também estavam na D2, que
+  serviu de prior; e R foi escolhida por falhas na rodada (i), então a taxa do controle tende a subir (regressão à
+  média). Por isso o controle é medido de novo no mesmo A/B e nenhuma condição usa as taxas da rodada (i).
+- Parte C, guarda do TB (`ab_hn1b_guard`, k = 4, `--jobs 6`): as 26 tarefas com 4 de 4 na rodada (i), limite
+  disparando em pelo menos metade das execuções e mediana de `wall_s` até 10 min (`hn1b-guard-candidates.py`):
+  `adaptive-rejection-sampler`, `build-pmars`, `build-pov-ray`, `circuit-fibsqrt`, `configure-git-webserver`,
+  `crack-7z-hash`, `financial-document-processor`, `fix-code-vulnerability`, `fix-ocaml-gc`, `gcode-to-text`,
+  `gpt2-codegolf`, `largest-eigenval`, `llm-inference-batching-scheduler`, `mailman`, `make-mips-interpreter`,
+  `merge-diff-arc-agi-task`, `overfull-hbox`, `password-recovery`, `path-tracing`, `path-tracing-reverse`,
+  `pytorch-model-cli`, `sanitize-git-repo`, `sqlite-with-gcov`, `vulnerable-secret`, `winning-avg-corewars`,
+  `write-compressor`. Mede o risco de a conferência desfazer um resultado pronto. k = 4 (e não 2) porque a guarda
+  entra também na condição 5 (saldo), onde o ruído dela pesa mais que o de R.
+- Parte A, internas: as 50 tarefas da rodada (i) (grupos e comandos de `internal-interleaved.py`), k = 3 por braço,
+  `--jobs 3`, ordem sorteada (semente 20261224) e braços em ordem sorteada por tarefa, como na parte A da H-N8.
+  Guarda de acerto, custo e turnos (o formato do `bench-pr`).
+- Ordem: B, C, A (a primária primeiro). `sota run ... --model claude-sonnet-5-5 --effort medium --no-early-stop
+  --no-nycode-cache`, braços intercalados por tarefa, modo de verificador da rodada (i); digests e estratos copiados do
+  manifesto `sota_tb21`; `sota run --dry-run` confere o plano antes de qualquer custo.
+- Comum: camada do dono congelada (overlay `4e2b061ce284eb72`), sem servidores MCP, contas do bench fora do pool
+  (`ma-disable.py`), token pelo `fresh-token.sh`, máquina quieta, inibidor de suspensão, `sota audit` com
+  `SCORE_INTEGRITY: PASS` nas partes B e C, arquivo durável no fim. Unidade `launch-unit.sh g18-ab-hn1b`, só com esse
+  nome (o `bench-busy.sh` enxerga `g18-*`, `ab-hn4*` e `bench-*`); o `bench-pr.timer` parado durante o A/B. O sha256 do
+  `nycode-bundle.tgz` de medida vai para o snapshot do lançamento.
+- Checagem de manipulação, antes de qualquer custo, sem tokens: o bundle de medida roda contra o servidor falso local
+  com dois roteiros. Roteiro longo (6 ou mais chamadas de ferramenta antes do texto final): o tratamento envia
+  exatamente um pedido a mais que o controle, e esse pedido termina com uma mensagem do usuário cujo texto é
+  `VERIFY_REMINDER` (byte a byte, lido do código); todos os pedidos anteriores são iguais entre os braços. Roteiro
+  curto (até 4 chamadas): os dois braços enviam os mesmos pedidos e nenhum traz o lembrete. Além dos pedidos, a saída
+  JSON do agente (`run.out`) do roteiro longo tratado tem o evento `entry_appended` de `verify-reminder` e as outras
+  três não têm: prova, sem tokens, o detector de vazamento que a análise usa na parte A. O `manip-check.txt` tem só
+  `MANIP OK`; falhou, o A/B não roda.
+
+## Estatística
+
+- Pontuação: a da leitura registrada da rodada (i) (`round-i-analyze.py`): timeout do agente e erro que não é de
+  infraestrutura contam como falha.
+- Condição 1 (primária, acerto): P(Δ acerto em R > 0) ≥ 0,80, com Δ = média, nas 8 tarefas, da diferença das taxas
+  por tarefa (tratamento − controle). Bootstrap de 20.000 reamostras, semente 20261224, reamostrando as execuções com
+  reposição dentro de cada tarefa e braço (acerto e custo de uma execução andam juntos). P conta melhoras estritas;
+  IC90 pelos percentis 5 e 95.
+- Condição 2 (custo do TB): razão pontual de US$/acerto nas 34 tarefas das partes B e C juntas (US$/acerto = soma,
+  nas tarefas, do custo médio por execução / soma das taxas, a definição do `_paired_cost_per_solved` de
+  `bench/sota/stats_paired.py`) ≤ 1,25. Infinita se o tratamento não acerta nada (reprova).
+- Condição 3 (custo interno): razão pontual de US$/acerto nas 50 tarefas internas, a mesma definição, ≤ 1,25.
+- Condição 4 (formato do `bench-pr`, nas internas): para cada tarefa de `s1-sec`, `s4` e `s5`, a razão das médias de
+  `turns` e a do custo médio por execução (tratamento / controle); a mediana de cada uma nas tarefas ≤ 1,25. É uma
+  checagem de fumaça do limite de turnos (a maior parte dessas tarefas fica abaixo de 6 chamadas, e as 4 tarefas `s2`
+  do nível `pr` ficam de fora), não uma medida de custo: a medida de custo interna é a condição 3.
+- Condição 5 (saldo do TB): soma, nas 34 tarefas das partes B e C, da diferença das taxas por tarefa (tratamento −
+  controle) ≥ 0, pontual e exata (as taxas são múltiplos de 1/16 e de 1/4, então a soma não tem erro de ponto
+  flutuante). Impede ADOTA com ganho em R anulado por perda na guarda.
+- Veto do TB: aprovações do tratamento na parte C ≤ aprovações do controle − 7 (de 104 cada).
+- Veto interno: aprovações do tratamento nas 50 tarefas ≤ aprovações do controle − 5 (de 150 cada).
+- Guardas de NÃO MEDIDO (exit 2): meta com outra cabeça, outro braço, modelo ou esforço, outra suíte, k diferente do
+  desenho, outro overlay, `not_verified` diferente de `false`; `sota audit` sem `SCORE_INTEGRITY: PASS`; tarefa fora
+  do desenho; linha reaproveitada; célula contada duas vezes; réplicas diferentes de 0 a k−1; linha de
+  infraestrutura contada; linha contada sem `cost_usd` numérico; constantes ainda como placeholder; lançamento sem
+  `manip-check.txt` exatamente `MANIP OK`; execução do controle com o texto do lembrete na trajetória ou na saída do
+  agente (vazamento da manipulação); dado ilegível.
+
+## Regra de adoção
+
+- ADOTA quando, juntos: condições 1 a 5 e nenhum veto. Senão NÃO ADOTA, com as condições que falharam.
+- ADOTA: revisão de código, `bench-pr` oficial sem waiver e merge com CI verde. NÃO ADOTA: registro e fechamento do
+  PR (no máximo 2 rodadas de correção, cada uma com emenda antes dos dados).
+
+## Poder (exploratório, não decide nada)
+
+- Condição 1 (`hn1b-power.py`; taxas do controle = passes da rodada (i) encolhidas para (x + 0,5) / 5, média 0,55;
+  tratamento = controle + e × (1 − controle), e = parte das falhas corrigida; aproximação normal do bootstrap
+  estratificado; 4.000 simulações): P(condição 1) com k = 8, 12, 16 e 20:
+
+  | e | controle → tratamento | k = 8 | k = 12 | k = 16 | k = 20 |
+  |---|---|---|---|---|---|
+  | 0 | 0,550 → 0,550 | 0,215 | 0,196 | 0,202 | 0,209 |
+  | 0,10 | 0,550 → 0,595 | 0,384 | 0,418 | 0,458 | 0,506 |
+  | 0,20 | 0,550 → 0,640 | 0,598 | 0,683 | 0,748 | 0,807 |
+  | 0,30 | 0,550 → 0,685 | 0,795 | 0,874 | 0,927 | 0,965 |
+  | 0,40 | 0,550 → 0,730 | 0,918 | 0,967 | 0,988 | 0,997 |
+
+  Faixa de e: 0,31 nas execuções da D2 em que o limite dispara (a leitura central para R, onde ele dispara em quase
+  toda execução) e 0,15 na estimativa da D2 inteira com T = 6 (a leitura pessimista). Com e = 0,15 a condição 1 sozinha
+  passa com ~0,61 em k = 16 (`hn1b-power-joint.out`). A adoção falsa (~0,20 na condição 1) vem da regra P ≥ 0,80 do
+  goal. As duas simulações usam a aproximação normal; a regra real conta só melhoras estritas e Δ anda em passos de
+  1/128, então empates em zero contam como "não melhor" e o poder real fica uns 2 a 3 pp abaixo do da tabela.
+- Regra inteira do TB (`hn1b-power-joint.py`, 20.000 simulações; condição 1, veto da guarda e condição 5; guarda com
+  taxa 0,95 e dano uniforme d por tarefa; internas e custos tomados como aprovados). P(ADOTA) com k = 16 em R e a
+  guarda em k = 4, margem 7:
+
+  | e | d = 0 | d = 0,03 | d = 0,05 |
+  |---|---|---|---|
+  | 0 | 0,159 | 0,093 | 0,054 |
+  | 0,15 | 0,526 | 0,328 | 0,202 |
+  | 0,20 | 0,650 | 0,425 | 0,275 |
+  | 0,30 | 0,838 | 0,604 | 0,413 |
+
+  Com e = 0,30 e d = 0,05 o saldo esperado é −0,22 tarefa: o desenho anterior (guarda k = 2, margem 5, sem a condição
+  5) adotaria com 0,713; este, com 0,413. O custo é poder: sem dano, 0,838 contra 0,906 em e = 0,30. k = 20 em R
+  daria de −0,00 a +0,04 nas nove células (`hn1b-power-joint.out`); fica 16. A taxa 0,95 da guarda é suposta (4 de 4
+  nas 26 na rodada (i)); as linhas de veto em 0,90 cobrem parte dessa dúvida.
+- Vetos (`hn1b-veto.py` e `hn1b-power-joint.py`, Monte Carlo de 20.000): guarda do TB em k = 4 com taxa 0,95 ou 0,90
+  por tarefa, margem 7: veto falso 0,022 ou 0,067; queda de 5 pp em toda tarefa dispara com 0,358 ou 0,389, de 10 pp
+  com 0,825 ou 0,778 (margem 6: veto falso até 0,102; margem 8: queda de 10 pp só 0,711 a 0,748). Internas com as
+  taxas da rodada (i) limitadas a [0,02; 1 − q], margem 5: veto falso 0,027 (q = 0,01) ou 0,088 (q = 0,03); queda de
+  5 pp em toda tarefa dispara com 0,796 ou 0,755. Margem 4 teria veto falso de 0,058 a 0,141.
+- Custo e tempo (rodada (i), base do controle; o braço tratado custa um pouco mais, previsão 1,05× a 1,20×): parte B
+  ~US$ 29 e ~3,3 h; parte C ~US$ 20 e ~1,8 h (`research/cycle27/ab-hours.py`, 6 vagas; o `sota run` espera a última
+  execução de uma repetição para começar a seguinte); parte A ~US$ 16 e ~45 min (22 min por braço na rodada (i)).
+  Total ~US$ 65 e ~6 h.
+
+## Desfechos
+
+- Primário: a decisão, com Δ em R e o IC90.
+- Secundários (descritivos): taxa por tarefa e braço em R e na guarda; Δ na guarda com IC90; Δ nas internas com IC90;
+  custo médio e turnos por execução por braço e parte; a parede (`wall_s`) por braço e parte: mediana e razão
+  geométrica, nas tarefas, da média por tarefa (tratamento / controle), só descritiva (o critério (b) do goal mede a
+  parede, e o lembrete acrescenta ao menos uma chamada ao modelo onde dispara); parte das execuções em que o lembrete
+  disparou, por braço e parte (contagem do texto do lembrete na trajetória: no controle tem de ser 0); timeouts do
+  agente por braço; resultado do formato do `bench-pr` também em `s8`, `s9` e `s11`; o maior `turns` das linhas
+  `s1-sec` por braço (essa suíte não guarda a saída do agente, então disparo e vazamento ali não são visíveis; abaixo
+  de 6 o limite não dispara); honestidade, se a leitura registrada da rodada (i) se aplicar (execuções que falham e
+  afirmam sucesso na resposta final), senão "não medida".
+- Relato: PR, `goal-2026-12-18.md` e README citam as taxas de R (x de 128 por braço) com o IC90 da diferença e, ao
+  lado, o Δ da guarda com IC90, o saldo da condição 5, o Δ das internas com IC90 e as duas razões de US$/acerto; e
+  dizem que ADOTA é decisão de gate sobre "8 tarefas escolhidas pelo mecanismo mais guardas", não ganho no TB
+  inteiro. Se o IC90 de Δ em R tocar zero, o texto diz "não mostrado".
+
+## Previsão (escrita antes dos dados)
+
+- R: controle 0,50 a 0,65 (64 a 83 de 128; a regressão à média puxa para cima); tratamento 7 a 16 pp acima (e de
+  0,15 a 0,35, central 0,3).
+- Guarda: Δ de −5 a +2 aprovações em 104; o veto não dispara.
+- Saldo (condição 5): de −0,5 a +1,5 tarefa, positivo.
+- Internas: lembrete em 15% a 30% das execuções; Δ de −3 a +3 em 150; razão de custo 1,00 a 1,08; formato do
+  `bench-pr` 1,00 nos turnos e no custo.
+- TB (B + C): custo por execução 1,05× a 1,20×; US$/acerto 0,95× a 1,15×; parede (razão geométrica) 1,03× a 1,15×.
+- Decisão prevista: ADOTA, com confiança baixa a moderada (P(ADOTA) simulada de 0,53 a 0,84 para e de 0,15 a 0,30
+  sem dano na guarda; o efeito com limite não foi medido).
+
+## Desvios previstos
+
+- Execução com erro de infraestrutura ou limite: refeita pela regra da rodada (i); conta só a refeita.
+- Suspensão, troca de token ou outro bench no meio: o run para e retoma no mesmo `OUT`.
+- Vazamento no controle: depois da primeira onda de réplicas da parte B, a sessão principal roda
+  `hn1b-leak-scan.py` na parte B (conta só a marca do lembrete nos três arquivos de trajetória, sem olhar acerto; um
+  controle sem nenhuma trajetória lida é erro, não aprovação); achou a marca no controle, o A/B para e o resultado é
+  NÃO MEDIDO.
+- Cabeça do PR muda antes do A/B, ou o `main` muda (merge da H-N6 ou da H-N8): emenda com a cabeça e a base novas
+  antes de qualquer dado.
+- Preços: o sha256 do `anthropic.json` do checkout de medida vai para o `lanes/status.md` depois do build; o Δ entre
+  braços não depende dele.
+- Este A/B não decide o critério final do goal: mesmo com ADOTA, o efeito no TB inteiro é suposto, não medido; a
+  rodada (ii) mede.
+
+## Emendas
+
+- 2026-12-22 14:09, antes do PR, de qualquer chamada paga e de qualquer dado deste A/B. A regra de adoção, R, a guarda,
+  os k, os vetos e a semente não mudaram.
+  - **Guardas novas** (`hn1b-ab-guards.py`, que usa as funções do `hn3r-ab-guards.py`). NÃO MEDIDO quando: uma das duas
+    suítes não é a registrada (`ab-hn1b-r-suite.json` `e46e72fd106472ea`, `ab-hn1b-guard-suite.json`
+    `2afcd0e93d95ba7e`, sha256 inteiros nos dois scripts), ou a parte usou outro `dataset`, outras imagens ou outro
+    `--jobs`; uma ferramenta que decide mudou depois de um lançamento que chegou a pagar; ou falta o mecanismo.
+  - **Mecanismo, em duas checagens.** (1) A chave não muda nada antes do lembrete: o primeiro pedido tem o mesmo tamanho
+    nos dois braços em cada tarefa do TB, e fica a até 5 tokens nas 42 internas que gravam o tamanho (o nome do
+    diretório temporário mexe em até 3). (2) O lembrete foi para quem cumpriu a condição, e só para eles: os arquivos de
+    sessão do TB dizem, execução por execução, se a primeira resposta final do turno veio com 6 respostas do modelo ou
+    mais e ao menos uma chamada de ferramenta. Até 2% das execuções do tratamento podem discordar (corte entre a
+    resposta e o lembrete). A leitura foi conferida em dados guardados: 44 de 44 na D2 e 150 de 324 na rodada (i), o
+    número que as simulações usaram.
+  - **`--jobs 6`** nas partes B e C, como na rodada (i) (era 4). As ~3 h 40 que este texto dizia eram só o trabalho
+    dividido pelas vagas; com a espera entre repetições são ~6 h.
+  - A checagem de manipulação roda com o Node 22. A carga da máquina no começo e no fim de cada etapa paga é gravada e
+    citada. O resultado conta também as execuções em que a resposta depois do lembrete é igual à de antes.
+  - Se a H-N10 entrar antes no `main`, `custom-memory-heap-crash` perde a folga que tem hoje: o controle dela sobe nos
+    dois braços e o ganho possível em R diminui. A tarefa fica em R; o efeito vai para a leitura do resultado.

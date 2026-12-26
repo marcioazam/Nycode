@@ -1,0 +1,35 @@
+/* Cycle 24, CPU experiment: two OpenMP shapes, no num_threads. "wide" is one long parallel loop (the brute force the model
+ * writes in feal-linear); "fine" is many short parallel regions (a barrier each, where idle threads spin), cut at 8 s because
+ * a spinning team can take whole quota periods per region: compare the milliseconds per region, not the total. */
+#include <omp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint64_t mix(uint64_t x) {
+  x ^= x >> 33;
+  x *= 0xff51afd7ed558ccdULL;
+  x ^= x >> 33;
+  x *= 0xc4ceb9fe1a85ec53ULL;
+  return x ^ (x >> 33);
+}
+
+int main(int argc, char **argv) {
+  int fine = argc > 1 && strcmp(argv[1], "fine") == 0;
+  long regions = fine ? 2000 : 1, each = fine ? 40000 : 800000000L, r;
+  uint64_t sum = 0;
+  int team = 0;
+  double t0 = omp_get_wtime();
+  for (r = 0; r < regions && omp_get_wtime() - t0 < 8; r++) {
+#pragma omp parallel for reduction(+ : sum)
+    for (long i = 0; i < each; i++) {
+      if (i == 0) team = omp_get_num_threads();
+      sum += mix((uint64_t)(i + r));
+    }
+  }
+  double t = omp_get_wtime() - t0;
+  printf("%s team %d, %ld regions, %.2f s, %.3f ms each (sum %llu)\n", fine ? "fine" : "wide", team, r, t, t * 1e3 / r,
+         (unsigned long long)sum);
+  return 0;
+}

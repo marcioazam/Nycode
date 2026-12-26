@@ -1,0 +1,13 @@
+arm nycode: 324 runs, US$ 28.01
+  saved                  pauses  23  refreshes  39  cost US$ 0.0420  rewrite avoided US$ 0.4874
+  wasted 270-300 s       pauses   4  refreshes   4  cost US$ 0.0041  rewrite avoided US$ 0.0000
+  wasted at the end      pauses   3  refreshes   8  cost US$ 0.0098  rewrite avoided US$ 0.0000
+  over 1 h (suspension)  pauses   1  refreshes  13  cost US$ 0.0239  rewrite avoided US$ 0.0000
+  net without the suspension: US$ 0.4315 = 1.54% of the cost, US$ 0.1079 per pass over the 81 tasks
+    train-fasttext                     US$ +0.1629
+    rstan-to-pystan                    US$ +0.1019
+    extract-moves-from-video           US$ +0.0878
+    schemelike-metacircular-eval       US$ +0.0386
+    feal-linear-cryptanalysis          US$ +0.0273
+    compile-compcert                   US$ +0.0150
+    fix-ocaml-gc                       US$ -0.0019
