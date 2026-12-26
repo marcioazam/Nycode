@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { waitFor } from "./cli.ts";
 import { createSandbox, SAFE_PATH, sweepStaleSandboxes } from "./sandbox.ts";
+import { startTui } from "./tmux.ts";
 
 /** Running and not a zombie: a zombie can no longer write. */
 function running(pid: number): boolean {
@@ -67,6 +68,19 @@ test("a new root names its owner, the worker that created it", () => {
 	try {
 		expect(readFileSync(join(box.root, "owner"), "utf8")).toBe(String(process.pid));
 	} finally {
+		box.cleanup();
+	}
+});
+
+// A tmux server that is ending still answers on its socket, and a new session there fails ("server exited unexpectedly").
+test("each TUI of a sandbox has a tmux server of its own", () => {
+	const box = createSandbox();
+	const first = startTui(box);
+	try {
+		startTui(box).close();
+		expect(first.exitStatus()).toBeUndefined();
+	} finally {
+		first.close();
 		box.cleanup();
 	}
 });
