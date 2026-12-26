@@ -36,11 +36,28 @@ export interface DecideModelFallbackParams {
 
 const ANTHROPIC_REFUSAL_SOURCE_PATTERN = /opus|mythos|fable/i;
 const ANTHROPIC_SONNET_PATTERN = /^claude-sonnet-/i;
-// Anthropic's documented Sonnet 5.5 fallback (same price): its cyber and frontier_llm refusals rerun on Sonnet 5;
-// bio has none (https://platform.claude.com/docs/en/build-with-claude/fallback-credit, Sonnet 5.5 migration guide).
-const SONNET_55_PATTERN = /^claude-sonnet-5-5(?:-\d{8})?$/;
-const SONNET_55_FALLBACK_ID = "claude-sonnet-5";
-const SONNET_55_FALLBACK_CATEGORIES: ReadonlySet<string> = new Set(["cyber", "frontier_llm"]);
+// Anthropic's documented fallback for a refusal of these Sonnet models, by category; a category without one stands
+// (https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/fallback-models).
+const SONNET_REFUSAL_FALLBACKS: ReadonlyArray<{ source: RegExp; targets: ReadonlyMap<string, string> }> = [
+	{
+		source: /^claude-sonnet-5-5(?:-\d{8})?$/,
+		targets: new Map([
+			["cyber", "claude-sonnet-5"],
+			["frontier_llm", "claude-sonnet-5"],
+		]),
+	},
+	{
+		source: /^claude-sonnet-5-6(?:-\d{8})?$/,
+		targets: new Map([
+			["cyber", "claude-sonnet-5"],
+			["frontier_llm", "claude-sonnet-5"],
+			["bio", "claude-sonnet-5-5"],
+			["cryptanalysis", "claude-sonnet-5-5"],
+		]),
+	},
+];
+// Declines more biology and cryptography requests than Sonnet 5.5, so it is a poor second try for a refused request.
+const NO_REFUSAL_TARGET_PATTERN = /^claude-sonnet-5-6(?:-|$)/i;
 const OVERLOAD_529_PATTERN = /(?<![a-z0-9])529(?![a-z0-9])/i;
 
 function isSameModel(a: Model<Api>, b: Model<Api>): boolean {
@@ -152,8 +169,8 @@ export function resolveFallbackPattern(
 }
 
 /**
- * Default refusal fallback for Anthropic: Opus/Mythos/Fable -> latest allowed `claude-sonnet-*`;
- * Sonnet 5.5 -> `claude-sonnet-5` for a cyber or frontier_llm refusal.
+ * Default refusal fallback for Anthropic: Opus/Mythos/Fable -> latest allowed `claude-sonnet-*` other than Sonnet 5.6;
+ * Sonnet 5.5 and 5.6 -> the older Sonnet that Anthropic names for the category (`SONNET_REFUSAL_FALLBACKS`).
  */
 export function resolveDefaultRefusalFallback(
 	currentModel: Model<Api>,
@@ -163,12 +180,13 @@ export function resolveDefaultRefusalFallback(
 	refusalCategory?: string | null,
 ): Model<Api> | undefined {
 	if (currentModel.provider !== "anthropic") return undefined;
-	if (SONNET_55_PATTERN.test(currentModel.id)) {
-		if (!refusalCategory || !SONNET_55_FALLBACK_CATEGORIES.has(refusalCategory)) return undefined;
+	const documented = SONNET_REFUSAL_FALLBACKS.find(({ source }) => source.test(currentModel.id));
+	if (documented) {
+		const targetId = documented.targets.get(refusalCategory ?? "");
 		return availableModels.find(
 			(model) =>
 				model.provider === "anthropic" &&
-				model.id === SONNET_55_FALLBACK_ID &&
+				model.id === targetId &&
 				isAllowedCandidate(model, currentModel, lock, contextTokens),
 		);
 	}
@@ -178,6 +196,7 @@ export function resolveDefaultRefusalFallback(
 			(model) =>
 				model.provider === "anthropic" &&
 				ANTHROPIC_SONNET_PATTERN.test(model.id) &&
+				!NO_REFUSAL_TARGET_PATTERN.test(model.id) &&
 				isAllowedCandidate(model, currentModel, lock, contextTokens),
 		)
 		.sort(compareAnthropicVersionDesc);
