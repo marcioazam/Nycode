@@ -75,6 +75,7 @@
 
 ### Fixed
 
+- `run`, `monitor` and `bash` with `run_in_background` run their command again on Windows with Git Bash, MSYS2 or Cygwin. The command was passed as an argument and not in `NYCODE_BASH_COMMAND`, so each one ended at once with exit code 127, or ran the value of that variable when Nycode had inherited one
 - On Linux, `bash`, `run`, `monitor` and `/goal --verify` commands start with an `oom_score_adj` up to 500 above the one of Nycode (1000 at most), so when memory runs out the kernel prefers to end the command. Before, a parallel build in a container with a memory limit could end Nycode. Memory that stays after the command, such as files in `/dev/shm`, can still end Nycode
 - The note about a pipeline command killed by a crash signal no longer blocks Nycode for seconds on a very long line that repeats `trap` or `set`, no longer ends a `set -e` command whose stderr is closed, and leaves a command with a lowercase `trap ... debug` alone
 - The notice of a `bash` command left in the background says how to stop it with everything it started (`To stop it: kill <pids>`): the pid it gave is a subshell's, and killing that one left the program running

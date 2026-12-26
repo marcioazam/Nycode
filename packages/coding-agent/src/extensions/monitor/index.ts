@@ -17,8 +17,8 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
-import { spawnAsOomCandidate, wrapSpawnWithMemoryLimit } from "../../process/cgroup-memory.ts";
-import { getShellConfig, getShellEnv } from "../../process/shell.ts";
+import { spawnAsOomCandidate } from "../../process/cgroup-memory.ts";
+import { getShellConfig, getShellEnv, spawnShellCommand } from "../../process/shell.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { neutralizeInstructionDelimiters } from "../_shared/util/sanitize-output.ts";
 import { type RunRecord, sharedRegistry } from "../run/registry.ts";
@@ -71,7 +71,6 @@ export default function monitor(nycode: ExtensionAPI): void {
 	async function start(description: string, command: string, limitMs: number, cwd: string): Promise<RunRecord> {
 		const settingsShellPath = nycode.getSettings().shellPath;
 		const shellConfig = getShellConfig(settingsShellPath ?? readGlobalSettings().shellPath);
-		const commandFromStdin = shellConfig.commandTransport === "stdin";
 		const sandbox = getActiveSandboxRuntime();
 		const prepared = sandbox?.getStatus().enabled
 			? await sandbox.prepareCommandSpawn(command, cwd, getShellEnv())
@@ -115,40 +114,25 @@ export default function monitor(nycode: ExtensionAPI): void {
 		);
 		deadline.unref?.();
 
-		const useSandboxSpawn = prepared?.sandboxed === true;
-		const spawnCwd = useSandboxSpawn ? prepared.cwd : cwd;
-		const spawnEnv = prepared ? prepared.env : getShellEnv();
-		const useStdin = !useSandboxSpawn && commandFromStdin;
-		const baseFile = useSandboxSpawn ? prepared.file : shellConfig.shell;
-		const baseArgs = useSandboxSpawn
-			? prepared.args
-			: commandFromStdin
-				? shellConfig.args
-				: [...shellConfig.args, command];
-		const wrapped = useSandboxSpawn
-			? { command: baseFile, args: baseArgs }
-			: wrapSpawnWithMemoryLimit(baseFile, baseArgs, spawnEnv, { commandText: command });
 		let child: ChildProcess;
 		try {
-			child = spawnAsOomCandidate(() =>
-				spawn(wrapped.command, wrapped.args, {
-					cwd: spawnCwd,
-					detached: process.platform !== "win32",
-					env: spawnEnv,
-					stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
-					windowsHide: true,
-				}),
-			);
+			child = prepared?.sandboxed
+				? spawnAsOomCandidate(() =>
+						spawn(prepared.file, prepared.args, {
+							cwd: prepared.cwd,
+							detached: process.platform !== "win32",
+							env: prepared.env,
+							stdio: ["ignore", "pipe", "pipe"],
+							windowsHide: true,
+						}),
+					)
+				: spawnShellCommand(shellConfig, command, { cwd, env: prepared?.env ?? getShellEnv(), output: "pipe" });
 		} catch (error) {
 			// spawn throws synchronously on invalid arguments: release the slot, the log and the timer set up above.
 			clearTimeout(deadline);
 			log.destroy();
 			reg.finish(rec, { exitCode: 127 });
 			throw error;
-		}
-		if (useStdin) {
-			child.stdin?.on("error", () => {});
-			child.stdin?.end(`${command}\n`);
 		}
 		if (child.pid !== undefined) {
 			rec.pid = child.pid;
