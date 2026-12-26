@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { SyntaxKind } from "typescript/unstable/ast";
+import { SyntaxKind } from "typescript/ast";
 import {
 	isCallExpression,
 	isExportDeclaration,
@@ -9,8 +9,10 @@ import {
 	isLiteralTypeNode,
 	isNoSubstitutionTemplateLiteral,
 	isStringLiteral,
-} from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/sync";
+} from "typescript/ast/is";
+import { serverFS } from "typescript/fs";
+import { API } from "typescript/sync";
+import { readOnlyOsFs } from "../dependencies/typescript-fs.mjs";
 
 const ignoredDirectories = new Set([".git", "coverage", "dist", "import", "node_modules"]);
 const files = [];
@@ -57,13 +59,14 @@ const config = JSON.stringify({
 const api = new API({
 	cwd: process.cwd(),
 	fs: {
-		fileExists: (fileName) => (resolve(fileName) === configPath ? true : undefined),
-		readFile: (fileName) => (resolve(fileName) === configPath ? config : undefined),
+		...readOnlyOsFs,
+		fileExists: (fileName) => (resolve(fileName) === configPath ? true : serverFS.useOS),
+		readFile: (fileName) => (resolve(fileName) === configPath ? config : serverFS.useOS),
 	},
 });
 
 try {
-	const program = api.updateSnapshot({ openProjects: [configPath] }).getProject(configPath).program;
+	const program = api.createSnapshot({ openProjects: [configPath] }).getConfiguredProject(configPath).program;
 	for (const file of files.sort()) {
 		const sourceFile = program.getSourceFile(resolve(file));
 
