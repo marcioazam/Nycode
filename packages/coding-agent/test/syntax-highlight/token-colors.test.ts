@@ -28,9 +28,10 @@ const EXPECTED: Record<string, string[]> = {
 		"«text|        »«syntaxKeyword|return»«text| »«syntaxType|len»«text|(s) + »«syntaxNumber|2.5»«text| »«syntaxKeyword|if»«text| »«syntaxNumber|None»«text| »«syntaxKeyword|else»«text| »«syntaxNumber|True»",
 	],
 	bash: [
-		"«text|npm install --save-dev typescript»",
-		'«text|FOO=1 make -j4 | grep »«syntaxString|"ok"»«text| »«syntaxComment|# c»',
-		'«syntaxKeyword|if»«text| [ -f »«syntaxString|"»«syntaxVariable|$HOME»«syntaxString|/x"»«text| ]; »«syntaxKeyword|then»«text| »«syntaxType|echo»«text| $(»«syntaxType|date»«text|); »«syntaxKeyword|fi»',
+		// highlight.js 11.13 gives a command's options a color (scope `attr`).
+		"«text|npm install »«syntaxVariable|--save-dev»«text| typescript»",
+		'«text|FOO=1 make »«syntaxVariable|-j4»«text| | grep »«syntaxString|"ok"»«text| »«syntaxComment|# c»',
+		'«syntaxKeyword|if»«text| [ »«syntaxVariable|-f»«text| »«syntaxString|"»«syntaxVariable|$HOME»«syntaxString|/x"»«text| ]; »«syntaxKeyword|then»«text| »«syntaxType|echo»«text| $(»«syntaxType|date»«text|); »«syntaxKeyword|fi»',
 		// biome-ignore lint/suspicious/noTemplateCurlyInString: the sample is source code that contains a template placeholder
 		"«syntaxKeyword|for»«text| i »«syntaxKeyword|in»«text| 1 2; »«syntaxKeyword|do»«text| »«syntaxType|echo»«text| »«syntaxVariable|${i}»«text|; »«syntaxKeyword|done»",
 	],
