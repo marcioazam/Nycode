@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { constants } from "node:fs";
 import { access as fsAccess } from "node:fs/promises";
 import { constants as osConstants } from "node:os";
@@ -13,15 +13,14 @@ import {
 } from "../../../extensions/_shared/seams/background-shell.ts";
 import { traceparentEnv } from "../../../extensions/_shared/trace/trace-seams.ts";
 import { writeOutputFile } from "../../../fs/output-files.ts";
-import { spawnAsOomCandidate, wrapSpawnWithMemoryLimit } from "../../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../../process/child-process.ts";
 import { withPipeCrashNote } from "../../../process/pipe-crash.ts";
 import {
 	getShellConfig,
 	getShellEnv,
 	killProcessTreeGraceful,
-	SHELL_COMMAND_ENV_VAR,
 	type ShellConfig,
+	spawnShellCommand,
 	trackDetachedChildPid,
 	untrackDetachedChildPid,
 } from "../../../process/shell.ts";
@@ -196,26 +195,13 @@ export function createLocalShellOperations(
 			}
 			const shellConfig = wrapShellConfigWithOsSandbox(baseShellConfig, cwd, resolveSandbox?.());
 
-			const transport = shellConfig.commandTransport ?? "argv";
-			const commandFromStdin = transport === "stdin";
 			const noted = withPipeCrashNote(baseShellConfig.shell, command, env ?? getShellEnv());
-			const spawnEnv = transport === "env" ? { ...noted.env, [SHELL_COMMAND_ENV_VAR]: command } : noted.env;
-			const rawArgs = transport === "argv" ? [...shellConfig.args, noted.command] : shellConfig.args;
-			const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, spawnEnv, { commandText: command });
-			const child = spawnAsOomCandidate(() =>
-				// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command by contract; the permission gate and hooks judge it before execute
-				spawn(wrapped.command, wrapped.args, {
-					cwd,
-					detached: process.platform !== "win32",
-					env: spawnEnv,
-					stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
-					windowsHide: true,
-				}),
-			);
-			if (commandFromStdin) {
-				child.stdin?.on("error", () => {}); // a broken pipe when the child exits before it reads stdin
-				child.stdin?.end(command);
-			}
+			const child = spawnShellCommand(shellConfig, noted.command, {
+				cwd,
+				env: noted.env,
+				output: "pipe",
+				limitText: command,
+			});
 			if (child.pid) trackDetachedChildPid(child.pid);
 			const startedAt = performance.now();
 			let shellExitedAfterMs: number | undefined;
