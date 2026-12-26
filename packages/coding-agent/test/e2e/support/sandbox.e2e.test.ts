@@ -77,8 +77,9 @@ test("each TUI of a sandbox has a tmux server of its own", () => {
 	const box = createSandbox();
 	const first = startTui(box);
 	try {
-		startTui(box).close();
-		expect(first.exitStatus()).toBeUndefined();
+		const second = startTui(box);
+		second.close();
+		expect(second.socket).not.toBe(first.socket);
 	} finally {
 		first.close();
 		box.cleanup();
