@@ -71,6 +71,17 @@ function emphasisWindowLength(src: string, maskedSrc: string): number {
 	return Math.min(src.length, end - offset + (high ? 2 : 1));
 }
 
+/**
+ * The part of `maskedSrc` that goes with `length` characters of the source at `offset`. It ends where they end, because
+ * marked finds the opener by the distance to the end, and starts two characters before the delimiter run that the opener
+ * is in: nothing further back decides whether a run opens emphasis, and a copy of all of it per opener is quadratic.
+ */
+function emphasisWindow(maskedSrc: string, offset: number, length: number): string {
+	let start = offset;
+	while (start > 0 && maskedSrc[start - 1] === maskedSrc[offset]) start--;
+	return maskedSrc.slice(Math.max(0, start - 4), offset + length);
+}
+
 const markdownParser = new Marked();
 markdownParser.setOptions({
 	tokenizer: new MarkdownTokenizer(),
@@ -85,10 +96,11 @@ markdownParser.use({
 						// would run at every position of a long line with few delimiters and make it quadratic.
 						if (src[0] !== "*" && src[0] !== "_") return cjkEmStrong.call(this, src, maskedSrc, prevChar);
 						const length = emphasisWindowLength(src, maskedSrc);
-						if (length >= src.length) return cjkEmStrong.call(this, src, maskedSrc, prevChar);
-						// Clip both strings at the same end so the offset of `src` inside `maskedSrc` stays the same.
-						const clippedMasked = maskedSrc.slice(0, maskedSrc.length - src.length + length);
-						return cjkEmStrong.call(this, src.slice(0, length), clippedMasked, prevChar);
+						const opener = src.slice(0, length);
+						const masked = emphasisWindow(maskedSrc, maskedSrc.length - src.length, length);
+						// `false` leaves the opener to marked, which would read the whole source again: it gets the window too.
+						const token = cjkEmStrong.call(this, opener, masked, prevChar);
+						return token === false ? Tokenizer.prototype.emStrong.call(this, opener, masked, prevChar) : token;
 					},
 				},
 			}
