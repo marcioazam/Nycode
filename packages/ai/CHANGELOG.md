@@ -20,6 +20,7 @@
 - `isLoopbackHostname` (`@nycode/ai/utils/host`), shared by the Radius and Kimi transport checks
 - `isSecureRadiusUrl` and `assertSecureRadiusGateway` (`@nycode/ai/providers/radius-config`)
 - `jitterDelayMs` (`@nycode/ai/utils/retry`), and an optional `random` parameter on `retryAssistantCall` (soteiros close-out 2026-12-11)
+- Added Claude Opus 5.6 (`claude-opus-5-6`) and Claude Sonnet 5.6 (`claude-sonnet-5-6`) to the `anthropic` provider, with effort levels `low` to `max`, per-message effort changes, and system prompt and tool changes mid-conversation, as on Claude 5.5. Sonnet 5.6 is defined in the catalog until models.dev lists it
 
 ### Changed
 
@@ -53,6 +54,8 @@
 - OpenAI Codex and the GitHub Copilot login fall back to their own backoff on a negative, empty or unreadable `Retry-After`. Before, a negative value made both retry at once, Codex did the same on an empty `retry-after-ms`, and Copilot gave up on an unreadable value. Copilot also honors `retry-after-ms`
 - Anthropic: a thrown non-`Error` value (a BigInt or a cyclic object, for example from `onPayload`) ends the stream with an error message instead of leaving it open. Values that serialize keep their JSON in the message
 - A telemetry adapter that throws, rejects or never calls the span callback no longer breaks or alters the model stream, and the token and cost counters still record. The adapter failure is dropped without a log
+- Fixed Claude Opus 5.6 and Sonnet 5.6 rejecting a whole request when a `strict: "prefer"` tool's schema has a keyword outside JSON Schema, such as OpenAPI's `nullable`: the Anthropic and Bedrock adapters send such tools non-strict and try again, as for Claude's strict tool limits
+- Fixed the `schema_enforcement_failed` stop reason of Claude 5.6 and later failing with "Unhandled stop reason": it is a retryable error, and the session's `strict: "prefer"` tools are sent non-strict from the next request on
 
 ### Removed
 

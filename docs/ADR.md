@@ -769,6 +769,11 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: mesmo preço de entrada e saída; leitura de cache custa 0,2 em vez de 0,1 por Mtok e a troca perde o
   cache do modelo principal. `NYCODE_MODEL_LOCK`, `fallback.onRefusal: "off"` e `NYCODE_REFUSAL_FALLBACK=0` continuam
   valendo. Rollback: reverter o commit.
+- Emenda (2026-12-26, Sonnet 5.6): a recusa do `claude-sonnet-5-6` segue a tabela que a Anthropic documenta para ele
+  (Refusals and fallback, Fallback models): `cyber` e `frontier_llm` no Sonnet 5, `bio` e `cryptanalysis` no
+  Sonnet 5.5, e as demais ficam recusadas. A recusa de Opus, Mythos e Fable continua no Sonnet mais novo, mas não no
+  5.6: ele recusa mais pedidos de biologia e criptografia que o 5.5 (What's new in Claude Sonnet 5.6), e a troca é uma
+  só por turno. Sem essa exceção, pôr o 5.6 no catálogo mudaria o destino da recusa do Opus sem ninguém pedir.
 
 ## ADR-0045: aviso de fim de run marca a saída como dado e mira a conversa que iniciou o run (2026-12-09, proposta)
 
