@@ -94,6 +94,12 @@ posixDescribe("pipe crash note through the local bash operations", () => {
 		expect(output).not.toContain(NOTE);
 	});
 
+	it("goes on under errexit when the note cannot be written", async () => {
+		const { exitCode, output } = await run(`set -e; exec 2>&-; ${CRASH} | cat; echo after`);
+		expect(exitCode).toBe(0);
+		expect(lines(output)).toEqual(["out", "after"]);
+	});
+
 	it("leaves a crash in the last command to Bash", async () => {
 		const { exitCode, output } = await run(`true | ${CRASH}`);
 		expect(exitCode).toBe(137);
@@ -148,6 +154,9 @@ describe("withPipeCrashNote", () => {
 		["/bin/bash", "set -v; a | b"],
 		["/bin/bash", "set -o verbose; a | b"],
 		["/bin/bash", "trap 'x' DEBUG; a | b"],
+		["/bin/bash", "trap 'x' debug; a | b"],
+		["/bin/bash", "echo set; trap 'y' EXIT; trap 'x' DEBUG; a | b"],
+		["/bin/bash", "set -e; b | c; set -x"],
 		["/bin/bash", "a && b"],
 	])("returns %s with %s unchanged", (shell, command) => {
 		const result = withPipeCrashNote(shell, command, env);
@@ -173,6 +182,16 @@ describe("withPipeCrashNote", () => {
 		expect(result.env.PATH).toBe("/bin");
 		expect(result.env.NYCODE_BASH_PRELUDE).toContain("__nycode_pipe");
 		expect(env.NYCODE_BASH_PRELUDE).toBeUndefined();
+	});
+});
+
+describe("withPipeCrashNote on a long line", () => {
+	// 50,000 repetitions took 5 to 12 s when every `trap ` and `set ` scanned to the end of the line.
+	it.each([["trap "], ["set -a "], ["set "], ["-a"]])("is linear in the repetitions of %j", (word) => {
+		const start = performance.now();
+		const { command } = withPipeCrashNote("/bin/bash", `set ${word.repeat(50_000)}\na | b`, {});
+		expect(command).toContain("NYCODE_BASH_PRELUDE");
+		expect(performance.now() - start).toBeLessThan(2_000);
 	});
 });
 

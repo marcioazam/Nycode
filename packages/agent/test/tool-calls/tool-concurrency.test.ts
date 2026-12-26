@@ -112,6 +112,93 @@ describe("parallel batch barriers", () => {
 		expect(results[0]?.isError).toBe(true);
 		expect(results[1]?.isError).toBe(false);
 	});
+
+	it("starts a reader after the end of an earlier shared call", async () => {
+		const log: string[] = [];
+		await runBatch(
+			[loggingTool("bash", "shared", log), loggingTool("read", "reader", log)],
+			[
+				["bash", "slow-a"],
+				["read", "b"],
+			],
+		);
+		expect(log).toEqual(["start:slow-a", "end:slow-a", "start:b", "end:b"]);
+	});
+
+	it("runs readers together", async () => {
+		const log: string[] = [];
+		await runBatch(
+			[loggingTool("read", "reader", log), loggingTool("grep", "reader", log)],
+			[
+				["read", "slow-a"],
+				["grep", "b"],
+			],
+		);
+		expect(log.slice(0, 2)).toEqual(["start:slow-a", "start:b"]);
+	});
+
+	it("keeps two shared calls together", async () => {
+		const log: string[] = [];
+		await runBatch(
+			[loggingTool("bash", "shared", log), loggingTool("web", "shared", log)],
+			[
+				["bash", "slow-a"],
+				["web", "b"],
+			],
+		);
+		expect(log.slice(0, 2)).toEqual(["start:slow-a", "start:b"]);
+	});
+
+	it("starts a shared call after the end of an earlier reader", async () => {
+		const log: string[] = [];
+		await runBatch(
+			[loggingTool("read", "reader", log), loggingTool("bash", "shared", log)],
+			[
+				["read", "slow-a"],
+				["bash", "b"],
+			],
+		);
+		expect(log).toEqual(["start:slow-a", "end:slow-a", "start:b", "end:b"]);
+	});
+
+	it("overlaps the readers between two shared calls and holds the last call until both end", async () => {
+		const log: string[] = [];
+		await runBatch(
+			[loggingTool("bash", "shared", log), loggingTool("read", "reader", log)],
+			[
+				["bash", "first"],
+				["read", "slow-a"],
+				["read", "b"],
+				["bash", "last"],
+			],
+		);
+		expect(log.indexOf("start:slow-a")).toBeGreaterThan(log.indexOf("end:first"));
+		expect(log.indexOf("start:b")).toBeLessThan(log.indexOf("end:slow-a"));
+		expect(log.indexOf("start:last")).toBeGreaterThan(log.indexOf("end:slow-a"));
+		expect(log.indexOf("start:last")).toBeGreaterThan(log.indexOf("end:b"));
+	});
+
+	it("runs a reader after a shared call that failed", async () => {
+		const log: string[] = [];
+		const failing: AgentTool<typeof schema> = {
+			...loggingTool("bash", "shared", log),
+			async execute(_id, params) {
+				log.push(`start:${params.value}`);
+				await sleep(20);
+				log.push(`end:${params.value}`);
+				throw new Error("boom");
+			},
+		};
+		const results = await runBatch(
+			[failing, loggingTool("read", "reader", log)],
+			[
+				["bash", "x"],
+				["read", "c"],
+			],
+		);
+		expect(results.map((r) => r.isError)).toEqual([true, false]);
+		expect(log).toEqual(["start:x", "end:x", "start:c", "end:c"]);
+	});
 });
 
 describe("tool not found", () => {

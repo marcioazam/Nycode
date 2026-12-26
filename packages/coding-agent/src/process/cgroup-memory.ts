@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 
 export const MIN_CGROUP_MEMORY_BYTES = 64 * 1024 * 1024; // 64 MiB
 
@@ -163,4 +164,35 @@ export function wrapSpawnWithMemoryLimit(
 		wrapped: true,
 		limitBytes,
 	};
+}
+
+/**
+ * Starts a command as what the kernel ends first when memory runs out on Linux. By size alone that is often the agent:
+ * a parallel build is many processes smaller than it. `start` is one synchronous spawn. The agent raises its own score
+ * around it and the child inherits it at birth; a write after the spawn would miss what the child has already forked
+ * (bwrap does so at once). Neither step needs privilege. 500 of 1000 keeps a larger program of the user a worse
+ * candidate than a small command. Memory that outlives the command (files in /dev/shm) can still end the agent.
+ * The score is of the whole process: call it from the main thread only.
+ */
+export function spawnAsOomCandidate<T>(start: () => T): T {
+	const file = "/proc/self/oom_score_adj";
+	let own: string | undefined;
+	if (process.platform === "linux") {
+		try {
+			const score = readFileSync(file, "utf8").trim();
+			writeFileSync(file, String(Math.min(1000, Number(score) + 500)));
+			own = score;
+		} catch {
+			// /proc is missing or read-only: the command keeps the agent's score.
+		}
+	}
+	try {
+		return start();
+	} finally {
+		try {
+			if (own !== undefined) writeFileSync(file, own);
+		} catch {
+			// The command already runs: an error here would lose its handle. The agent keeps the raised score.
+		}
+	}
 }

@@ -5,6 +5,11 @@
 ### Breaking Changes
 
 - Removed 3 values and 7 types from the public entry points that no code, example or doc in the repository imported through them; the list per entry point is in `docs/audits/zero-legado-2026-12-08/d6-exports.tsv`
+
+### Added
+
+- `AgentTool.concurrency` accepts `"reader"`: readers overlap each other, but a reader waits for every earlier call of the batch that is not a reader, and a later call that is not a reader waits for the readers. `"shared"` and `"exclusive"` behave as before.
+
 ### Fixed
 
 - `agentLoop()` and `agentLoopContinue()` streams now end with an error (or aborted) assistant message, `turn_end` and `agent_end` when a hook or the stream function throws, instead of never ending and leaving an unhandled rejection.

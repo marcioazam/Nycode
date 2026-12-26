@@ -70,6 +70,11 @@
  *    on in the background (./processes/long-run.ts). Case: 26 of 42 stored runs of make-doom-for-mips ended still waiting for a
  *    program that never ends.
  *
+ * 20. harness.headless.runClock (NYCODE_HEADLESS_RUN_CLOCK=0 turns it off), on by default: in the top-level headless run a
+ *    `bash` call that asked for a long timeout gives the turn back at the 20th minute of the run, or after 10 minutes of its
+ *    own when that is later, and a reminder says how long the run has taken (./processes/run-clock.ts). Case: 6 of 12 stored
+ *    runs of schemelike-metacircular-eval had the right answer in place and hit the time limit during one more check of it.
+ *
  * 14. harness.headless.regressionTest (NYCODE_HEADLESS_REGRESSION_TEST=0 turns it off), on by default: a top-level
  *    headless run (the scope of item 10, no subagent) in a project where a test file is seen adds one line to the
  *    working contract, after the floor text and after the safety lines of item 10, once: when the task asks for a fix of
@@ -92,7 +97,8 @@ import { firstUserText } from "../_shared/util/first-user-text.ts";
 import { missingToolNotice } from "./missing-tool.ts";
 import { dropEmptySystemBlocks, parityPrompt, REGRESSION_TEST_RULE, safetyLines } from "./parity.ts";
 import { registerLeftRunning } from "./processes/left-running.ts";
-import { holdSeconds } from "./processes/long-run.ts";
+import { longRunHold } from "./processes/long-run.ts";
+import { clockHold, clockReminder } from "./processes/run-clock.ts";
 import {
 	HEADLESS_DATE,
 	HEADLESS_PROMPT,
@@ -275,21 +281,39 @@ function headlessPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } 
 
 export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	// chaves harness.headless.* (env > settings.json global > padrão); lidas no carregamento
-	const { lean, trim, tools, floor, parity, verify, missingTool, leftRunning, longRun, regressionTest } =
+	const { lean, trim, tools, floor, parity, verify, missingTool, leftRunning, longRun, runClock, regressionTest } =
 		SettingsManager.create(process.cwd(), getAgentDir(), {
 			projectTrusted: false,
 		}).getNycodeSettings().harness.headless;
-	// item 18. The slot is of the process: every load sets it, so a session with the item off does not inherit it
-	holdTurn.set((command, hasUI) =>
+	// item 20: the run starts at the prompt of the user; `held` is a call that gave the turn back and has no reminder yet
+	let startedAt = performance.now();
+	let held = false;
+	const elapsed = () => (performance.now() - startedAt) / 1000;
+	// items 18 and 20. The slot is of the process: every load sets it, so a session with them off does not inherit it
+	holdTurn.set((command, hasUI, timeout) =>
 		lean &&
-		longRun &&
 		isTopLevelHeadless(hasUI, process.env.NYCODE_SUBAGENT_DEPTH) &&
 		process.env.NYCODE_SUBAGENT !== "1" &&
 		process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS !== "1"
-			? holdSeconds(command)
+			? ((longRun ? longRunHold(command) : undefined) ??
+				(runClock ? clockHold(command, timeout, elapsed(), () => (held = true)) : undefined))
 			: undefined,
 	);
 	if (!lean) return;
+	if (runClock) {
+		nycode.on("before_agent_start", (event) => {
+			if (event.messageType !== "user") return;
+			startedAt = performance.now();
+			held = false;
+		});
+		nycode.on("turn_end", (event, ctx) => {
+			const due = held; // one reminder for all the calls of the message
+			held = false;
+			if (!due || event.outcome !== "completed" || ctx.signal?.aborted) return;
+			const content = clockReminder(elapsed());
+			nycode.sendMessage({ customType: "headless-run-clock", content, display: false }, { deliverAs: "steer" });
+		});
+	}
 	if (leftRunning) {
 		registerLeftRunning(
 			nycode,

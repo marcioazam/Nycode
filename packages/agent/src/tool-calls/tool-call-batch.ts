@@ -251,10 +251,10 @@ async function runParallelSpan(
 }
 
 /**
- * Run the deferred calls of a parallel batch, at most `limit` at a time, in batch order. Shared runs overlap;
- * an exclusive run waits for every earlier run and holds back every later one. After the first failure no new
- * run starts, and the error is rethrown only once the in-flight runs settle: the caller recovers the batch and
- * moves on, so no tool may still be running behind it.
+ * Run the deferred calls of a parallel batch, at most `limit` at a time, in batch order. Runs of one kind
+ * (shared or reader) overlap; a change of kind waits for every earlier run, and an exclusive run also holds back
+ * every later one. After the first failure no new run starts, and the error is rethrown only once the in-flight
+ * runs settle: the caller recovers the batch and moves on, so no tool may still be running behind it.
  */
 async function scheduleParallelToolRuns(
 	entries: ParallelToolCallEntry[],
@@ -277,19 +277,16 @@ async function scheduleParallelToolRuns(
 		inFlight.add(task);
 	};
 
+	let previous: ToolConcurrency | undefined;
 	for (const [index, entry] of entries.entries()) {
 		if (failure) break;
 		if (entry.kind === "done") {
 			results[index] = entry.outcome;
 			continue;
 		}
-		if (entry.concurrency === "exclusive") {
-			await Promise.all(inFlight);
-			if (failure) break;
-			start(index, entry.run);
-			await Promise.all(inFlight);
-			continue;
-		}
+		// a change of kind is a barrier: a reader must see what earlier calls wrote, a later call must not change what it reads
+		if (entry.concurrency === "exclusive" || entry.concurrency !== previous) await Promise.all(inFlight);
+		previous = entry.concurrency;
 		while (inFlight.size >= limit) await Promise.race(inFlight);
 		if (failure) break;
 		start(index, entry.run);

@@ -1026,7 +1026,18 @@
       "switch": "harness.headless.savings",
       "pr": 666,
       "mechanism": "no lost turns: programs that are missing at start, order of reads, cache refresh during long tools",
-      "state": "waits for the final round (cost-only, cycle 48)"
+      "ab": {
+        "prereg": "prereg/hn11-ab-prereg.md",
+        "sha256_16": "4ac522dabcbff0df",
+        "data": "goal-2026-12-18/ab-hn11/",
+        "analysis_sha256_16": "b6ca480403f6533e",
+        "verdict": "ADOTA",
+        "spend_usd_arms": 15.5203,
+        "archive": "~/bench-archive/g18-ab-hn11-7924a32c97d6-20261224T220449.tar.zst",
+        "archive_sha256": "014d89a4963c14d1e7a22cf247b60e1ef4b611f20f666f5e41a6385529470abe",
+        "scope": "gate decision on cost: 7 tasks with an expected cut and a sure pass, 6 guard tasks; hybrid aggregate uses constant round-(i) tasks",
+        "deviation": "none in the data; the change passed its rule (cost) and was held after the data were read: 136 vs 139 of 140 passes, while the goal asks for 5 points of accuracy; only the order of the reads, which both arms had, lands"
+      }
     },
     {
       "id": "H-N12",
@@ -1226,6 +1237,25 @@
       "pr": null,
       "mechanism": "a line that names the accounts of the request that do not exist on the machine",
       "state": "closed in the emulator"
+    },
+    {
+      "id": "H-N31",
+      "cycle": 52,
+      "switch": "harness.headless.runClock",
+      "pr": 676,
+      "mechanism": "at the 20th minute of a headless run a long bash call gives the turn back, with the time that the run has taken",
+      "ab": {
+        "prereg": "prereg/hn29-ab-prereg.md",
+        "sha256_16": "1548dd7898b89e95",
+        "data": "goal-2026-12-18/ab-hn29/",
+        "analysis_sha256_16": "5bb857f6058c7769",
+        "verdict": "ADOTA",
+        "spend_usd_arms": 12.2828,
+        "archive": "~/bench-archive/g18-ab-hn29-6650c941c8bb-20261224T172716.tar.zst",
+        "archive_sha256": "72d30c9374e3f4877e373c5900d331ddedc6da628ec38c30464bbb8baf5e1a95",
+        "scope": "gate decision on 1 of 81 TB tasks chosen after seeing its data (6 of its 12 stored runs had the right file in place and hit the time limit); one guard task; the reminder showed in 5 of the 12 treated runs, so part of the difference is luck; hybrid aggregate uses 80 constant round-(i) tasks",
+        "deviation": "none in the data; measured the first form of the change, rewritten after code review; its tools are named hn29"
+      }
     }
   ],
   "prs": [
@@ -1343,7 +1373,7 @@
       "pr": 662,
       "title": "feat(coding-agent): headless prompt sentences in a constants-only module",
       "kind": "hypothesis H-N8 (cycle 8, harness.headless.verify)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "462458d7540de4aa578c4b63e65269a5f20de099"
     },
     {
@@ -1358,70 +1388,70 @@
       "pr": 664,
       "title": "feat(coding-agent): tell shell commands the container CPU limit",
       "kind": "hypothesis H-N9 (cycle 24, NYCODE_SHELL_CPU_LIMIT)",
-      "status": "open (ADOTA; held by the rule of cycle 22 on stacked cost, 2026-12-24: out of the integration)",
+      "status": "open (ADOTA; lands in the second integration, cycle 52)",
       "head": "c8155b8819d0decca17f6d11d4fa149f57ff0af8"
     },
     {
       "pr": 665,
       "title": "feat(coding-agent): report a crash hidden by a pipe in bash output",
       "kind": "hypothesis H-N10 (cycle 26, tools.bash.pipeCrashNote)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "4506c4539353032ee1fe078469c5ec03dfbed13b"
     },
     {
       "pr": 666,
       "title": "feat(coding-agent): fewer lost turns and cache rewrites in headless runs",
       "kind": "hypothesis H-N11 (cycle 27, harness.headless.savings)",
-      "status": "open (cost-only; waits for the final round, cycle 48)",
+      "status": "open (ADOTA by its rule, held for the accuracy it may cost; only the order of the reads lands, as a fix, in the second integration)",
       "head": "f4a7d2cfbb1fe3b71cf2ce21650dd218ac47a9c2"
     },
     {
       "pr": 667,
       "title": "feat(coding-agent): bash notes a Python call refused for a missing argument",
       "kind": "hypothesis H-N13 (cycle 31, tools.bash.argumentNote)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "300fc2298d879d460bf4f53db35b686ea70f8996"
     },
     {
       "pr": 668,
       "title": "feat(coding-agent): headless verification reminder on long turns",
       "kind": "compound H-N1' with H-N16 and H-N18 (cycles 12, 36, 39)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "2658fb5239ca6b0ff51e0a77805407747434071a"
     },
     {
       "pr": 669,
       "title": "feat(coding-agent): a reminder when a process is left with a relative path",
       "kind": "hypothesis H-N15 (cycle 34, harness.headless.leftRunning)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "7797ad7129f9e96288266790df5bfc703168602d"
     },
     {
       "pr": 670,
       "title": "feat(coding-agent): headless regression-test rule on by default",
       "kind": "hypothesis H-N3r (cycle 17, harness.headless.regressionTest)",
-      "status": "open (ADOTA; lands in the pull request of the integration; gated by project test files there, cycle 45)",
+      "status": "closed (landed in #675)",
       "head": "f82f80870be07a5d8ad55503fa83a426e1a1ad86"
     },
     {
       "pr": 671,
       "title": "feat(coding-agent): a headless run that typed its result is asked once to check it with a program",
       "kind": "hypothesis H-N19 (cycle 41, harness.typedResultCheck, on top of #668)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "d5861d03df6a5d701c4225bf6cfff967fe962835"
     },
     {
       "pr": 672,
       "title": "feat(coding-agent): without tests in play the headless check copies each rule of the request",
       "kind": "hypothesis H-N25 (cycle 45, on top of #662)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "ed5fdf4f8082da734bbafe3958208235ef76559f"
     },
     {
       "pr": 673,
       "title": "feat(coding-agent): a request that fixes a past date sends the headless run back to it",
       "kind": "hypothesis H-N28 (cycle 46, on top of #672)",
-      "status": "open (ADOTA; lands in the pull request of the integration)",
+      "status": "closed (landed in #675)",
       "head": "c3c7373989359b5b29c69c7cb79734345c3975ed"
     },
     {
@@ -1431,6 +1461,21 @@
       "status": "merged",
       "merge_commit": "0f32fa8a9c7cad21a781effc49777d4da818f514",
       "merged_at": "2026-12-23T22:41:40-03:00"
+    },
+    {
+      "pr": 675,
+      "title": "feat(coding-agent): the headless changes that the A/Bs of goal 2026-12-18 adopted",
+      "kind": "first integration: nine adopted hypotheses",
+      "status": "merged",
+      "merge_commit": "8ca3fb57700c5b2b30a1d29d432cd6575be6dfba",
+      "merged_at": "2026-12-24T16:38:22-03:00"
+    },
+    {
+      "pr": 676,
+      "title": "feat(coding-agent): a long headless run gets the turn back at its 20th minute, with the time it has taken",
+      "kind": "hypothesis H-N31 (cycle 52, harness.headless.runClock)",
+      "status": "open (ADOTA; lands in the second integration, cycle 52)",
+      "head": "34f378143adc5817379823050c519664cbf68a69"
     }
   ],
   "spend_usd": {
@@ -1451,7 +1496,10 @@
     "ab_hn19_arms": 3.3464,
     "ab_hn25_arms": 5.8865,
     "ab_hn28_arms": 4.6699,
-    "probes_strict_cycle30": 2.37
+    "probes_strict_cycle30": 2.37,
+    "ab_hn29_arms": 12.2828,
+    "ab_hn11_arms": 15.5203,
+    "screen_cycle53": 10.5185
   },
   "analysis": {
     "2026-12-18_cost": {
@@ -1981,6 +2029,25 @@
       "date": "2026-12-23",
       "title": "Ciclo 50: os últimos A/Bs antes da rodada final (2026-12-23)",
       "research": "docs/research/2026-12-23-ciclo-50-ultimos-ab.md"
+    },
+    {
+      "id": 52,
+      "date": "2026-12-24",
+      "title": "Ciclo 52: mais acerto depois da nova exigência, e a segunda integração (2026-12-24)",
+      "research": "docs/research/2026-12-24-relogio-da-execucao.md"
+    },
+    {
+      "id": 53,
+      "date": "2026-12-25",
+      "title": "Ciclo 53: a conferência passa, o critério novo não, e um defeito achado pelo bench-pr",
+      "power_decision": {
+        "criterion": "5 points over Claude Code on Terminal-Bench with P >= 0.80",
+        "k_tb": 6,
+        "p_tb": 0.027,
+        "p_internal": 0.804,
+        "p_a": 0.022,
+        "verdict": "NO-GO"
+      }
     }
   ],
   "artifacts": {
@@ -2022,7 +2089,9 @@
       "docs/bench/goal-2026-12-18/ab-hn19/": "the H-N19 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn19.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn25/": "the H-N25 A/B: internal/ (rows and schedule, without transcripts); bundle.sha256, the unit log (ab-hn25.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
       "docs/bench/goal-2026-12-18/ab-hn28/": "the H-N28 A/B: arms/ (runs.jsonl and meta.json), meta.json, preregistration.json, audit.json, audit.txt and inputs/ (the suite); bundle.sha256, the unit log (ab-hn28.log.txt), launch metadata with tools-SHA256SUMS, and in analise/ the pre-registered analysis",
-      "withheld": "since 2026-12-23 no raw row with the text of a model, a verifier, a task or a private S1 case: the text fields became length and sha256, whole dumps stayed out (analise/ciclo-N/RETIDOS.txt), and seven files published between 2026-12-14 and 2026-12-20, plus a passage of the text of Claude Code, were cleaned (triagens/RETIDOS.txt)"
+      "withheld": "since 2026-12-23 no raw row with the text of a model, a verifier, a task or a private S1 case: the text fields became length and sha256, whole dumps stayed out (analise/ciclo-N/RETIDOS.txt), and seven files published between 2026-12-14 and 2026-12-20, plus a passage of the text of Claude Code, were cleaned (triagens/RETIDOS.txt)",
+      "docs/bench/goal-2026-12-18/ab-hn29/": "one A/B of cycle 52, in the layout of the others: arms/, meta.json, preregistration.json, audit, inputs/, launch metadata, the unit log and analise/",
+      "docs/bench/goal-2026-12-18/ab-hn11/": "one A/B of cycle 52, in the layout of the others: arms/, meta.json, preregistration.json, audit, inputs/, launch metadata, the unit log and analise/"
     },
     "outside_docs": {
       "scripts/ci/markdownlint.jsonc": "the .md copies out of the lint (artifacts.git.lint)",
@@ -2123,13 +2192,16 @@
         "sha256": "7705af11c90b5879f6e45df666ec26485dcdb4c1aa06f6892efca05e445dff6f",
         "bytes": 118820748,
         "holds": "2026-12-23 snapshot of goal18-tools/ and goal11-tools/ through cycle 44"
-      }
+      },
+      "ab_hn29": "see hypotheses ab.archive: g18-ab-hn29-6650c941c8bb-20261224T172716.tar.zst, with trajectories",
+      "ab_hn11": "see hypotheses ab.archive: g18-ab-hn11-7924a32c97d6-20261224T220449.tar.zst, with trajectories"
     },
     "scripts_not_in_git": "every changed .py goes through the repo's Python gates (ruff, mypy strict, 80% coverage, 7 code files per directory), made for product code"
   },
   "decisions": {
     "readme_2026_12_20": "README How it compares shows round (i) (7423f7fe2fa2, 2026-12-19/20), labelled an initial reading and not a verdict, in place of the goal-2026-12-11 final (5b6cf97, 2026-12-17, against references stored 2026-12-04 to 2026-12-09). Why: AGENTS.md has every PR review the README and replace the tables when a new comparison round lands, and round (i) measured current main and both references at the same time, on the same machine and account. The README rules now treat an interval that touches zero (1 for a ratio) as not shown and bold only shown differences. Item (d) still asks for the README with the final round (ii), reviewed by bench-reviewer and claim-verifier",
     "merge_order_2026_12_20": "PR #654 changes files outside docs/ (artifacts.outside_docs), and the round (ii) pre-registration allows no change outside docs/ since CODE_SHA (round-ii-start.sh refuses): #654 merges before any CODE_SHA is fixed. The H-N4 A/B did not depend on it (#655's merge base stayed 7423f7fe2f) and ended before this merge",
-    "accuracy_first_2026_12_21": "Owner, 2026-12-21 ~13:47: \"Modifique regras, documentos, goal e etc... Acerto First e Custo Second\" (ADR-0060). Accuracy decides first; cost is a non-inferiority guard. Adoption: accuracy up with P >= 0.80 and point USD/solve ratio <= 1.25, or USD/solve down with P >= 0.80 and accuracy non-inferior (was: accuracy up with P >= 0.80 and USD/solve <= 1.00). Final criterion (a): accuracy delta > 0 with P >= 0.80 first, then USD/solve non-inferior with ratio < 1.25 and P >= 0.80 (was ratio < 1). bench-pr cost and turns margin 1.25 (was 1.10); RATIO_MARGIN of the dimension rules stays 1.10; sequential look-1 values, accuracy, security and 90% rules unchanged. Comes after round (i) and before any round (ii) data, and applies only to A/Bs pre-registered after it: the round (i) reading under the old criterion stays as recorded. Publication: the README cost reading stays a ratio with IC90; a ratio >= 1 is 'not worse within the margin', never 'cheaper'. Open items: H-N1 (accuracy up, cost per run 1.42x at the D2 screen) and H-N3 (S9 cost ~1.2x) fell only on cost; their screen data (D2, S9), seen before this amendment, never counts as adoption evidence under the new rule: either comes back only with a new A/B pre-registered and dated after the amendment, and the H-N3 two-correction limit (already spent) is not reset. The same holds for the H24 verification sentence (goal 11), whose data was seen: H-N8 (cycle 8) gets a new A/B. Round (ii) stays blocked by the accuracy part (P of accuracy vs CC TB 0.579, internal 0.217 in round (i)), never by the cost part. See the section 'Emenda do dono (2026-12-21)' of goal-2026-12-18.md"
+    "accuracy_first_2026_12_21": "Owner, 2026-12-21 ~13:47: \"Modifique regras, documentos, goal e etc... Acerto First e Custo Second\" (ADR-0060). Accuracy decides first; cost is a non-inferiority guard. Adoption: accuracy up with P >= 0.80 and point USD/solve ratio <= 1.25, or USD/solve down with P >= 0.80 and accuracy non-inferior (was: accuracy up with P >= 0.80 and USD/solve <= 1.00). Final criterion (a): accuracy delta > 0 with P >= 0.80 first, then USD/solve non-inferior with ratio < 1.25 and P >= 0.80 (was ratio < 1). bench-pr cost and turns margin 1.25 (was 1.10); RATIO_MARGIN of the dimension rules stays 1.10; sequential look-1 values, accuracy, security and 90% rules unchanged. Comes after round (i) and before any round (ii) data, and applies only to A/Bs pre-registered after it: the round (i) reading under the old criterion stays as recorded. Publication: the README cost reading stays a ratio with IC90; a ratio >= 1 is 'not worse within the margin', never 'cheaper'. Open items: H-N1 (accuracy up, cost per run 1.42x at the D2 screen) and H-N3 (S9 cost ~1.2x) fell only on cost; their screen data (D2, S9), seen before this amendment, never counts as adoption evidence under the new rule: either comes back only with a new A/B pre-registered and dated after the amendment, and the H-N3 two-correction limit (already spent) is not reset. The same holds for the H24 verification sentence (goal 11), whose data was seen: H-N8 (cycle 8) gets a new A/B. Round (ii) stays blocked by the accuracy part (P of accuracy vs CC TB 0.579, internal 0.217 in round (i)), never by the cost part. See the section 'Emenda do dono (2026-12-21)' of goal-2026-12-18.md",
+    "accuracy_margin_2026_12_24": "Owner, 2026-12-24 ~16:50, before any round (ii) data: at least 5% more accuracy than Claude Code on TB 2.1, a win on the internal suites too, and the lowest cost, near Pi's. Read as 5 percentage points with P >= 0.80, the strict reading; the measured difference is published beside it and does not decide. Pi and the internal suites keep delta > 0 with P >= 0.80; the cost rule of ADR-0060 stays. The same day at 08:52 to 08:57: only the arm nycode runs in round (ii), against the stored runs of Claude Code 2.1.336 and Pi 1.8.0, which never run again. At ~16:36 he delegated every open decision."
   }
 }

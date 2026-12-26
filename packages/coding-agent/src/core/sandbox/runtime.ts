@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../extensions/_shared/seams/shared-slot.ts";
+import { spawnAsOomCandidate } from "../../process/cgroup-memory.ts";
 import { waitForChildProcess } from "../../process/child-process.ts";
 import {
 	getShellConfig,
@@ -508,13 +509,15 @@ export class SandboxRuntime {
 					}
 					const stdio: Array<"ignore" | "pipe" | number> =
 						seccompFd !== undefined ? ["ignore", "pipe", "pipe", seccompFd] : ["ignore", "pipe", "pipe"];
-					child = spawn(prepared.file, prepared.args, {
-						cwd: prepared.cwd,
-						detached: process.platform !== "win32",
-						env: prepared.env,
-						stdio,
-						windowsHide: true,
-					});
+					child = spawnAsOomCandidate(() =>
+						spawn(prepared.file, prepared.args, {
+							cwd: prepared.cwd,
+							detached: process.platform !== "win32",
+							env: prepared.env,
+							stdio,
+							windowsHide: true,
+						}),
+					);
 				} finally {
 					if (seccompFd !== undefined) {
 						try {

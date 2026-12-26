@@ -212,7 +212,7 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 	 */
 	executionMode?: ToolExecutionMode;
 
-	/** Ordering inside a parallel batch: "exclusive" is a barrier for tools with side effects. */
+	/** Ordering inside a parallel batch: "exclusive" is a barrier; "reader" waits for earlier non-readers. */
 	concurrency?: ToolConcurrency;
 
 	/** Execute the tool. */

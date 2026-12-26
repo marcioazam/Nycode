@@ -13,12 +13,14 @@ STAGED_ARMS = (
     "nycode-pipe-crash-off",
     "nycode-arg-note-off",
     "nycode-left-running-off",
+    "nycode-run-clock-off",
     "nycode-ponytail-off",
     "nycode-missing-tool-off",
     "nycode-verify-off",
     "nycode-verify-reminder-off",
     "nycode-typed-result-off",
     "nycode-regression-off",
+    "nycode-cpu-limit-off",
 )
 STAGE_PREFIX = "bench-nycode"
 

@@ -81,6 +81,15 @@ describe("Finding 11: Run log cap, event-driven waitFor, and adoptRunningProcess
 		expect(holding()).toBe(before);
 	});
 
+	it.skipIf(process.platform !== "linux")("a run is ended before the agent when memory runs out", async () => {
+		process.env.NYCODE_RUNS_DIR = makeTempDir("run-oom-");
+		const own = Number(readFileSync("/proc/self/oom_score_adj", "utf8"));
+		const reg = new RunRegistry();
+		const rec = startShell(reg, { command: "cat /proc/self/oom_score_adj", cwd: tmpdir() });
+		await reg.waitFor(rec.id, 5_000);
+		expect(readFileSync(rec.logPath as string, "utf8").trim()).toBe(String(Math.min(1000, own + 500)));
+	});
+
 	it("stops a running shell when its log exceeds NYCODE_RUN_MAX_LOG_BYTES", async () => {
 		const dir = makeTempDir("nycode-run-cap-");
 		process.env.NYCODE_RUNS_DIR = dir;

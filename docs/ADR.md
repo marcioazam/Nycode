@@ -1416,6 +1416,38 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Reverter: `harness.headless.regressionTest: false` ou `NYCODE_HEADLESS_REGRESSION_TEST=0`; para tirar o item, apagar
   `REGRESSION_TEST_RULE`, o seu uso em `index.ts`, `test-files.ts`, a chave e o braço.
 
+## ADR-0063: os comandos do shell recebem a cota de CPU do contêiner (2026-12-24, aceita)
+
+- Contexto: um contêiner com cota de CPU recebe tempo, não núcleos, mas o `nproc` do coreutils anterior ao 9.8 e o
+  OpenMP contam a máquina inteira. No Terminal-Bench 2.1, 77 das 81 tarefas têm 1 CPU numa máquina de 24. Nas execuções
+  guardadas do Nycode, `feal-linear-cryptanalysis` passa 6 de 31 quando o modelo leu `nproc` (24) e 30 de 31 quando não
+  leu; em `extract-moves-from-video` as threads a mais do Tesseract gastam a cota e 35 de 44 execuções esgotam o prazo
+  ([pesquisa](research/2026-12-21-cota-de-cpu-no-shell.md)). O Node já sabe a cota (`os.availableParallelism()`).
+- Opções: (a) manter; (b) dizer a cota numa linha do prompt; (c) `OMP_NUM_THREADS` e `OMP_THREAD_LIMIT` iguais à cota;
+  (d) `OMP_NUM_THREADS` igual à cota e `OMP_WAIT_POLICY=passive`; (e) prender o processo a núcleos ou trocar o `nproc`.
+- Decisão: (c). Em `getShellEnv()`, quando `availableParallelism()` é menor que `cpus().length`, as duas variáveis
+  entram no ambiente de todo comando do shell, as duas ou nenhuma: se o ambiente do Nycode já tem uma, nada entra,
+  porque um limite ao lado do `OMP_NUM_THREADS=4` da pessoa desfaria a escolha. O `nproc` do coreutils imprime
+  `OMP_NUM_THREADS`, então o modelo passa a ler a cota. A (d) era a preferida, por nunca cortar quem pede threads, e
+  caiu na medida: o Tesseract pede 4 threads por conta própria e leva 1,04 s por quadro com ela, contra 0,34 s com a (c)
+  e 1,15 s sem nada. A (b) gasta tokens em toda sessão. O braço de controle é `nycode-cpu-limit-off`. Adotada pela regra
+  da ADR-0060 no A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn9-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `extract-moves-from-video` 9 de 10 contra 4 de 10 e `feal-linear-cryptanalysis`
+  9 contra 5; seis tarefas de guarda, 58 contra 60 de 60 (o veto era em -4; as duas perdas em `largest-eigenval`);
+  US$/acerto 1,056 no agregado, porque as execuções que antes acabavam no limite de tempo agora vão até o fim. São duas
+  tarefas de 81.
+- Consequências: sem cota nem afinidade nada muda; com cota, nenhum token e nenhum turno a mais. Um programa OpenMP usa
+  no máximo a cota, também o que pede mais threads: o OpenMP da LLVM e o da Intel avisam no stderr, e em outros projetos
+  o corte já deu resultado errado (TensorFlow, #61328) e travamento (kraken2, #1059). Quem precisar de mais define uma
+  das duas variáveis no ambiente do Nycode ou desliga; um número definido depois (no comando, no `shellCommandPrefix` ou
+  no arquivo de ambiente de um hook) continua limitado, a não ser que `OMP_THREAD_LIMIT` venha junto. A contagem é lida
+  uma vez, no primeiro comando: uma cota mudada depois não é seguida. `lscpu`, `/proc/cpuinfo` e `os.cpu_count()`
+  continuam mostrando a máquina. O comando de verificação do `/goal` (`core/goal/verify.ts`) não usa `getShellEnv()` e
+  fica de fora. Testes: `test/process/shell-env-filter.test.ts`,
+  `test/core/tools/shell/env/bash-cpu-limit.test.ts` e o T75 de `test/e2e/tools/shell.e2e.test.ts`.
+- Reverter: `NYCODE_SHELL_CPU_LIMIT=0`; para tirar o item, apagar `cpuLimitEnv` e o seu uso em `getShellEnv()`, a
+  variável e o braço.
+
 ## ADR-0064: a queda escondida por um pipe aparece no resultado do `bash` (2026-12-23, aceita)
 
 - Contexto: o status de um pipeline é o do último comando, e o Bash não imprime nada quando outro comando dele morre por
@@ -1451,6 +1483,35 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   `test/core/tools/shell/pipeline/pipe-crash.test.ts` e o T76 de `test/e2e/tools/shell.e2e.test.ts`.
 - Reverter: `NYCODE_BASH_PIPE_CRASH=0`; para tirar o item, apagar `src/process/pipe-crash.ts` e o seu uso em `bash.ts`,
   a variável e o braço.
+
+## ADR-0065: leituras esperam os comandos da mesma mensagem (2026-12-25, aceita)
+
+- Contexto: em toda sessão, um `read` depois de um `bash` na mesma mensagem começava antes de o comando acabar. Em 3.578
+  execuções guardadas do Terminal-Bench 2.1, 464 leituras falharam por isso, em 215, e 228 podem ter mostrado o conteúdo
+  antigo ([pesquisa](research/2026-12-22-turnos-perdidos-headless.md)). O item R-21 de
+  `docs/audits/codex-vs-nycode/rejeitados.md` recusou uma trava de leitura e escrita com envio das chamadas durante o
+  streaming, por um ganho de latência sem medida; o achado 17 de `docs/audits/ohmypi-vs-nycode/` trouxe
+  `concurrency: "shared" | "exclusive"` (#471), mas o `bash` ficou `shared` e o cenário de aceite "a leitura aguarda o
+  `bash`" não foi coberto.
+- Opções: (a) manter; (b) `bash` em fila, como no Claude Code; (c) só as leituras esperam.
+- Decisão: (c), em todas as sessões e sem chave, por ser correção. `read`, `grep`, `find` e `ls` ganham
+  `concurrency: "reader"`: leituras correm juntas e esperam toda chamada anterior que não seja leitura, e as seguintes
+  que não são leituras esperam por elas. Duas chamadas de `bash` continuam em paralelo. A (b) somaria 430 s às 23,1
+  horas de parede da rodada (i) do goal de 2026-12-18; a (c) soma 2,8 s. Nada é enviado durante o streaming, como a R-21
+  pediu.
+- O que ficou de fora: a chave `harness.headless.savings` do PR #666 (hipótese H-N11: uma linha com os programas
+  ausentes do `PATH`, duas linhas de `<rules>` a menos e o refresco do cache durante comandos longos). Ela passou pela
+  regra de custo do seu A/B (texto em `docs/bench/goal-2026-12-18/prereg/hn11-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): custo 0,859 nas sete tarefas medidas e 0,961 nas seis de guarda. O acerto foi
+  de 136 contra 139 de 140, com três das quatro falhas em `sparql-university`: avisado de que não há Python, o modelo
+  escreve a resposta uma vez e entrega; sem o aviso, tenta conferir, não consegue e a revê. Como o dono pôs o acerto em
+  primeiro lugar (ADR-0060) e pediu 5 pontos sobre o Claude Code, uns 2% de custo não pagam esse risco. O A/B não mede a
+  ordem das leituras, que estava nos dois braços.
+- Consequências: uma leitura depois de um comando lento na mesma mensagem espera por ele. Uma extensão pode declarar
+  `concurrency: "reader"` numa ferramenta que só lê. Testes: `packages/agent/test/tool-calls/tool-concurrency.test.ts`,
+  `test/core/agent-session/turn/nested-tool-calls.test.ts`,
+  `test/core/agent-session/sdk/tools/builtin-tool-strict-mode.test.ts` e o T77 de `test/e2e/tools/files.e2e.test.ts`.
+- Reverter: o valor `"reader"` volta a `"shared"` nas quatro ferramentas.
 
 ## ADR-0067: argumento obrigatório ausente em Python ganha uma nota no resultado do `bash` (2026-12-23, aceita)
 
@@ -1638,3 +1699,26 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   motivou). Testes: `request-traits.test.ts` e `parity.test.ts`, em `test/extensions/headless-lean/`.
 - Reverter: `harness.headless.verify: false` ou `NYCODE_HEADLESS_VERIFY=0` tira a frase inteira; para tirar só esta,
   apagar `HEADLESS_DATE`, `fixesPastDate` e o uso deles em `index.ts`.
+
+## ADR-0075: no `-p`, a vez volta no 20º minuto da execução, com o tempo decorrido (2026-12-24, aceita)
+
+- Contexto: o modelo dá até 30 minutos a uma conferência do que já terminou e espera por ela em primeiro plano. Metade
+  das execuções guardadas de `schemelike-metacircular-eval` tinha a resposta certa no disco e acabou no prazo, sem
+  resposta ([pesquisa](research/2026-12-24-relogio-da-execucao.md)). A ADR-0069 só age quando o limite está no comando.
+- Opções: (a) manter; (b) devolver a vez cedo (5 minutos) em toda chamada longa: alcança compilações e treinos que o
+  modelo precisa esperar, e o aviso o faz cortar uma busca de parâmetros; a troca parecida já custou 3,1 pp (H9);
+  (c) baixar o teto de 30 para 10 minutos: mata ou solta trabalho em toda execução, e o modelo não sabe quanto tempo já
+  passou; (d) agir só no 20º minuto, com o tempo decorrido e a condição de parar escrita.
+- Decisão: (d), item 20 da spec 0002 (`src/extensions/headless-lean/processes/run-clock.ts`), pela adoção do processo
+  que as sessões com UI já usam (ADR-0044), e não pelo script do item 18: o comando só muda quando a vez volta, e o
+  limite que a chamada pediu continua valendo. O programa não passa do fim da execução. Adotada pela regra da ADR-0060
+  no A/B pré-registrado (texto em `docs/bench/goal-2026-12-18/prereg/hn29-ab-prereg.md`, com os dados;
+  [registro](bench/goal-2026-12-18.md)): `schemelike-metacircular-eval` 10 de 12 contra 4 de 12; a tarefa de guarda,
+  `train-fasttext`, 11 contra 8 de 12; US$/acerto 0,990 no agregado. É uma tarefa de 81, e o aviso apareceu em 5 das 12
+  execuções do tratamento: parte da diferença é sorte do controle. O A/B mediu a primeira forma, com o script do item 18
+  e o mesmo aviso; a revisão de código a trocou por esta, que a conferência da cabeça integrada mede.
+- Consequências: o primeiro pedido não muda, e uma execução que acaba antes do 20º minuto também não. Nas execuções
+  guardadas a regra alcança três tarefas do Terminal-Bench, mais uma ou outra execução isolada. Uma execução longa de
+  verdade gasta uma volta a cada 10 minutos de espera. Testes: `test/extensions/headless-lean/long-run.test.ts`,
+  `test/suite/extensions/headless-long-run.test.ts` e `test/core/settings/settings-keys.test.ts`.
+- Reverter: `NYCODE_HEADLESS_RUN_CLOCK=0` ou `harness.headless.runClock: false`.

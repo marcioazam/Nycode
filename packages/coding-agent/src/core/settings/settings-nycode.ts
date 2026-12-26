@@ -83,6 +83,7 @@ export interface NycodeSettings {
 			missingTool: boolean;
 			leftRunning: boolean;
 			longRun: boolean;
+			runClock: boolean;
 			regressionTest: boolean;
 			ponytail: HeadlessPonytailSetting;
 		};
@@ -370,6 +371,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					d.harness.headless.leftRunning,
 				),
 				longRun: pick(BOOLEAN, env.NYCODE_HEADLESS_LONG_RUN, h?.headless?.longRun, d.harness.headless.longRun),
+				runClock: pick(BOOLEAN, env.NYCODE_HEADLESS_RUN_CLOCK, h?.headless?.runClock, d.harness.headless.runClock),
 				regressionTest: pick(
 					BOOLEAN,
 					env.NYCODE_HEADLESS_REGRESSION_TEST,

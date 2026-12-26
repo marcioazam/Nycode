@@ -113,7 +113,7 @@ Tool execution mode is configurable:
 
 In parallel mode, tool completion events follow tool completion order, but persisted toolResult messages still follow assistant source order.
 
-The mode can be set globally via `toolExecution` in the agent config, or per-tool via `executionMode` on `AgentTool`. A call to a tool with `executionMode: "sequential"` is a barrier: the calls before it finish, it runs alone, then the calls after it start, so the parallel neighbors on each side still run concurrently. With `mixedBatchGrouping: false` in the loop config, one such call makes the entire batch execute sequentially.
+The mode can be set globally via `toolExecution` in the agent config, or per-tool via `executionMode` on `AgentTool`. A call to a tool with `executionMode: "sequential"` is a barrier: the calls before it finish, it runs alone, then the calls after it start, so the parallel neighbors on each side still run concurrently. With `mixedBatchGrouping: false` in the loop config, one such call makes the entire batch execute sequentially. Inside a parallel batch, `concurrency` orders the calls further: `"exclusive"` is a barrier (it waits for the earlier calls and holds back the later ones), and `"reader"` overlaps only other readers, waiting for the earlier calls that are not readers while later ones wait for it.
 
 The `beforeToolCall` hook runs after `tool_execution_start` and validated argument parsing. It can block execution and attach `terminate: true` to the blocked result. The `afterToolCall` hook runs after tool execution finishes and before `tool_execution_end` and final tool result message events are emitted.
 

@@ -17,7 +17,7 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
-import { wrapSpawnWithMemoryLimit } from "../../process/cgroup-memory.ts";
+import { spawnAsOomCandidate, wrapSpawnWithMemoryLimit } from "../../process/cgroup-memory.ts";
 import { getShellConfig, getShellEnv } from "../../process/shell.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { neutralizeInstructionDelimiters } from "../_shared/util/sanitize-output.ts";
@@ -130,13 +130,15 @@ export default function monitor(nycode: ExtensionAPI): void {
 			: wrapSpawnWithMemoryLimit(baseFile, baseArgs, spawnEnv, { commandText: command });
 		let child: ChildProcess;
 		try {
-			child = spawn(wrapped.command, wrapped.args, {
-				cwd: spawnCwd,
-				detached: process.platform !== "win32",
-				env: spawnEnv,
-				stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
-				windowsHide: true,
-			});
+			child = spawnAsOomCandidate(() =>
+				spawn(wrapped.command, wrapped.args, {
+					cwd: spawnCwd,
+					detached: process.platform !== "win32",
+					env: spawnEnv,
+					stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
+					windowsHide: true,
+				}),
+			);
 		} catch (error) {
 			// spawn throws synchronously on invalid arguments: release the slot, the log and the timer set up above.
 			clearTimeout(deadline);

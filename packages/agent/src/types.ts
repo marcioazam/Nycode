@@ -572,13 +572,15 @@ export interface AgentTool<TParameters extends object = object, TDetails = any> 
 	/**
 	 * Ordering inside a parallel batch. "exclusive" waits for every earlier call of the batch and
 	 * holds back every later one (a barrier, for tools with side effects); "shared" (default) runs
-	 * alongside other shared calls. Ignored when the batch runs sequentially.
+	 * alongside other shared calls; "reader" (read-only tools) overlaps only other readers: it waits
+	 * for earlier non-reader calls and later non-reader calls wait for it. Ignored when the batch runs
+	 * sequentially.
 	 */
 	concurrency?: ToolConcurrency;
 }
 
 /** Ordering of a tool call inside a parallel batch; see {@link AgentTool.concurrency}. */
-export type ToolConcurrency = "shared" | "exclusive";
+export type ToolConcurrency = "shared" | "reader" | "exclusive";
 
 /** Context snapshot passed into the low-level agent loop. */
 export interface AgentContext {

@@ -195,12 +195,14 @@ These arm variants in `bench/arms.toml` share the stage of `nycode` and differ o
 | `nycode-pipe-crash-off` | `NYCODE_BASH_PIPE_CRASH=0` | `bash` without the note for a pipeline command killed by a signal; control: `nycode` |
 | `nycode-arg-note-off` | `NYCODE_BASH_ARG_NOTE=0` | `bash` without the note for a Python call refused for a missing argument; control: `nycode` |
 | `nycode-left-running-off` | `NYCODE_HEADLESS_LEFT_RUNNING=0` | headless runs without the reminder for a process left running with a relative path; control: `nycode` |
+| `nycode-run-clock-off` | `NYCODE_HEADLESS_RUN_CLOCK=0` | headless runs where a long `bash` call keeps the turn past the 20th minute, without the reminder; control: `nycode` |
 | `nycode-ponytail-off` | `PONYTAIL_HEADLESS_MODE=off` | headless runs without the `ponytail` prompt section; control: `nycode` |
 | `nycode-missing-tool-off` | `NYCODE_HEADLESS_MISSING_TOOL=0` | headless runs without the missing-tool note; control: `nycode` |
 | `nycode-verify-off` | `NYCODE_HEADLESS_VERIFY=0` | parity requests without the `<headless>` verification sentence; control: `nycode` |
 | `nycode-verify-reminder-off` | `NYCODE_VERIFY_REMINDER=0`, `NYCODE_HEADLESS_LONG_RUN=0` | headless runs without the check before the final answer, and with a wait bounded over 120 s that holds the turn; control: `nycode` |
 | `nycode-typed-result-off` | `NYCODE_TYPED_RESULT_CHECK=0` | headless runs that typed their result and ran no program end without the request to check it with one; control: `nycode` |
 | `nycode-regression-off` | `NYCODE_HEADLESS_REGRESSION_TEST=0` | headless runs without the regression-test rule in the working contract (candidate H-N3r); control: `nycode` |
+| `nycode-cpu-limit-off` | `NYCODE_SHELL_CPU_LIMIT=0` | commands are not told the CPU limit (`OMP_NUM_THREADS`, `OMP_THREAD_LIMIT`); control: `nycode`; Harbor passes the switch |
 
 ```bash
 # same tasks, tier and k for every arm; add --model etc. as for any round

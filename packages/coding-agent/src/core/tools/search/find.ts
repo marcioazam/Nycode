@@ -140,6 +140,8 @@ export function createFindToolDefinition(
 		label: "find",
 		description: `Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to ${DEFAULT_LIMIT} results or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first).`,
 		promptSnippet: findToolSystemPromptContribution.snippet,
+		// Waits for the earlier calls of the message that may write, so it sees their result.
+		concurrency: "reader",
 		// without searchV2 the schema is findSchemaV2 minus its two optional fields
 		parameters: v2 ? findSchemaV2 : (findSchema as typeof findSchemaV2),
 		async execute(

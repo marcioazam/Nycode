@@ -393,6 +393,8 @@ export function createReadToolDefinition(
 		description: `Read the contents of a file. Supports text files (returned with 1-indexed line numbers for reference; line numbers are not part of the file), images (jpg, png, gif, webp, bmp), and PDF files (use pages e.g. "1-5", max 20 pages per call). For text files, output is truncated to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Use offset/limit for large files, or allow_large: true when more context is needed.`,
 		promptSnippet: readToolSystemPromptContribution.snippet,
 		promptGuidelines: [...readToolSystemPromptContribution.guidelines],
+		// Waits for the earlier calls of the message that may write, so it sees their result.
+		concurrency: "reader",
 		parameters: readSchema,
 		outputSchema: readOutputSchema,
 		constrainedSampling: { type: "json_schema", strict: "prefer" },

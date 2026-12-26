@@ -9,6 +9,7 @@ import { posix } from "node:path";
 // pipeline (`| head`, `timeout`). The DEBUG trap removes itself after 5,000 commands; the EXIT trap stays and makes each
 // external command (a fork) about 0.05 ms slower. A subshell has neither trap: `__nycode_sub` is what the one of
 // `wrapForBackground` (core/tools/shell/bash-timeout.ts) evaluates to set both again, next to its own exit code file.
+// `|| :` after the note: when stderr is closed or full, a failed `echo` in a trap would end a command under `set -e`.
 const PRELUDE = `unset NYCODE_BASH_PRELUDE
 __nycode_n=0
 __nycode_pipe() {
@@ -16,7 +17,7 @@ __nycode_pipe() {
 	while ((i += 1, i < n)); do
 		case $1 in
 		13[2-9] | 15[239])
-			echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2
+			echo "[pipeline: command $i of $n was killed by SIG$(kill -l "$1") (status $1); reported once per call]" >&2 || :
 			__nycode_pipe() { :; }
 			return
 			;;
@@ -39,8 +40,19 @@ trap "$__nycode_t" EXIT
 
 const SINGLE_PIPE = /(?<!\|)\|(?!\|)/;
 // `set -x` and `set -v` would print the trap's commands; a DEBUG trap of the command would replace ours. It is read line by line: the script of
-// `wrapForBackground` sets other traps on the line before the command, which may have the word DEBUG.
-const TRACES_OR_TRAPS_DEBUG = /\bset\s[^;|&\n]*(?:-\w*[vx]|\bverbose\b)|\bxtrace\b|\btrap\b[^\n]*\bDEBUG\b/;
+// `wrapForBackground` sets other traps on the line before the command, which may have the word DEBUG. Only the first `trap` of a line and the first `set`
+// of a clause are looked at, so that the time stays linear in the length of the command.
+function tracesOrTrapsDebug(command: string): boolean {
+	const from = (text: string, word: RegExp) => {
+		const at = text.search(word);
+		return at < 0 ? "" : text.slice(at);
+	};
+	return (
+		/\bxtrace\b/.test(command) ||
+		command.split("\n").some((line) => /\bDEBUG\b/i.test(from(line, /\btrap\b/))) ||
+		command.split(/[;|&\n]/).some((clause) => /-\w*[vx]|\bverbose\b/.test(from(clause, /\bset\s/)))
+	);
+}
 
 /** Prepends the crash-note prelude to a Bash command with a pipeline; returns the inputs when it does not apply. */
 export function withPipeCrashNote(
@@ -52,7 +64,7 @@ export function withPipeCrashNote(
 		posix.basename(shell) !== "bash" || // `bash.exe` (native Windows) is left out on purpose
 		process.env.NYCODE_BASH_PIPE_CRASH === "0" ||
 		!SINGLE_PIPE.test(command) ||
-		TRACES_OR_TRAPS_DEBUG.test(command)
+		tracesOrTrapsDebug(command)
 	) {
 		return { command, env };
 	}
