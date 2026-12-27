@@ -1,0 +1,15 @@
+RESULT option A: P(internal) 0.817 at cost x1.233: cc-vanilla acc 0.82, cc-vanilla cps 1.00, cc-vanilla groups NI 1.00, pi-vanilla acc 1.00, pi-vanilla cps 1.00, pi-vanilla groups NI 1.00, internal (a) 0.82
+TB rates from base1-counts.json: mean 0.9240 in 1056 runs, EB alpha 1.4488 beta 0.1486
+RESULT option A, TB cost x1.324: P(TB) 0.043, CC 0.297, Pi 0.077; (a) 0.035
+TB rates from base1-counts.json: mean 0.9240 in 1056 runs, EB alpha 1.4488 beta 0.1486
+RESULT option A, TB cost x1.442: P(TB) 0.000, CC 0.297, Pi 0.000; (a) 0.000
+RESULT option B: P(internal) 0.817 at cost x1.233: cc-vanilla acc 0.82, cc-vanilla cps 1.00, cc-vanilla groups NI 1.00, pi-vanilla acc 1.00, pi-vanilla cps 1.00, pi-vanilla groups NI 1.00, internal (a) 0.82
+TB rates from base1-counts.json: mean 0.9240 in 1056 runs, EB alpha 1.4488 beta 0.1486
+RESULT option B, TB cost x1.324: P(TB) 0.930, CC 0.933, Pi 0.993; (a) 0.760
+TB rates from base1-counts.json: mean 0.9240 in 1056 runs, EB alpha 1.4488 beta 0.1486
+RESULT option B, TB cost x1.442: P(TB) 0.707, CC 0.933, Pi 0.747; (a) 0.577
+RESULT option C: P(internal) 0.817 at cost x1.233: cc-vanilla acc 0.82, cc-vanilla cps 1.00, cc-vanilla groups NI 1.00, pi-vanilla acc 1.00, pi-vanilla cps 1.00, pi-vanilla groups NI 1.00, internal (a) 0.82
+TB rates from base1-counts.json: mean 0.9240 in 1056 runs, EB alpha 1.4488 beta 0.1486
+RESULT option C, TB cost x1.324: P(TB) 0.790, CC 0.933, Pi 0.840; (a) 0.645
+TB rates from base1-counts.json: mean 0.9240 in 1056 runs, EB alpha 1.4488 beta 0.1486
+RESULT option C, TB cost x1.442: P(TB) 0.210, CC 0.933, Pi 0.213; (a) 0.171

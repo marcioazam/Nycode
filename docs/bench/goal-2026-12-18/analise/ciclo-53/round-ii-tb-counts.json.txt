@@ -1,0 +1,326 @@
+{
+ "adaptive-rejection-sampler": [
+  6,
+  6
+ ],
+ "bn-fit-modify": [
+  5,
+  6
+ ],
+ "break-filter-js-from-html": [
+  7,
+  8
+ ],
+ "build-pmars": [
+  6,
+  8
+ ],
+ "build-pov-ray": [
+  6,
+  6
+ ],
+ "cancel-async-tasks": [
+  6,
+  6
+ ],
+ "chess-best-move": [
+  4,
+  4
+ ],
+ "circuit-fibsqrt": [
+  6,
+  6
+ ],
+ "cobol-modernization": [
+  6,
+  6
+ ],
+ "code-from-image": [
+  6,
+  6
+ ],
+ "compile-compcert": [
+  6,
+  6
+ ],
+ "configure-git-webserver": [
+  6,
+  6
+ ],
+ "constraints-scheduling": [
+  6,
+  6
+ ],
+ "count-dataset-tokens": [
+  6,
+  6
+ ],
+ "crack-7z-hash": [
+  6,
+  6
+ ],
+ "custom-memory-heap-crash": [
+  4,
+  4
+ ],
+ "db-wal-recovery": [
+  6,
+  6
+ ],
+ "distribution-search": [
+  6,
+  6
+ ],
+ "dna-assembly": [
+  6,
+  8
+ ],
+ "dna-insert": [
+  0,
+  4
+ ],
+ "extract-elf": [
+  6,
+  6
+ ],
+ "extract-moves-from-video": [
+  7,
+  8
+ ],
+ "feal-differential-cryptanalysis": [
+  6,
+  6
+ ],
+ "feal-linear-cryptanalysis": [
+  8,
+  8
+ ],
+ "filter-js-from-html": [
+  0,
+  6
+ ],
+ "financial-document-processor": [
+  6,
+  6
+ ],
+ "fix-code-vulnerability": [
+  6,
+  6
+ ],
+ "fix-git": [
+  6,
+  6
+ ],
+ "fix-ocaml-gc": [
+  6,
+  6
+ ],
+ "gcode-to-text": [
+  6,
+  6
+ ],
+ "git-leak-recovery": [
+  6,
+  6
+ ],
+ "gpt2-codegolf": [
+  5,
+  6
+ ],
+ "headless-terminal": [
+  5,
+  6
+ ],
+ "hf-model-inference": [
+  6,
+  6
+ ],
+ "install-windows-3.11": [
+  11,
+  12
+ ],
+ "kv-store-grpc": [
+  6,
+  6
+ ],
+ "large-scale-text-editing": [
+  4,
+  6
+ ],
+ "largest-eigenval": [
+  5,
+  6
+ ],
+ "llm-inference-batching-scheduler": [
+  6,
+  6
+ ],
+ "log-summary-date-ranges": [
+  6,
+  6
+ ],
+ "mailman": [
+  6,
+  6
+ ],
+ "make-doom-for-mips": [
+  11,
+  12
+ ],
+ "make-mips-interpreter": [
+  6,
+  6
+ ],
+ "merge-diff-arc-agi-task": [
+  6,
+  6
+ ],
+ "model-extraction-relu-logits": [
+  8,
+  8
+ ],
+ "modernize-scientific-stack": [
+  6,
+  6
+ ],
+ "mteb-leaderboard": [
+  4,
+  4
+ ],
+ "mteb-retrieve": [
+  4,
+  4
+ ],
+ "multi-source-data-merger": [
+  6,
+  6
+ ],
+ "nginx-request-logging": [
+  6,
+  6
+ ],
+ "openssl-selfsigned-cert": [
+  6,
+  6
+ ],
+ "overfull-hbox": [
+  6,
+  6
+ ],
+ "password-recovery": [
+  6,
+  6
+ ],
+ "path-tracing": [
+  6,
+  6
+ ],
+ "path-tracing-reverse": [
+  6,
+  6
+ ],
+ "polyglot-c-py": [
+  5,
+  6
+ ],
+ "polyglot-rust-c": [
+  6,
+  6
+ ],
+ "prove-plus-comm": [
+  6,
+  6
+ ],
+ "pypi-server": [
+  6,
+  6
+ ],
+ "pytorch-model-cli": [
+  6,
+  6
+ ],
+ "pytorch-model-recovery": [
+  6,
+  6
+ ],
+ "query-optimize": [
+  6,
+  6
+ ],
+ "raman-fitting": [
+  1,
+  4
+ ],
+ "regex-chess": [
+  6,
+  6
+ ],
+ "regex-log": [
+  6,
+  6
+ ],
+ "reshard-c4-data": [
+  6,
+  6
+ ],
+ "rstan-to-pystan": [
+  6,
+  6
+ ],
+ "sam-cell-seg": [
+  8,
+  8
+ ],
+ "sanitize-git-repo": [
+  5,
+  6
+ ],
+ "schemelike-metacircular-eval": [
+  7,
+  8
+ ],
+ "sparql-university": [
+  6,
+  6
+ ],
+ "sqlite-db-truncate": [
+  6,
+  6
+ ],
+ "sqlite-with-gcov": [
+  6,
+  6
+ ],
+ "torch-pipeline-parallelism": [
+  8,
+  8
+ ],
+ "torch-tensor-parallelism": [
+  6,
+  6
+ ],
+ "train-fasttext": [
+  12,
+  12
+ ],
+ "tune-mjcf": [
+  8,
+  8
+ ],
+ "video-processing": [
+  4,
+  4
+ ],
+ "vulnerable-secret": [
+  6,
+  6
+ ],
+ "winning-avg-corewars": [
+  6,
+  6
+ ],
+ "write-compressor": [
+  6,
+  6
+ ]
+}

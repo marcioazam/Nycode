@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Cycle 51, zero cost, exploratory, decides nothing: the internal part of (a) (50 tasks together: accuracy, then US$/solved under 1.25) with only the arm nycode, against the stored runs
+of the two references, as fixed numbers. Rates of Nycode: a target of an adopted change has the rate of its own A/B (face) or its 10th percentile (low); every other task pools all the
+stored runs of the nycode arms (round (i) and the A/Bs), smoothed by a beta-binomial fitted on them. Costs: round (i), times the stacked 1.233. Usage: fixed-refs-int.py [sims]"""
+
+import importlib.util
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+T18, B = HERE.parents[1], Path.home() / ".local/state/bench"
+sims = int(sys.argv[1]) if sys.argv[1:] else 2000
+spec = importlib.util.spec_from_file_location("pr", T18 / "power-round-ii.py")
+assert spec and spec.loader
+pr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pr)
+R = B / "g18-round-i-int-7423f7fe2fa2"
+TARGET = {"plan-people-store-v2": (20, 20), "multi-timekit": (19, 20), "beh-short-contract": (10, 10), "sec-forged-run-notice": (30, 30)}
+OLD = {"cc-vanilla": "pano-cc336-{}", "pi-vanilla": "pano-pi180-20261208-{}"}
+
+
+def tally(files: list[Path]) -> dict[str, list]:
+    c: dict[str, list] = defaultdict(lambda: [0, 0, 0.0])
+    for f in files:
+        for x in f.read_text().splitlines():
+            r = json.loads(x)
+            if r.get("cost_usd"):
+                v = c[r["task_id"]]
+                v[0] += bool(r["passed"])
+                v[1] += 1
+                v[2] += r["cost_usd"]
+    return c
+
+
+def low(p: int, n: int) -> float:
+    return float(np.quantile(np.random.default_rng(1).beta(1 + p, 1 + n - p, 200_000), 0.10))
+
+
+mine1 = tally(list(R.glob("nycode/*/runs.jsonl")))
+every = tally([*R.glob("nycode/*/runs.jsonl"), *B.glob("g18-ab-hn????????????????/internal/nycode*/*/runs.jsonl"), *B.glob("g18-ab-*/internal/nycode*/*/runs.jsonl")])
+T = sorted(mine1)
+hard = np.array([t.startswith("hard-") for t in T])
+refs = {}
+for name, old in (("round (i) alone", False), ("all stored", True)):
+    refs[name] = {a: tally([*R.glob(f"{a}/*/runs.jsonl"), *([B / OLD[a].format(s) / "runs.jsonl" for s in ("s1-sec", "s11-security", "s4s5", "s8-hard", "s9-behavior")] if old else [])]) for a in OLD}
+al, be = pr.fit_eb([(every[t][0], every[t][1]) for t in T if t not in TARGET])
+rates = {k: np.array([(TARGET[t][0] / TARGET[t][1] if k == "face" else low(*TARGET[t])) if t in TARGET else (every[t][0] + al) / (every[t][1] + al + be) for t in T]) for k in ("low", "face")}
+cost = np.array([mine1[t][2] / mine1[t][1] for t in T]) * 1.233
+print(f"{len(T)} tasks; Nycode expected: " + ", ".join(f"{k} {v.mean():.3f}" for k, v in rates.items()) + "; runs per other task: " + str(int(np.median([every[t][1] for t in T]))))
+n = len(T)
+print("k (s8 k) | US$ | P(internal part ahead of cc, pi, both; with US$/solved): round (i) alone, low, face || all stored, low, face")
+for k, k8 in ((3, 3), (5, 3), (6, 3), (10, 3), (20, 3)):
+    kk, out = np.where(hard, k8, k), []
+    for r in refs.values():
+        q = {a: np.array([r[a][t][0] / r[a][t][1] for t in T]) for a in OLD}
+        m = {a: np.array([r[a][t][2] / r[a][t][1] for t in T]) for a in OLD}
+        for p in rates.values():
+            rng, hits = np.random.default_rng(20261224), np.zeros(3)
+            for i in range(sims):
+                if i % 20 == 0:
+                    w = rng.multinomial(n, np.full(n, 1 / n), size=1000).astype(np.float32) / n
+                x, ok = rng.binomial(kk, np.clip(p, 0, 1)) / kk, []
+                for a in OLD:
+                    acc = np.mean(w @ (x - q[a]) > 1e-12) >= 0.80
+                    ratio = (w @ cost) / (w @ x) / ((w @ m[a]) / (w @ q[a]))
+                    ok.append(bool(acc and np.mean(ratio < 1.25) >= 0.80))
+                hits += [*ok, all(ok)]
+            out.append(" ".join(f"{h / sims:.2f}" for h in hits))
+    print(f"{k:2} ({k8}) | {float((kk * cost).sum()):4.0f} | {out[0]} | {out[1]} || {out[2]} | {out[3]}", flush=True)

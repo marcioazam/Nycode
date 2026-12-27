@@ -1,0 +1,31 @@
+# Emenda à regra das 23 tarefas (2026-12-25, 11:42), antes de ler qualquer resultado delas
+
+Vem da revisão independente (`lanes/review-power2.md`, ACCEPT_WITH_CHANGES). A medida das 23 ainda roda. O texto de
+`rest-prereg.md` não muda; vale com o que está aqui.
+
+**Segunda trava.** As execuções de A/Bs adotados puxam as taxas para cima, também nas tarefas que não eram o alvo: a
+adoção olhou para o conjunto. Por isso a conta tem duas bases, e as duas têm de dar P((a)) >= 0,50:
+
+1. a de `rest-prereg.md` (toda execução posterior à rodada (i), com a exclusão dos alvos). Abaixo de 0,50, a decisão é
+   NO-GO e nada mais se mede para ela;
+2. se a primeira passar, só as execuções de cabeças integradas: as duas conferências, a medida das sete, estas 23 e um
+   complemento, medido então: as 38 tarefas que só os A/Bs rodaram de novo (`tb-counts.py --complement`), k 6, uns
+   US$ 15, na cabeça que for para o `main`. A decisão registrada usa esta base, seja qual for o resultado da primeira.
+
+Nenhuma das duas medidas se repete para melhorar a conta.
+
+**O que a conta não vê, e puxa a chance para baixo:** o modelo pode mudar de um dia para o outro, e as referências são
+de outros dias; as falhas de tarefas parecidas podem vir juntas; a carga da máquina na rodada inteira. O revisor estima
+que uma chance simulada entre 0,50 e 0,65 está alta em 0,05 a 0,20. O limite registrado continua 0,50; a nota da decisão
+diz isto ao lado do número.
+
+**Conferência do custo.** O custo médio por execução no TB, nas conferências e nas medidas de hoje, tem de ficar em até
+1,19 vez o da rodada (i) nas mesmas tarefas, que é o que a conta usa. Se passar, a conta usa o medido.
+
+**Correções de texto.** A decisão das 02:57 usou os A/Bs, mas só somados (Δ +0,0399 e custo 1,19), e não as contagens
+por tarefa. "Sem viés de escolha", no título, é o objetivo e não um fato provado: sobra o viés de só se ter chegado aqui
+porque a medida das sete foi boa. As internas entram como a ferramenta sempre fez: contagens da conferência, com o
+ganho no percentil 10.
+
+**Recusado, com a razão.** O revisor leu `"[sec]"` como um defeito em `OWN`: é a cópia dele, em que escondi o nome de
+uma tarefa de segurança; o arquivo real tem o nome, e as dez tarefas-alvo estão entre as 81.

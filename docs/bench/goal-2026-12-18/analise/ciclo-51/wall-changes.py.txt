@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Cycle 51, zero cost, exploratory: what each adopted change does to the wall time of a Terminal-Bench run: treated arm over control arm of its own A/B, per task, all runs that did not
+time out and (second column) all runs. Then the risk of the wall measure of (b): the ratio of the nine changes together, measured only by the check of the integrated head, on its
+target tasks. Usage: wall-changes.py"""
+
+import json
+import math
+import random
+from collections import defaultdict
+from pathlib import Path
+
+B = Path.home() / ".local/state/bench"
+ADOPTED = ("hn10", "hn13", "hn8", "hn25", "hn28", "hn15", "hn1b", "hn19", "hn3r")
+TARGETS = {"custom-memory-heap-crash", "mteb-retrieve", "mteb-leaderboard", "install-windows-3.11", "chess-best-move", "dna-insert", "make-doom-for-mips", "raman-fitting", "train-fasttext", "video-processing"}
+
+
+def walls(files: list[Path], timeouts: bool) -> dict[str, list[float]]:
+    out: dict[str, list[float]] = defaultdict(list)
+    for f in files:
+        for x in f.read_text().splitlines():
+            r = json.loads(x)
+            if r.get("wall_s") and r.get("cost_usd") and (timeouts or not r.get("error")):
+                out[r["task_id"].split("/")[-1]].append(float(r["wall_s"]))
+    return out
+
+
+def geo(a: dict, b: dict, keep) -> str:
+    ts = [t for t in a if keep(t) and len(a[t]) >= 3 and len(b.get(t, [])) >= 3]
+    if not ts:
+        return "-"
+    lr = [math.log((sum(a[t]) / len(a[t])) / (sum(b[t]) / len(b[t]))) for t in ts]
+    rng = random.Random(1)
+    boots = sorted(sum(rng.choices(lr, k=len(lr))) / len(lr) for _ in range(4000))
+    return f"{math.exp(sum(lr) / len(lr)):.2f} ({math.exp(boots[200]):.2f} to {math.exp(boots[3800]):.2f}), {len(ts)} tasks"
+
+
+print("change | tasks it does not aim at | tasks it aims at")
+for n in ADOPTED:
+    fs = [f for d in B.glob(f"g18-ab-{n}-????????????") for f in [*d.glob("arms/*/runs.jsonl"), *d.glob("part-*/arms/*/runs.jsonl")]]
+    t, c = [f for f in fs if f.parent.name == "nycode"], [f for f in fs if f.parent.name != "nycode"]
+    if t and c:
+        w = [walls(x, True) for x in (t, c)]
+        print(f"{n:5} | {geo(*w, lambda x: x not in TARGETS)} | {geo(*w, lambda x: x in TARGETS)}")
+base = walls([B / "g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl"], True)
+now = walls([B / "g18-check-tb-e70cdf522682/arms/nycode/runs.jsonl"], True)
+print("nine together (the check) over round (i):", geo(now, base, lambda x: True))

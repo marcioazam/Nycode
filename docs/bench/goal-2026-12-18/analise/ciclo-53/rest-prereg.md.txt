@@ -1,0 +1,30 @@
+# Ciclo 53: as tarefas do TB que o Nycode não rodou de novo desde a rodada (i), e a conta de chance sem viés de escolha
+
+Escrita em 2026-12-25, às 11:32, antes de qualquer execução. Não é a rodada final, não entra em placar nem adota nada.
+
+**Por quê.** A decisão de poder das 02:57 (NO-GO, P((a)) 0,022) parte das taxas da rodada (i), de 4 execuções por
+tarefa, e soma metade do ganho dos A/Bs. Ela não usa as 1.120 execuções do TB feitas depois, comparáveis com o código de
+hoje. A medida das sete tarefas (51 de 56, contra 19 de 28 na rodada (i)) mostrou que essa base estava baixa nelas. Mas
+elas foram escolhidas por terem falhado, e refazer só essas deixa a soma alta demais. Falta o outro lado: as tarefas que
+passaram 4 de 4 e ninguém mediu de novo, que podem cair.
+
+**O quê.** As 23 tarefas de `rest-tasks.py` (regra: nenhuma execução do Nycode depois da rodada (i)), só o braço
+`nycode`, k 6, na cabeça `91536dff4e` do PR #679, pelo `check-head.sh` sem as internas. Custo previsto: US$ 7 a 9. A
+correção de memória que o PR ganha hoje não está nela; ela só age quando a memória acaba.
+
+**Contagem de cada tarefa, fixada agora.** Só execuções posteriores à rodada (i):
+
+- tarefa para a qual uma mudança adotada foi feita (a lista `OWN` de `gap-map2.py`): só as conferências da cabeça
+  integrada (24/12 e 25/12). O braço tratado do A/B que a adotou fica fora, porque a adoção o escolheu;
+- as outras: os braços tratados dos A/Bs adotados, o braço de controle da H-N11, as conferências, a medida das sete e
+  esta.
+
+**Conta de chance, fixada agora.** Taxa de cada tarefa ~ Beta(a + s, b + n - s), com (a, b) ajustados às 81 tarefas por
+máxima verossimilhança marginal, o método que a ferramenta de poder já usa nas internas. Rodada simulada de k 6 contra
+as execuções guardadas, lida pelas funções do veredito (margem de 5 pontos contra o Claude Code, à frente do Pi). O
+custo por execução segue o da ferramenta (rodada (i) vezes 1,19). As internas seguem as contagens da conferência.
+
+**O que decide.** A regra de lançar não muda: P((a)) >= 0,50. Esta base só vira a da decisão registrada depois de
+escrita na ferramenta, com as versões antigas guardadas, e revisada por um revisor independente; a decisão anterior
+continua no registro. Se der menos de 0,50, a rodada não sai, e o ciclo segue atrás de mais acerto. Não se repete esta
+medida para melhorar a conta.

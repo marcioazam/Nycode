@@ -1,0 +1,10 @@
+change | tasks it does not aim at | tasks it aims at
+hn10  | 1.03 (1.00 to 1.04), 5 tasks | 0.98 (0.98 to 0.98), 1 tasks
+hn13  | - | 1.30 (1.30 to 1.30), 1 tasks
+hn8   | 1.07 (0.98 to 1.17), 6 tasks | 0.98 (0.91 to 1.05), 5 tasks
+hn28  | 0.91 (0.91 to 0.91), 1 tasks | 2.56 (2.56 to 2.56), 1 tasks
+hn15  | - | 0.88 (0.88 to 0.88), 1 tasks
+hn1b  | 1.06 (0.85 to 1.29), 19 tasks | 1.01 (0.85 to 1.23), 6 tasks
+hn19  | 2.26 (1.49 to 3.42), 2 tasks | 1.58 (1.58 to 1.58), 1 tasks
+hn3r  | 1.04 (0.87 to 1.24), 12 tasks | 1.10 (1.03 to 1.22), 5 tasks
+nine together (the check) over round (i): 1.13 (0.96 to 1.33), 10 tasks

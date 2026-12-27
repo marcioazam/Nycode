@@ -1,0 +1,31 @@
+# wall ratio of round (i) read exactly as the verdict reads it: per-task mean ratio, geometric mean, P and 90% CI, and the thresholds quoted in the section
+import importlib.util, sys, dataclasses
+from pathlib import Path
+T=Path.home()/".local/state/bench/goal18-tools"
+s=importlib.util.spec_from_file_location("v",T/"g18-verdict-owner.py");v=importlib.util.module_from_spec(s);s.loader.exec_module(v)
+sys.path.insert(0,str(v.SCORING))
+from bench import evidence, runners, stats
+from bench.metrics import summary
+from bench.dimensions import rule
+ria=v.gv.load_module("ria",T/"round-i-analyze.py")
+recs={}
+for a in ("nycode","cc-vanilla","pi-vanilla"):
+    d=v.refs.R1_TB/"arms"/a
+    recs[a]=[{**summary.record(r),"trial_dir":r.get("trial_dir")} for r in ria.symmetric(ria.mark_terminal(a,evidence.collect([d]),None),runners,stats)]
+w=v.wall_records(recs)
+
+import math, statistics as st
+from collections import defaultdict
+scale=v.WALL_MARGIN/v.gv_rule_margin()
+W={a:defaultdict(list) for a in w}
+for a,rs in w.items():
+    for r in rs:
+        if r["vals"].get("wall"): W[a][str(r["task"])].append(r["vals"]["wall"]*(scale if a=="nycode" else 1))
+ts=sorted(set.intersection(*(set(x) for x in W.values())))
+print("tasks",len(ts),"scale",round(scale,4))
+for ref in ("cc-vanilla","pi-vanilla"):
+    lr=[math.log(st.mean(W["nycode"][t])/st.mean(W[ref][t])) for t in ts]
+    lo,hi=stats.paired_ci(lr)
+    print(ref,"geo",round(math.exp(st.mean(lr)),4),"ci90",round(math.exp(lo),3),round(math.exp(hi),3),"arith",round(st.mean(st.mean(W["nycode"][t]) for t in ts)/st.mean(st.mean(W[ref][t]) for t in ts),4))
+    for f in (1,1.10,1.12):
+        print("  x",f,"P",round(stats.prob_superior([x+math.log(f)-math.log(v.WALL_MARGIN) for x in lr],lower_is_better=True),3))
