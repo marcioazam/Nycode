@@ -30,18 +30,17 @@ const bestCpuMs = (source: string): number => {
 };
 
 describe("emphasis parsing cost", () => {
-	// Unclosed openers used to rescan the rest of the source each: 20k characters took over a second.
+	// Unclosed openers used to rescan the rest of the source each: 20k characters took over a second. Measured against a
+	// text of the same length that closes its emphasis, in the same process, so the speed of the machine does not count (a
+	// CI runner took 305 ms against a fixed bound of 300, for ~36 ms of work here): 1.7 to 2.6 times it, 60 with the defect.
 	it("parses unclosed emphasis openers in near-linear time", () => {
-		const source = "**a* ".repeat(4000);
-		parseMarkdown(source.slice(0, 2000));
-		let best = Number.POSITIVE_INFINITY;
-		for (let run = 0; run < 3; run++) {
-			best = Math.min(
-				best,
-				cpuMs(() => assert.strictEqual(parseMarkdown(source).length, 1)),
-			);
-		}
-		assert.ok(best < 300, `20k characters took ${best.toFixed(0)} ms of CPU`);
+		const unclosed = "**a* ".repeat(4000);
+		const closed = "**a** *b* ".repeat(2000);
+		for (const source of [closed, unclosed]) parseMarkdown(source.slice(0, 2000));
+		assert.strictEqual(parseMarkdown(unclosed).length, 1);
+		const reference = Math.max(bestCpuMs(closed), 5);
+		const time = bestCpuMs(unclosed);
+		assert.ok(time < reference * 8, `unclosed took ${time.toFixed(0)} ms of CPU against ${reference.toFixed(0)} ms`);
 	});
 
 	it("keeps parsing time linear when the input doubles", () => {
