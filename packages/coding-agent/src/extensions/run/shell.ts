@@ -22,13 +22,14 @@ import { StringDecoder } from "node:string_decoder";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
 import { NON_INTERACTIVE_SHELL_ENV } from "../../core/settings/settings-defaults.ts";
-import { spawnAsOomCandidate, wrapSpawnWithMemoryLimit } from "../../process/cgroup-memory.ts";
+import { spawnAsOomCandidate } from "../../process/cgroup-memory.ts";
 import {
 	getPowerShellConfig,
 	getShellConfig,
 	getShellEnv,
 	killProcessTree,
 	type ShellConfig,
+	spawnShellCommand,
 } from "../../process/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import { MAX_LIVE, type RunRecord, type RunRegistry } from "./registry.ts";
@@ -302,7 +303,6 @@ function resolveStartShellConfig(opts: StartOptions): ShellConfig {
 export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	if (!existsSync(opts.cwd)) throw new Error(`cwd não existe: ${opts.cwd}`);
 	const shellConfig = resolveStartShellConfig(opts);
-	const commandFromStdin = shellConfig.commandTransport === "stdin";
 	const base = {
 		name: opts.name || label(opts.command),
 		command: opts.command,
@@ -371,24 +371,9 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 						);
 						attachChild(child);
 					} else {
-						const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
-						const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, prepared.env, {
-							commandText: opts.command,
-						});
-						const child = spawnAsOomCandidate(() =>
-							spawn(wrapped.command, wrapped.args, {
-								cwd: opts.cwd,
-								detached: process.platform !== "win32",
-								env: prepared.env,
-								stdio: [commandFromStdin ? "pipe" : "ignore", fd, fd],
-								windowsHide: true,
-							}),
+						attachChild(
+							spawnShellCommand(shellConfig, opts.command, { cwd: opts.cwd, env: prepared.env, output: fd }),
 						);
-						if (commandFromStdin) {
-							child.stdin?.on("error", () => {});
-							child.stdin?.end(`${opts.command}\n`);
-						}
-						attachChild(child);
 					}
 				})
 				.catch((err: unknown) => {
@@ -399,22 +384,7 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 			ensurePolling(reg);
 			return entry;
 		}
-		const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
-		const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, env, { commandText: opts.command });
-		const child = spawnAsOomCandidate(() =>
-			spawn(wrapped.command, wrapped.args, {
-				cwd: opts.cwd,
-				detached: process.platform !== "win32",
-				env,
-				stdio: [commandFromStdin ? "pipe" : "ignore", fd, fd],
-				windowsHide: true,
-			}),
-		);
-		if (commandFromStdin) {
-			child.stdin?.on("error", () => {});
-			child.stdin?.end(`${opts.command}\n`);
-		}
-		attachChild(child);
+		attachChild(spawnShellCommand(shellConfig, opts.command, { cwd: opts.cwd, env, output: fd }));
 	} catch (e) {
 		if (rec) reg.finish(rec, { exitCode: 127 });
 		closeFdOnce();

@@ -1,8 +1,9 @@
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism, cpus } from "node:os";
 import { delimiter, join, posix, resolve, sep, win32 } from "node:path";
 import { getBinDir } from "../config.ts";
+import { spawnAsOomCandidate, wrapSpawnWithMemoryLimit } from "./cgroup-memory.ts";
 
 export interface ShellConfig {
 	shell: string;
@@ -548,4 +549,43 @@ export async function killProcessTreeGraceful(pid: number, graceMs = 2000): Prom
 	if (isProcessGroupAlive(pid)) {
 		killProcessTree(pid);
 	}
+}
+
+export interface SpawnShellCommandOptions {
+	cwd: string;
+	env: NodeJS.ProcessEnv;
+	/** stdout and stderr of the command: pipes, or a file descriptor for both. */
+	output: "pipe" | number;
+	/** The command as the memory limit's exclusion list reads it, when `command` carries more than what was asked for. */
+	limitText?: string;
+}
+
+/**
+ * Starts `command` in the shell of `config` in its own process group: handed over the way that shell takes it
+ * (`commandTransport`), under the tool memory limit, and as what the kernel ends first when memory runs out.
+ */
+export function spawnShellCommand(
+	config: ShellConfig,
+	command: string,
+	options: SpawnShellCommandOptions,
+): ChildProcess {
+	const transport = config.commandTransport ?? "argv";
+	const env = transport === "env" ? { ...options.env, [SHELL_COMMAND_ENV_VAR]: command } : options.env;
+	const args = transport === "argv" ? [...config.args, command] : config.args;
+	const wrapped = wrapSpawnWithMemoryLimit(config.shell, args, env, { commandText: options.limitText ?? command });
+	const child = spawnAsOomCandidate(() =>
+		// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the shell tools run the model's command by contract; the permission gate and hooks judge it before execute
+		spawn(wrapped.command, wrapped.args, {
+			cwd: options.cwd,
+			detached: process.platform !== "win32",
+			env,
+			stdio: [transport === "stdin" ? "pipe" : "ignore", options.output, options.output],
+			windowsHide: true,
+		}),
+	);
+	if (transport === "stdin") {
+		child.stdin?.on("error", () => {}); // a broken pipe when the child exits before it reads stdin
+		child.stdin?.end(command);
+	}
+	return child;
 }

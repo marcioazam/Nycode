@@ -51,6 +51,7 @@ const sonnet45Dated = makeModel("anthropic", "claude-sonnet-4-5-20250929");
 const sonnet45 = makeModel("anthropic", "claude-sonnet-4-5");
 const sonnet46 = makeModel("anthropic", "claude-sonnet-4-6");
 const sonnet55 = makeModel("anthropic", "claude-sonnet-5-5");
+const sonnet56 = makeModel("anthropic", "claude-sonnet-5-6");
 const sonnet5 = makeModel("anthropic", "claude-sonnet-5");
 const haiku45 = makeModel("anthropic", "claude-haiku-4-5");
 const gptModel = makeModel("openai", "gpt-5.4");
@@ -217,6 +218,24 @@ describe("model-fallback", () => {
 					);
 				});
 			}
+		});
+
+		it.each([
+			["cyber", sonnet5],
+			["frontier_llm", sonnet5],
+			["bio", sonnet55],
+			["cryptanalysis", sonnet55],
+			["general_harms", undefined],
+			["reasoning_extraction", undefined],
+			[null, undefined],
+		])("falls back from claude-sonnet-5-6 as Anthropic documents it: %s", (category, want) => {
+			const available = [sonnet56, sonnet55, sonnet5, sonnet46, haiku45];
+			expect(resolveDefaultRefusalFallback(sonnet56, available, undefined, undefined, category)).toBe(want);
+		});
+
+		it("does not send an Opus refusal to claude-sonnet-5-6, which declines more than claude-sonnet-5-5", () => {
+			expect(resolveDefaultRefusalFallback(opus5, [opus5, sonnet56, sonnet55, sonnet46])).toBe(sonnet55);
+			expect(resolveDefaultRefusalFallback(opus5, [opus5, sonnet56])).toBeUndefined();
 		});
 
 		it("prefers non-dated alias over dated snapshot at the same version", () => {

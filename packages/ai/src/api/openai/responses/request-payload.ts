@@ -85,7 +85,10 @@ export function orderResponsesRequestPayload<T extends object>(payload: T): T {
 // Tool conversion
 // =============================================================================
 
-export function convertResponsesTools(tools: readonly Tool[], options?: ConvertResponsesToolsOptions): OpenAITool[] {
+/** The two kinds of tool that Nycode declares; also what the SDK accepts in an input item (`additional_tools`, `tool_search_output`). */
+type DeclaredTool = Extract<OpenAITool, { type: "function" } | { type: "custom" }>;
+
+export function convertResponsesTools(tools: readonly Tool[], options?: ConvertResponsesToolsOptions): DeclaredTool[] {
 	const defaultStrict = options?.strict === undefined ? false : options.strict;
 	const supportsStrictMode = options?.supportsStrictMode ?? true;
 	const supportsOpenAIGrammarTools = options?.supportsOpenAIGrammarTools ?? false;
@@ -134,6 +137,6 @@ export function convertResponsesTools(tools: readonly Tool[], options?: ConvertR
 		if (supportsStrictMode) {
 			functionTool.strict = strict;
 		}
-		return functionTool as OpenAITool;
+		return functionTool as Extract<OpenAITool, { type: "function" }>;
 	});
 }

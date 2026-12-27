@@ -145,8 +145,9 @@ describe("tree-cleanup utilities", () => {
 
 describe.skipIf(process.platform !== "linux")("spawnAsOomCandidate", () => {
 	const score = (): number => Number(readFileSync("/proc/self/oom_score_adj", "utf8"));
+	const print = "process.stdout.write(require('node:fs').readFileSync('/proc/self/oom_score_adj'))";
 	const read = (): number =>
-		Number(spawnAsOomCandidate(() => spawnSync("cat", ["/proc/self/oom_score_adj"], { encoding: "utf8" })).stdout);
+		Number(spawnAsOomCandidate(() => spawnSync(process.execPath, ["-e", print], { encoding: "utf8" })).stdout);
 
 	it("starts the command 500 above the agent and gives the agent its own score back", () => {
 		const own = score();

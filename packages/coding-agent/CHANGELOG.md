@@ -14,6 +14,7 @@
 
 ### Added
 
+- A refusal of Claude Sonnet 5.6 falls back, for that turn, to the model that Anthropic documents for its category: Sonnet 5 for `cyber` and `frontier_llm`, Sonnet 5.5 for `bio` and `cryptanalysis`; the others stand. The default fallback of Opus, Mythos and Fable refusals stays on Sonnet 5.5, because Sonnet 5.6 declines more requests
 - `harness.verifyReminder` (`NYCODE_VERIFY_REMINDER`, on by default; `0` turns it off): in a top-level headless run, one message before the final answer of a turn that called a tool, after at least 8 model calls in the turn (short tasks keep their count, bench-pr turns limit 1.25), asks for a check of the current state against each requirement of the task, running what was built, lists the absolute paths that the request or the commands named and that did not exist before the run, so that the model deletes the ones only its checks needed (Nycode deletes nothing), and lets the model reply with only `OK` when its previous answer still holds (the harness then delivers that answer unchanged, so the final answer is not written twice); the todo end-of-turn check does not add a second nudge in that turn
 - `harness.typedResultCheck` (`NYCODE_TYPED_RESULT_CHECK`, on by default; `0` turns it off): a top-level headless run that typed its result into a file and ran no program is asked once, before its final answer, to work the result out again with a program and correct the file if they differ
 - A run without UI (`-p`, JSON mode) whose request names between backticks a tool the headless cut deactivated (for example `run`, off in top-level headless runs; `grep` or `ls`, never active, do not count) now gets a hidden note that the tool is not available and that the step is done with the tools present, instead of the model skipping the step; `harness.headless.missingTool: false` (env `NYCODE_HEADLESS_MISSING_TOOL=0`) turns it off
@@ -32,6 +33,7 @@
 
 ### Changed
 
+- Options of a shell command (`-f`, `--save-dev`) have a color of their own in highlighted code, with highlight.js 11.13
 - Top-level headless runs (`-p`, JSON mode, outside subagents) in a project where a test file is found now add a working-contract rule, on by default: when the task asks for a fix of a failing test or a reported bug, also add a new test that fails without the fix; `harness.headless.regressionTest: false` (env `NYCODE_HEADLESS_REGRESSION_TEST=0`) turns it off
 - `web.search.endpoint` and `web.search.apiKeyEnv` are read only from global and managed settings (managed wins); a project's `.nycode/settings.json` value is ignored, so a repository cannot choose the host that receives a search API key or which environment variable is sent. `web.search.provider` and `web.search.maxSearchesPerSession` still follow the merged settings.
 - `--json-schema` with a root schema that has no `type` and no object keyword (`properties`, `required`, `additionalProperties`, `patternProperties`, ...), such as `enum`, `const`, `anyOf`, `oneOf` or `{}`, is now sent to the model as `{ value: <schema> }` like the other non-object roots (array, string, number); before it was sent as the tool's own parameters, which providers refuse as a non-object schema. A root with a `type` of `object` (or a list naming it), or with any object keyword, is unchanged.
@@ -74,6 +76,8 @@
 
 ### Fixed
 
+- Updated the transitive `hono` dependency to 4.13.28 for the security advisory GHSA-fchq-xxfc-3c5m (its AWS Lambda adapters, which Nycode does not use)
+- `run`, `monitor` and `bash` with `run_in_background` run their command again on Windows with Git Bash, MSYS2 or Cygwin. The command was passed as an argument and not in `NYCODE_BASH_COMMAND`, so each one ended at once with exit code 127, or ran the value of that variable when Nycode had inherited one
 - On Linux, `bash`, `run`, `monitor` and `/goal --verify` commands start with an `oom_score_adj` up to 500 above the one of Nycode (1000 at most), so when memory runs out the kernel prefers to end the command. Before, a parallel build in a container with a memory limit could end Nycode. Memory that stays after the command, such as files in `/dev/shm`, can still end Nycode
 - The note about a pipeline command killed by a crash signal no longer blocks Nycode for seconds on a very long line that repeats `trap` or `set`, no longer ends a `set -e` command whose stderr is closed, and leaves a command with a lowercase `trap ... debug` alone
 - The notice of a `bash` command left in the background says how to stop it with everything it started (`To stop it: kill <pids>`): the pid it gave is a subshell's, and killing that one left the program running

@@ -1,8 +1,10 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isCatchClause } from "typescript/unstable/ast/is";
-import { API } from "typescript/unstable/sync";
+import { isCatchClause } from "typescript/ast/is";
+import { serverFS } from "typescript/fs";
+import { API } from "typescript/sync";
+import { readOnlyOsFs } from "../dependencies/typescript-fs.mjs";
 
 const IGNORED_DIRS = new Set([".git", "coverage", "dist", "import", "node_modules", "vendor"]);
 
@@ -45,14 +47,15 @@ export function findUncommentedEmptyCatches(rootDir = ".") {
 	const api = new API({
 		cwd: resolvedRoot,
 		fs: {
-			fileExists: (fileName) => (resolve(fileName) === configPath ? true : undefined),
-			readFile: (fileName) => (resolve(fileName) === configPath ? config : undefined),
+			...readOnlyOsFs,
+			fileExists: (fileName) => (resolve(fileName) === configPath ? true : serverFS.useOS),
+			readFile: (fileName) => (resolve(fileName) === configPath ? config : serverFS.useOS),
 		},
 	});
 
 	const violations = [];
 	try {
-		const program = api.updateSnapshot({ openProjects: [configPath] }).getProject(configPath).program;
+		const program = api.createSnapshot({ openProjects: [configPath] }).getConfiguredProject(configPath).program;
 		for (const file of files) {
 			const sourceFile = program.getSourceFile(resolve(file));
 			if (!sourceFile) continue;

@@ -61,8 +61,13 @@ export function paneExitStatus(shown: string): number | undefined {
 
 const quote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
+/** TUIs started per sandbox: a server that `close` is ending still answers on its socket, so the next one needs its own. */
+const servers = new WeakMap<Sandbox, number>();
+
 export function startTui(sandbox: Sandbox, options: TuiOptions = {}): Tui {
-	const socket = join(sandbox.root, "t.sock");
+	const count = servers.get(sandbox) ?? 0;
+	servers.set(sandbox, count + 1);
+	const socket = join(sandbox.root, `t${count || ""}.sock`);
 	const cols = options.cols ?? 80;
 	const rows = options.rows ?? 30;
 	const run = (args: string[]) => {

@@ -752,16 +752,16 @@
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "0.137.0",
-		"@aws-sdk/client-bedrock-runtime": "3.1184.0",
-		"@aws-sdk/credential-provider-node": "3.972.100",
+		"@aws-sdk/client-bedrock-runtime": "3.1193.0",
+		"@aws-sdk/credential-provider-node": "3.973.2",
 		"@nycode/schema": "2.1.0",
 		"@nycode/telemetry": "2.1.0",
-		"@google/genai": "3.7.0",
+		"@google/genai": "3.11.1",
 		"@smithy/node-http-handler": "4.14.2",
-		"@smithy/types": "4.20.0",
+		"@smithy/types": "4.21.0",
 		"http-proxy-agent": "9.1.0",
 		"https-proxy-agent": "9.1.0",
-		"openai": "7.69.0",
+		"openai": "7.77.0",
 		"partial-json": "0.1.7"
 	},
 	"keywords": [
@@ -785,9 +785,9 @@
 		"node": ">=22.19.0"
 	},
 	"devDependencies": {
-		"@types/node": "22.20.7",
-		"canvas": "3.2.3",
-		"typebox": "1.4.7",
+		"@types/node": "22.20.8",
+		"canvas": "3.2.5",
+		"typebox": "1.4.10",
 		"vitest": "4.1.12"
 	}
 }
