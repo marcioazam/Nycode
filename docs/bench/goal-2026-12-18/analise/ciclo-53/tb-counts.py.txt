@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Cycle 53 (rest-prereg.md): [passes, runs] of Nycode for each of the 81 Terminal-Bench tasks, from runs after round (i) only. A task that an adopted change was made for (OWN) counts only the
+checks of the integrated heads; the others count the treated arms of the adopted A/Bs, the control arm of H-N11, the checks, the screen of the seven tasks and the 23 tasks of rest-tasks.list.
+Refuses a task without runs, a check whose audit did not pass, and a rest with a task under 5 valid runs of 6. --heads (rest-prereg-amend.md): only runs of the integrated heads (the checks, the
+screen, the rest and, when measured, the complement: the tasks that only the A/Bs had run). --complement prints those tasks, separated by commas (security-type names among them: do not print);
+--complement --count only how many and the cost. Usage: tb-counts.py [--heads] [--out <round-ii-tb-counts.json>] | --complement [--count]     (prints totals, no names)"""
+import contextlib, hashlib, importlib.util, io, json, runpy, sys
+from pathlib import Path
+H = Path(__file__).resolve().parent
+REST = "g18-check-tb-d7b3fe0af40f"
+B = H.parents[2]
+COMPLEMENT = H / "complement.dir"  # the name of its round, written by hand after its audit
+ARGS = sys.argv[1:]
+for d in ("g18-check-tb-49e1c160ead5", "g18-check-tb-22be7689cf7a", "g18-check-tb-e70cdf522682"):
+    if not (B / d / "audit.txt").is_file() or "SCORE_INTEGRITY: PASS" not in (B / d / "audit.txt").read_text().splitlines():
+        sys.exit(f"tb-counts: {d} has no audit that passed")
+with contextlib.redirect_stdout(io.StringIO()):
+    g = runpy.run_path(str(H / "gap-map2.py"))
+names = set((H / "rest-tasks.list").read_text().strip().split(","))
+if "--complement" in ARGS:
+    pick = sorted(r[1] for r in g["rows"] if r[1] not in names and not g["chk"].get(r[1], [0, 0])[1])
+    cost = sum(6 * g["r1"][t][2] / g["r1"][t][1] for t in pick)
+    print(f"{len(pick)} tasks; US$ of 6 runs each at the cost of round (i): {cost:.2f}" if "--count" in ARGS else ",".join(pick))
+    sys.exit(0)
+fresh = {}
+for d in [REST] + ([COMPLEMENT.read_text().strip()] if COMPLEMENT.is_file() else []):
+    if "SCORE_INTEGRITY: PASS" not in (B / d / "audit.txt").read_text().splitlines():
+        sys.exit(f"tb-counts: {d} has no audit that passed")
+    fresh |= {t: v[:2] for t, v in g["tally"](g["rd"](B / d / "arms/nycode/runs.jsonl")).items()}
+if not names <= set(fresh) or min(n for _, n in fresh.values()) < 5:
+    sys.exit("tb-counts: a task of the rest or of the complement has under 5 valid runs")
+def cost_ratio() -> dict:
+    """The cost for power-round-ii-amended.py, written before the runs of the complement (rest-prereg-amend.md; review bg-f859e4de): counted as the power tool counts it
+    (mark_terminal, only runs with a cost), each task with the same weight and only the runs of the latest integrated head that ran it, so an older and cheaper head does not dilute it"""
+    spec = importlib.util.spec_from_file_location("pr2", H.parents[1] / "power-round-ii.py")
+    pr2 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pr2)
+    ria, runners, stats = g["ria"], g["runners"], g["stats"]
+    costs = lambda d: {t.split("/")[-1]: v for t, v in pr2.tally(ria.symmetric(ria.mark_terminal("nycode", ria.rows_of(B / d / "arms/nycode/runs.jsonl"), None), runners, stats), runners, stats)[1].items() if v}  # noqa: E731
+    now = {}
+    for d in ["g18-check-tb-e70cdf522682", "g18-check-tb-22be7689cf7a", "g18-check-tb-49e1c160ead5", REST] + ([COMPLEMENT.read_text().strip()] if COMPLEMENT.is_file() else []):  # in order of time
+        now |= costs(d)
+    then = costs("g18-round-i-tb21-7423f7fe2fa2")
+    if len(now) != 81 and "--partial" not in ARGS:
+        sys.exit(f"tb-counts: cost of {len(now)} tasks, not 81")
+    mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+    ratio = sum(mean(now[t]) for t in now) / sum(mean(then[t]) for t in now)
+    return {"ratio": round(ratio, 6), "tasks": len(now)}
+
+
+if "--cost-only" in ARGS:  # what is measured so far, for the first base
+    print(json.dumps(cost_ratio()))
+    sys.exit(0)
+heads, out = "--heads" in ARGS, {}
+for r in g["rows"]:
+    t = r[1]
+    parts = [g["chk"].get(t, [0, 0]), fresh.get(t, [0, 0])] + ([] if heads or t in g["OWN"] else [g["now"].get(t, [0, 0])])
+    out[t] = [sum(p[0] for p in parts), sum(p[1] for p in parts)]
+none = sum(n == 0 for _, n in out.values())
+if none or len(out) != 81:
+    sys.exit(f"tb-counts: {none} tasks without runs, {len(out)} tasks")
+rate = [s / n for s, n in out.values()]
+print(f"{'integrated heads only' if heads else 'all later runs'}: 81 tasks, {sum(n for _, n in out.values())} runs, mean rate {100 * sum(rate) / 81:.2f}; fewest runs of a task {min(n for _, n in out.values())}; "
+      f"the 23: {sum(fresh[t][0] for t in names)} of {sum(fresh[t][1] for t in names)}")
+if "--out" in ARGS:
+    dest = Path(ARGS[ARGS.index("--out") + 1])
+    dest.write_text(json.dumps(dict(sorted(out.items())), indent=1) + "\n")
+    src = sorted({*B.glob("g18-ab-hn*-????????????/**/runs.jsonl"), *B.glob("g18-check-tb-????????????/arms/nycode/runs.jsonl"), H / "tb-counts.py", H / "gap-map2.py", dest})
+    if heads:
+        got = cost_ratio()
+        dest.with_name(dest.stem.replace("counts", "").rstrip("-") + "-cost.json").write_text(json.dumps(got) + "\n")
+        print(f"cost per run on the integrated heads, over round (i): x{got['ratio']:.3f} in {got['tasks']} tasks")
+    dest.with_suffix(".sources.sha256").write_text("".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(B)}\n" for f in src))

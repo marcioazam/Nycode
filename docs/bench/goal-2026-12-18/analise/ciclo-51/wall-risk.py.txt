@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Cycle 51, zero cost, exploratory, decides nothing: the chance that the wall measure of (b) passes in the final round, by the pre-registered reading (B1, B3b, C1) against round (i).
+Nycode's wall per task = its runs of round (i) x the product, over the adopted changes, of treated / control of the change's own A/B on that task. A task that an A/B did not measure gets
+nothing from it, except the verification sentence (H-N8), which goes in every request: there it gets the mean of its 11 tasks. Uncertainty: the runs of every A/B cell are resampled, the
+rounds of Nycode too (k 6), and a common factor for the day (machine and service). Usage: wall-risk.py [sims]"""
+
+import importlib.util
+import json
+import math
+import random
+import statistics as st
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+T = Path(__file__).resolve().parents[2]
+B = T.parent
+sims = int(sys.argv[1]) if sys.argv[1:] else 300
+
+
+def load(n, p):
+    s = importlib.util.spec_from_file_location(n, p)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+v = load("v", T / "g18-verdict-owner.py")
+sys.path.insert(0, str(v.SCORING))
+from bench import evidence, runners, stats  # noqa: E402
+from bench.metrics import summary  # noqa: E402
+
+ria = v.gv.load_module("ria", T / "round-i-analyze.py")
+recs = {}
+for a in ("nycode", "cc-vanilla", "pi-vanilla"):
+    d = v.refs.R1_TB / "arms" / a
+    recs[a] = [{**summary.record(r), "trial_dir": r.get("trial_dir")} for r in ria.symmetric(ria.mark_terminal(a, evidence.collect([d]), None), runners, stats)]
+w = v.wall_records(recs)
+short = lambda t: str(t[-1] if isinstance(t, tuple) else t).split("/")[-1]  # noqa: E731
+walls = {a: defaultdict(list) for a in w}
+for a, rs in w.items():
+    for r in rs:
+        if r["vals"].get("wall"):
+            walls[a][short(r["task"])].append(r["vals"]["wall"] * (v.WALL_MARGIN / v.gv_rule_margin() if a == "nycode" else 1))
+tasks = sorted(set.intersection(*(set(x) for x in walls.values())))
+cells = {}
+for n in ("hn10", "hn13", "hn8", "hn28", "hn15", "hn1b", "hn19", "hn3r"):
+    c = {True: defaultdict(list), False: defaultdict(list)}
+    for d in B.glob(f"g18-ab-{n}-????????????"):
+        for f in [*d.glob("arms/*/runs.jsonl"), *d.glob("part-*/arms/*/runs.jsonl")]:
+            for x in f.read_text().splitlines():
+                r = json.loads(x)
+                if r.get("wall_s") and r.get("cost_usd"):
+                    c[f.parent.name == "nycode"][short(r["task_id"])].append(float(r["wall_s"]))
+    cells[n] = {t: (c[True][t], c[False][t]) for t in c[True] if len(c[True][t]) >= 3 and len(c[False][t]) >= 3}
+
+
+def factors(rng):
+    out = defaultdict(float)
+    for n, by in cells.items():
+        pick = (lambda xs: st.mean(rng.choices(xs, k=len(xs)))) if rng else st.mean
+        lr = {t: math.log(pick(a) / pick(b)) for t, (a, b) in by.items()}
+        for t in tasks:
+            out[t] += lr.get(t, st.mean(lr.values()) if n == "hn8" else 0.0)
+    return out
+
+
+f0 = factors(None)
+print(f"{len(tasks)} tasks; the changes together, geometric mean over them: x{math.exp(st.mean(f0[t] for t in tasks)):.3f}; without a single task over x2: "
+      f"x{math.exp(st.mean(f0[t] for t in tasks if f0[t] < math.log(2))):.3f}")
+rng = random.Random(20261224)
+spread = [math.exp(st.mean(factors(rng)[t] for t in tasks)) for _ in range(200)]
+print(f"90% of the resamples of the A/Bs: x{sorted(spread)[10]:.3f} to x{sorted(spread)[189]:.3f}")
+print("day factor | passes against cc, pi, both")
+for day in (0.95, 1.0, 1.05, 1.10):
+    ok = [0, 0, 0]
+    for _ in range(sims):
+        f = factors(rng)
+        mine = {t: st.mean(rng.choices(walls["nycode"][t], k=6)) * math.exp(f[t]) * day for t in tasks}
+        res = [round(stats.prob_superior([math.log(mine[t] / st.mean(walls[a][t])) - math.log(v.WALL_MARGIN) for t in tasks], lower_is_better=True, n_boot=1000), 9) >= 0.80 for a in ("cc-vanilla", "pi-vanilla")]
+        ok = [o + x for o, x in zip(ok, (*res, all(res)), strict=True)]
+    print(f"x{day:.2f} | " + " ".join(f"{o / sims:.2f}" for o in ok), flush=True)

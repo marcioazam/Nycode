@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Cycle 53 (cycle 52 plus the A/Bs of H-N9, H-N31, the control arm of H-N11 and the check of the second head), zero cost: where Nycode can still gain on Terminal-Bench 2.1. Per task: stored pass rates of Claude Code and Pi (6 runs), Nycode in round (i) (4 runs), and Nycode now = the pooled
+treated arms of the adopted A/Bs plus the check of the integrated head, where they measured the task. Prints the points of the 81-task mean still missing, numbers of tasks by index for the
+security-type ones. Usage: gap-map2.py"""
+import importlib.util, json, sys
+from collections import defaultdict
+from pathlib import Path
+T = Path.home() / ".local/state/bench/goal18-tools"; B = T.parent
+s = importlib.util.spec_from_file_location("v", T / "g18-verdict-owner.py"); v = importlib.util.module_from_spec(s); s.loader.exec_module(v)
+sys.path.insert(0, str(v.SCORING))
+from bench import runners, stats
+ria = v.gv.load_module("ria", T / "round-i-analyze.py")
+SEC = ("feal", "crack", "filter-js", "vulnerable", "extraction", "password", "sanitize", "fix-code", "leak", "dna", "xss", "secret")
+def tally(rows):
+    c = defaultdict(lambda: [0, 0, 0.0])
+    for r in ria.symmetric(rows, runners, stats):
+        if stats.agent_timeout(r): r = {**r, "passed": False}
+        elif stats.excluded_run(r): continue
+        t = str(r["task_id"]).split("/")[-1]; c[t][0] += bool(r["passed"]); c[t][1] += 1; c[t][2] += float(r.get("cost_usd") or 0)
+    return c
+rd = lambda p: [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+mark = lambda arm, rows, g: ria.symmetric(ria.mark_terminal(arm, rows, g), runners, stats)
+cc, pi = (tally(v.refs.tb(a, mark)) for a in ("cc-vanilla", "pi-vanilla"))
+r1 = tally(rd(B / "g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl"))
+now = defaultdict(lambda: [0, 0])
+for n in ("hn10", "hn13", "hn8", "hn28", "hn15", "hn1b", "hn19", "hn3r", "hn9", "hn29"):
+    for d in B.glob(f"g18-ab-{n}-????????????"):
+        for f in [*d.glob("arms/nycode/runs.jsonl"), *d.glob("part-*/arms/nycode/runs.jsonl")]:
+            for t, (a, b, _) in tally(rd(f)).items(): now[t][0] += a; now[t][1] += b
+for f in B.glob("g18-ab-hn11-????????????/arms/nycode-savings-off/runs.jsonl"):
+    for t, (a, b, _) in tally(rd(f)).items(): now[t][0] += a; now[t][1] += b
+chk = defaultdict(lambda: [0, 0])
+for f in [f for d in ("g18-check-tb-e70cdf522682", "g18-check-tb-22be7689cf7a", "g18-check-tb-49e1c160ead5") for f in (B / d).glob("arms/nycode/runs.jsonl")]:
+    for t, (a, b, _) in tally(rd(f)).items(): chk[t][0] += a; chk[t][1] += b
+# a task that an adopted change was made for: only the treated arm of its own A/B (the other arms ran without that change), and the check of the integrated head
+OWN = {"custom-memory-heap-crash": "hn10", "mteb-retrieve": "hn13", "mteb-leaderboard": "hn28", "install-windows-3.11": "hn15", "chess-best-move": "hn19",
+       "make-doom-for-mips": "hn1b", "train-fasttext": "hn1b", "schemelike-metacircular-eval": "hn29", "extract-moves-from-video": "hn9", "feal-linear-cryptanalysis": "hn9"}  # fmt: skip
+own = defaultdict(lambda: [0, 0])
+for t, n in OWN.items():
+    for d in B.glob(f"g18-ab-{n}-????????????"):
+        for f in [*d.glob("arms/nycode/runs.jsonl"), *d.glob("part-*/arms/nycode/runs.jsonl")]:
+            c = tally(rd(f)).get(t)
+            if c: own[t][0] += c[0]; own[t][1] += c[1]
+rows = []
+for t in sorted(cc):
+    src = own if t in OWN else now
+    x = [src[t][0] + chk[t][0], src[t][1] + chk[t][1]] if t in src or t in chk else r1[t][:2]
+    base = r1[t][0] / r1[t][1]
+    rate = x[0] / x[1] if x[1] else base
+    rows.append((1 - rate, t, cc[t][:2], pi[t][:2], r1[t][:2], x, rate))
+rows.sort(reverse=True)
+m = lambda f: 100 * sum(f(r) for r in rows) / len(rows)
+print(f"tasks {len(rows)}; cc {m(lambda r: r[2][0]/r[2][1]):.1f}  pi {m(lambda r: r[3][0]/r[3][1]):.1f}  nycode round (i) {m(lambda r: r[4][0]/r[4][1]):.1f}  now {m(lambda r: r[6]):.1f}")
+print("task | cc | pi | round (i) | now | points missing of the mean")
+for i, (gap, t, c, p, o, x, rate) in enumerate(rows):
+    if gap <= 0.001: break
+    name = f"[security-type {i}]" if any(k in t for k in SEC) else t
+    print(f"{name:34} | {c[0]}/{c[1]} | {p[0]}/{p[1]} | {o[0]}/{o[1]} | {x[0]}/{x[1]} | {100 * gap / len(rows):.2f}")
+
+import random
+rng = random.Random(1)
+def draw():  # each rate from Beta(1/2 + s, 1/2 + n - s), shrunk to nothing: how sure the estimate is, runs only
+    return 100 * sum(rng.betavariate(0.5 + r[5][0], 0.5 + r[5][1] - r[5][0]) for r in rows) / len(rows)
+xs = sorted(draw() for _ in range(4000))
+c = m(lambda r: r[2][0] / r[2][1])
+print(f"nycode now, estimate {m(lambda r: r[6]):.1f}; difference to the stored cc {m(lambda r: r[6]) - c:+.1f} points")
+meas = [r for r in rows if r[5][1] > 4]
+print(f"{len(meas)} tasks measured again since round (i): cc {100*sum(r[2][0]/r[2][1] for r in meas)/len(meas):.1f}, round (i) {100*sum(r[4][0]/r[4][1] for r in meas)/len(meas):.1f}, now {100*sum(r[6] for r in meas)/len(meas):.1f}")

@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Cycle 51, zero cost: hours of the Terminal-Bench part of the round with the arm nycode alone, k 6, by containers at a time (longest first, stored durations of round (i), one hour
+taken as the length of the runs that the bounded wait and the reminder may lengthen: not modelled). Usage: jobs-time.py"""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.argv = ["x", "--sims", "1"]
+s = importlib.util.spec_from_file_location("ap", Path(__file__).resolve().parents[1] / "cycle49/alloc-power.py")
+assert s and s.loader
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+runs = np.sort(np.repeat(ap.hours[0], 6))[::-1]
+for jobs in (6, 8, 12):
+    slots = np.zeros(jobs)
+    for x in runs:
+        slots[slots.argmin()] += x
+    print(f"{jobs:2} containers: {slots.max():.1f} h ({runs.sum():.1f} container hours, {len(runs)} runs)")

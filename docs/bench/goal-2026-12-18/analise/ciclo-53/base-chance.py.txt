@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Cycle 53 (rest-prereg.md and its amendment): the chance of the Terminal-Bench part of (a) from a counts file, with the functions, seed, simulations and bootstrap of the registered decision, and
+the internal part of the decision of 02:57 (its inputs did not change). Writes no decision. Also the mean cost per run after round (i), against 1.19 times round (i) on the same tasks.
+Usage: base-chance.py <counts.json>     (prints totals, no names)"""
+import importlib.util, json, random, sys
+from pathlib import Path
+T = Path(__file__).resolve().parents[2]; B = T.parent
+s = importlib.util.spec_from_file_location("am", T / "power-round-ii-amended.py"); am = importlib.util.module_from_spec(s); s.loader.exec_module(am)
+sys.path.insert(0, str(Path.home() / "source/nycode-bench-g18"))
+from bench import runners, stats
+from bench.sota import stats_paired as sp
+pr = am.pr; ria = pr.load_module("ria", T / "round-i-analyze.py")
+tally = lambda p: pr.tally(ria.symmetric(ria.mark_terminal("nycode", ria.rows_of(p), None), runners, stats), runners, stats)  # noqa: E731
+counts, costs = tally(B / "g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl")
+want = {r["task_id"] for r in am.stored()["tb"]["cc-vanilla"]}
+p0 = {t: v for t, v in pr.tb_profile({t: v for t, v in counts.items() if t in want}).items()}
+new = [(t, c) for d in ("g18-check-tb-e70cdf522682", "g18-check-tb-22be7689cf7a", "g18-check-tb-49e1c160ead5", "g18-check-tb-d7b3fe0af40f") for t, cs in tally(B / d / "arms/nycode/runs.jsonl")[1].items() if t in want for c in cs]
+mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+seen = sorted({t for t, _ in new}); now = mean([mean([c for u, c in new if u == t]) for t in seen]); old = mean([mean(costs[t]) for t in seen])
+print(f"cost per run on the {len(seen)} tasks run on integrated heads: US$ {now:.4f} against {old:.4f} in round (i), x{now / old:.3f} (the count uses 1.19)")
+line = json.loads((T / "power-decisions.log").read_text().splitlines()[-1]); p_int = 0.804
+am.TB_COUNTS = Path(sys.argv[1])
+scale = max(1.1901, now / old)
+p_tb, hits = pr.tb_part(random.Random(pr.FIXED["seed"]), sp, p0, costs, {}, scale, 6, pr.FIXED["sims"], sp.N_BOOT)
+print(f"cost x{scale:.3f}; P(TB) {p_tb:.3f}, by reference {({k: v / pr.FIXED['sims'] for k, v in hits.items()})}; P(internal) {p_int}; P((a)) {p_tb * p_int:.3f}")

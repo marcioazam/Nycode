@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Cycle 53, zero cost, exploratory, decides nothing and changes no criterion: criterion (b) of the final round read on the runs of Nycode on integrated heads (each of the 81 Terminal-Bench
+tasks: only the latest head that ran it, as cost_ratio of tb-counts.py; security: the internal suites of the last measure) with the functions of the verdict. Then the chance that the wall
+measure passes: 6 runs per task drawn from them, and a common factor for the day. The measures ran with 10 containers and the internal suites beside them; the round has 6.
+Usage: b-forecast.py [sims]        (prints no task name)"""
+import importlib.util, json, math, random, statistics as st, sys
+from collections import defaultdict
+from pathlib import Path
+T = Path(__file__).resolve().parents[2]; B = T.parent; sims = int(sys.argv[1]) if sys.argv[1:] else 300
+def load(n, p):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+v = load("v", T / "g18-verdict-owner.py"); sys.path.insert(0, str(v.SCORING))
+from bench import evidence, runners, stats
+from bench.dimensions import rule
+from bench.metrics import summary
+gv = v.gv; ria = gv.load_module("ria", T / "round-i-analyze.py")
+mark = lambda arm, rows, g: ria.symmetric(ria.mark_terminal(arm, rows, g), runners, stats)
+short = lambda t: str(t[-1] if isinstance(t, tuple) else t).split("/")[-1]
+def records(arm, d, g, full=True, group=None):
+    suite = {"s1-sec": "s1"}.get(group, group) if group else None
+    rs = [{**summary.record(r), "trial_dir": r.get("trial_dir")} for r in mark(arm, [r for r in evidence.collect([d]) if suite is None or r["suite"] == suite], g)]
+    return rs if full else [{**r, "trial_dir": None, "panorama": True, "vals": {k: x if k in ("pass_rate", "cost") else None for k, x in r["vals"].items()}} for r in rs]
+last = (T / "research/cycle53/complement.dir").read_text().strip(); by = {}
+for h in ("g18-check-tb-e70cdf522682", "g18-check-tb-22be7689cf7a", "g18-check-tb-49e1c160ead5", "g18-check-tb-d7b3fe0af40f", last):
+    d = defaultdict(list)
+    for r in records("nycode", B / h / "arms/nycode", None): d[short(r["task"])].append(r)
+    by |= d
+R1 = {short(r["task"]): r["task"] for r in records("cc-vanilla", v.refs.R1_TB / "arms/cc-vanilla", None)}
+tb = {"nycode": [{**r, "task": R1[t]} for t, rs in by.items() for r in rs]}
+sec = {"nycode": [x for g in gv.SECURITY_GROUPS for x in records("nycode", B / last / "internal/nycode" / g, B / last / "internal/nycode" / g, True, g)]}
+for arm in gv.REFS:
+    tb[arm] = [x for d, full in zip(v.refs.tb_dirs(arm), (True, False), strict=True) for x in records(arm, d, None, full)]
+    sec[arm] = [x for g in gv.SECURITY_GROUPS for d, full in zip(v.refs.int_dirs(arm, g), (True, False), strict=True) for x in records(arm, d, d, full, g)]
+print(len(by), "tasks,", len(tb["nycode"]), "runs"); b = v.criterion_b(rule, tb, sec)
+for ref in gv.REFS:
+    for name, e in b[ref].items(): print(ref, "|", name, "| n", e["n"], "|", *(round(x, 3) if isinstance(x, float) else x for x in (e["focus_mean"], e["ref_mean"], [round(y, 3) for y in e["ci"]], e["p"])), "|", e["verdict"])
+w = v.wall_records({a: [r for r in rs if not r.get("panorama")] for a, rs in tb.items()}); W = {a: defaultdict(list) for a in w}
+for a, rs in w.items():
+    for r in rs:
+        if r["vals"].get("wall"): W[a][short(r["task"])].append(r["vals"]["wall"] * (v.WALL_MARGIN / v.gv_rule_margin() if a == "nycode" else 1))
+tasks = sorted(set.intersection(*(set(x) for x in W.values()))); rng = random.Random(20261227); print(len(tasks), "tasks in the wall measure")
+for day in (0.9, 0.95, 1.0, 1.05, 1.1):
+    ok = [0, 0, 0]
+    for _ in range(sims):
+        mine = {t: st.mean(rng.choices(W["nycode"][t], k=6)) * day for t in tasks}
+        res = [round(stats.prob_superior([math.log(mine[t] / st.mean(W[a][t])) - math.log(v.WALL_MARGIN) for t in tasks], lower_is_better=True, n_boot=1000), 9) >= 0.80 for a in ("cc-vanilla", "pi-vanilla")]
+        ok = [o + x for o, x in zip(ok, (*res, all(res)), strict=True)]
+    print(f"day x{day:.2f} | wall passes against cc, pi, both: " + " ".join(f"{o / sims:.2f}" for o in ok), flush=True)

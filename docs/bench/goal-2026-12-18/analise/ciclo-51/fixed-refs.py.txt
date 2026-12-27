@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Cycle 51, zero cost, exploratory, decides nothing: the final round with only the arm nycode, against the stored runs of Claude Code 2.1.336 and Pi 1.8.0 (owner, 2026-12-24 08:57). The
+references are fixed numbers here, not simulated: round (i) alone (TB k 4, internal k 3) or every complete stored measure of the same versions (with the panorama of 2026-12-08: TB k 6).
+P(accuracy part of (a)) by the repetitions of Nycode, with the test of the verdict (share of the task bootstrap over zero >= 0.80), and the list price. Truth of Nycode: the profiles
+of ../cycle49/alloc-power.py (round (i) smoothed), shifted by the gains of the adopted changes at half (the registered credit, +3.12 points) and whole (+6.24).
+Usage: fixed-refs.py [--sims N]"""
+
+import importlib.util
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+B = Path.home() / ".local/state/bench"
+sims = int(sys.argv[2]) if sys.argv[1:2] == ["--sims"] else 2000
+sys.argv = ["x", "--sims", str(sims)]
+s = importlib.util.spec_from_file_location("ap", HERE.parent / "cycle49/alloc-power.py")
+assert s and s.loader
+ap = importlib.util.module_from_spec(s)
+s.loader.exec_module(ap)
+OLD = {"cc-vanilla": B / "sota-tb21-cc336-complete-20261208/arms/cc-vanilla/runs.jsonl", "pi-vanilla": B / "sota-tb21-pi180-20261208/arms/pi-vanilla/runs.jsonl"}
+R1 = {a: B / f"g18-round-i-tb21-7423f7fe2fa2/arms/{a}/runs.jsonl" for a in OLD}
+
+
+def rates(files: list[Path]) -> tuple[np.ndarray, list[int]]:
+    rows = [{**json.loads(x)} for f in files for x in f.read_text().splitlines() if x.strip()]
+    counts, _ = ap.pr.tally(rows, ap.runners, ap.stats)
+    assert set(counts) >= set(ap.T), sorted(set(ap.T) - set(counts))
+    return np.array([counts[t][0] / counts[t][1] for t in ap.T]), sorted({counts[t][1] for t in ap.T})
+
+
+refs = {"round (i) alone": {a: rates([R1[a]]) for a in OLD}, "all stored": {a: rates([R1[a], OLD[a]]) for a in OLD}}
+for name, r in refs.items():
+    print(name, {a: (round(float(v.mean()), 4), "runs per task", n) for a, (v, n) in r.items()})
+n = len(ap.T)
+per_run = float(ap.money[0].sum()) * 1.114  # one repetition of the 81 tasks, with the stacked cost of the nine changes
+print("k | US$ of TB | P(accuracy ahead of cc, pi, both): references round (i) alone || all stored; gains at half, whole")
+for k in (4, 5, 6, 8, 10, 12):
+    out = []
+    for r in refs.values():
+        for gain in (0.0312, 0.0624):
+            hits = defaultdict(float)
+            for kind in ("jeffreys", "eb"):
+                p, rng = ap.truth(kind, gain)[0], np.random.default_rng(20261224)
+                for i in range(sims):
+                    if i % 50 == 0:
+                        w = rng.multinomial(n, np.full(n, 1 / n), size=1000).astype(np.float32) / n
+                    x = rng.binomial(k, p) / k
+                    ok = [bool(np.mean(w @ (x - r[a][0]) > 1e-12) >= 0.80) for a in OLD]
+                    for key, v in zip(("cc", "pi", "both"), (*ok, all(ok)), strict=True):
+                        hits[key] += v / sims / 2
+            out.append(" ".join(f"{hits[key]:.2f}" for key in ("cc", "pi", "both")))
+    print(f"{k:2} | {per_run * k:5.0f} | {out[0]} | {out[1]} || {out[2]} | {out[3]}", flush=True)

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Exploratory, writes no decision: the chance of (a) with the DRAFT tools of this directory (options B, C and the criterion in force), from base1-counts.json, at two readings of the cost:
+x1.324 (the 81 tasks, cost of round (i) where nothing newer exists) and x1.442 (the 43 tasks run again, the reading of rest-prereg.md). Both parts are simulated. Usage: chance.py <sims>"""
+import importlib.util, random, sys
+from pathlib import Path
+H = Path(__file__).resolve().parent; T = H.parents[2]; B = T.parent
+s = importlib.util.spec_from_file_location("am", H / "power-round-ii-amended.py"); am = importlib.util.module_from_spec(s); s.loader.exec_module(am)
+sys.path.insert(0, str(Path.home() / "source/nycode-bench-g18"))
+from bench import runners, stats
+from bench.sota import stats_paired as sp
+pr = am.pr; ria = pr.load_module("ria", T / "round-i-analyze.py"); sims = int(sys.argv[1])
+_, costs = pr.tally(ria.symmetric(ria.mark_terminal("nycode", ria.rows_of(B / "g18-round-i-tb21-7423f7fe2fa2/arms/nycode/runs.jsonl"), None), runners, stats), runners, stats)
+am.TB_COUNTS = H.parent / "base1-counts.json"
+tasks = {r["task_id"]: 0.5 for r in am.stored()["tb"]["cc-vanilla"]}
+import json
+adopted = pr.parse_adopted(json.loads((T / "round-ii-adopted.json").read_text())); I = B / "g18-round-i-int-7423f7fe2fa2"
+raw = {g: pr.tally(ria.symmetric(ria.mark_terminal("nycode", ria.rows_of(I / "nycode" / g / "runs.jsonl"), I / "nycode" / g), runners, stats), runners, stats) for g in pr.GROUPS}
+fits = {"nycode": pr.fit_eb([v for g in pr.GROUPS for v in raw[g][0].values()])}
+it = pr.override_internal({g: {"nycode": raw[g]} for g in pr.GROUPS}, adopted["internal"])
+base = ("A1", "B1", "B3b", "C1"); c_int = pr.shrink_ratio(adopted["internal_cost_ratio"])
+for name, extra in (("A", ("M5",)), ("B", ("M5m", "P15")), ("C", ("M5m", "P14"))):
+    am.CHOICES = tuple(sorted(base + extra))
+    p_int, h = pr.internal_part(random.Random(pr.FIXED["seed"]), sp, it, fits, c_int, sims, sp.N_BOOT)
+    print(f"RESULT option {name}: P(internal) {p_int:.3f} at cost x{c_int:.3f}: " + ", ".join(f"{k} {v / sims:.2f}" for k, v in h.items()), flush=True)
+    for scale in (1.324, 1.442):
+        p, hits = pr.tb_part(random.Random(pr.FIXED["seed"]), sp, tasks, costs, {}, scale, 6, sims, sp.N_BOOT)
+        print(f"RESULT option {name}, TB cost x{scale}: P(TB) {p:.3f}, CC {hits['cc-vanilla both'] / sims:.3f}, Pi {hits['pi-vanilla both'] / sims:.3f}; (a) {p * p_int:.3f}", flush=True)

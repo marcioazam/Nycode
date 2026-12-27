@@ -1,0 +1,7 @@
+77 tasks; the changes together, geometric mean over them: x1.087; without a single task over x2: x1.050
+90% of the resamples of the A/Bs: x1.037 to x1.134
+day factor | passes against cc, pi, both
+x0.95 | 0.92 0.93 0.92
+x1.00 | 0.69 0.74 0.69
+x1.05 | 0.34 0.40 0.34
+x1.10 | 0.13 0.17 0.13

@@ -1,0 +1,31 @@
+# Ciclo 51: a rodada final só com o Nycode (2026-12-24)
+
+Ordem do dono, 08:57: "Benchmark do pi e do Claude code ja executados, registrados, salvos e documentados nao devem ser
+reexecutados, lembre-se de poupar token com benchmark sem perder precisao". Emenda:
+`prereg/round-ii/round-ii-prereg-amend-refs.md`.
+
+- **Referências guardadas:** 486 execuções do TB de cada uma (6 por tarefa: 4 da rodada (i), 2 do panorama de
+  2026-12-08) e 5 ou 6 por tarefa interna. Mesmas versões, modelo, esforço, conjunto, imagens e limites de tempo.
+- **Precisão** (`fixed-refs.out`, `fixed-refs-int.out`; referências fixas, ganhos dos A/Bs pela metade): acerto do TB na
+  frente dos dois em 0,96 das simulações com 6 repetições, 0,99 com 10; parte interna em 0,99 com 20 repetições.
+- **Custo:** ~US$ 75, contra ~US$ 380 com os três braços e 10 repetições.
+- **Tempo** (`jobs-time.out`): 5,7 h de TB com os 6 contêineres da rodada (i); 2,9 h com 12. Ficou em 6, porque agora
+  uma máquina disputada atrasa só o Nycode.
+- **O que se perde:** os dois lados não são da mesma hora. A parede do (b) é a medida mais exposta.
+- **Conferência das nove mudanças juntas** (08:27 a 09:35, US$ 21,55): os 13 alvos confirmam; média das 50 tarefas
+  internas 0,999, contra 0,933 na rodada (i).
+
+## O risco da parede (09:50, antes da decisão e de qualquer dado da rodada)
+
+A revisão mostrou que, com um braço só, um atraso do dia cai inteiro sobre o Nycode. Medido com o que já existia:
+
+- **O limite:** pela leitura registrada (B1, B3b, C1), o Nycode pode ficar até ~10% mais lento que na rodada (i); com
+  12% reprova (P 0,752).
+- **O dia** (`wall-drift.out`): o braço de controle dos A/Bs contra a rodada (i), nas mesmas tarefas, fica entre ×0,93 e
+  ×1,19, sem tendência clara; perto de ×1,05.
+- **As mudanças** (`wall-changes.out`, `wall-risk.out`): juntas, ×1,087 na média das 77 tarefas (90% das reamostras
+  entre 1,037 e 1,134); sem a tarefa que mais que dobra, ×1,050. As que mais pesam são as que pedem uma conferência a
+  mais.
+- **Chance de a parede passar contra os dois:** 0,92, 0,69, 0,34 e 0,13 com o dia em ×0,95, ×1,00, ×1,05 e ×1,10.
+- **O que ajudaria:** a H-N12 (sem a marca `strict`) baixa a parede ~1,5%, mas não tem caminho de adoção sem o dono, e
+  pediria outro A/B. É menos que o ruído do dia.
